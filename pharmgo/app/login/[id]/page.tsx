@@ -1,0 +1,93 @@
+import type { Metadata } from "next";
+import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
+import { PharmacyLoginClient } from "./pharmacy-login-client";
+
+export const dynamic = "force-dynamic";
+
+async function loadPharmacy(id: string) {
+  if (!/^\d+$/.test(id)) return null;
+  try {
+    return await prisma.pharmacy.findUnique({
+      where: { id: BigInt(id) },
+      select: {
+        id: true,
+        name: true,
+        location: true,
+        phone: true,
+        imageName: true,
+        imageContentType: true,
+        imageData: true,
+        updatedAt: true,
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const pharmacy = await loadPharmacy(id);
+  if (!pharmacy) {
+    return { title: "Pharmacy sign-in — PharmGo" };
+  }
+  const description = [pharmacy.location, pharmacy.phone]
+    .filter(Boolean)
+    .join(" · ");
+  const imageUrl = pharmacy.imageData
+    ? `${env.publicUrl}/api/pharmacies/${pharmacy.id.toString()}/image`
+    : `${env.publicUrl}/icon-512.png`;
+  const url = `${env.publicUrl}/login/${pharmacy.id.toString()}`;
+  return {
+    title: `${pharmacy.name} — Staff sign-in | PharmGo`,
+    description: description || "Pharmacy staff sign-in for POS and inventory.",
+    manifest: `/api/pharmacies/${pharmacy.id.toString()}/manifest`,
+    openGraph: {
+      title: `${pharmacy.name} — PharmGo Pharmacy POS`,
+      description: description || "Staff sign-in for POS and inventory.",
+      siteName: "PharmGo",
+      type: "website",
+      locale: "en_TZ",
+      url,
+      images: [{ url: imageUrl, alt: pharmacy.name }],
+    },
+    twitter: {
+      card: "summary",
+      title: `${pharmacy.name} — PharmGo`,
+      description: description || "Staff sign-in for POS and inventory.",
+      images: [imageUrl],
+    },
+  };
+}
+
+export default async function PharmacyLoginPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const pharmacy = await loadPharmacy(id);
+  return (
+    <PharmacyLoginClient
+      pharmacyId={id}
+      pharmacy={
+        pharmacy
+          ? {
+              id: pharmacy.id.toString(),
+              name: pharmacy.name,
+              location: pharmacy.location,
+              phone: pharmacy.phone,
+              image_url: pharmacy.imageData
+                ? `/api/pharmacies/${pharmacy.id.toString()}/image?v=${pharmacy.updatedAt.getTime()}`
+                : null,
+            }
+          : null
+      }
+    />
+  );
+}

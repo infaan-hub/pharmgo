@@ -1,0 +1,403 @@
+// PharmGo — multi-pharmacy POS & inventory system.
+// Marketplace-style architecture adapted for pharmacy branches:
+// every Medicine belongs to exactly one Pharmacy; staff are scoped to
+// their assigned pharmacy server-side (app-layer + Postgres RLS).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum Role {
+  admin
+  manager     // Pharmacist-in-Charge / pharmacy manager (max 2 per pharmacy)
+  dispenser   // Counter dispenser / cashier (max 3 per pharmacy)
+  viewer      // Read-only exploration; cannot sign in
+}
+
+enum PrescriptionStatus {
+  pending
+  approved
+  rejected
+}
+
+// ============================================================================
+// Accounts & tenancy
+// ============================================================================
+
+model User {
+  id                      BigInt    @id @default(autoincrement())
+  password                String    @db.VarChar(128)
+  lastLogin               DateTime? @map("last_login") @db.Timestamptz(6)
+  isSuperuser             Boolean   @default(false) @map("is_superuser")
+  username                String    @unique @db.VarChar(150)
+  firstName               String    @default("") @map("first_name") @db.VarChar(150)
+  lastName                String    @default("") @map("last_name") @db.VarChar(150)
+  isStaff                 Boolean   @default(false) @map("is_staff")
+  isActive                Boolean   @default(true) @map("is_active")
+  dateJoined              DateTime  @default(now()) @map("date_joined") @db.Timestamptz(6)
+  phone                   String    @unique @db.VarChar(20)
+  fullName                String    @map("full_name") @db.VarChar(255)
+  email                   String    @unique @db.VarChar(254)
+  address                 String?
+  role                    Role      @default(dispenser)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  profileImageContentType String    @default("") @map("profile_image_content_type") @db.VarChar(100)
+  profileImageData        Bytes?    @map("profile_image_data")
+  profileImageName        String    @default("") @map("profile_image_name") @db.VarChar(255)
+  pharmacyId              BigInt?   @map("pharmacy_id")
+  failedLoginAttempts     Int       @default(0) @map("failed_login_attempts")
+  loginLockedAt           DateTime? @map("login_locked_at") @db.Timestamptz(6)
+  lastLoginDeviceId       String?   @map("last_login_device_id") @db.VarChar(80)
+  lastLoginIp             String?   @map("last_login_ip") @db.VarChar(64)
+
+  pharmacy          Pharmacy?          @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  notifications     Notification[]     @relation("UserNotifications")
+  pushSubscriptions PushSubscription[] @relation("UserPushSubscriptions")
+  ownSales          Sale[]             @relation("SaleCashier")
+  confirmedPayments Payment[]          @relation("ConfirmedBy")
+  refreshTokens     RefreshToken[]
+  stockMovements    StockMovement[]    @relation("StockMovementActor")
+  auditLogs         AuditLog[]         @relation("AuditActor")
+  prescriptions     Prescription[]
+
+  @@index([pharmacyId, role])
+  @@map("pharmgo_user")
+}
+
+// Registered pharmacy branches administered from /admin/pharmacies.
+// Each pharmacy carries its manager (max 2) and dispenser (max 3) accounts
+// via User.pharmacyId; seat limits enforced server-side.
+model Pharmacy {
+  id                    BigInt    @id @default(autoincrement())
+  name                  String    @db.VarChar(255)
+  location              String    @default("") @db.VarChar(255)
+  phone                 String    @default("") @db.VarChar(20)
+  licenceNumber         String    @default("") @map("licence_number") @db.VarChar(80)
+  licenceExpiryDate     DateTime? @map("licence_expiry_date") @db.Timestamptz(6)
+  imageData             Bytes?    @map("image_data")
+  imageName             String    @default("") @map("image_name") @db.VarChar(255)
+  imageContentType      String    @default("") @map("image_content_type") @db.VarChar(100)
+  // Staff subscription window (admin-managed): managers/dispensers can
+  // sign in only while active; bonus days extend the effective end.
+  subscriptionStartAt   DateTime? @map("subscription_start_at") @db.Timestamptz(6)
+  subscriptionEndAt     DateTime? @map("subscription_end_at") @db.Timestamptz(6)
+  subscriptionBonusDays Int       @default(0) @map("subscription_bonus_days")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users         User[]
+  notifications Notification[]
+  medicines     Medicine[]
+  categories    Category[]
+  prescriptions Prescription[]
+
+  @@map("pharmgo_pharmacy")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  jti        String    @unique
+  userId     BigInt    @map("user_id")
+  issuedAt   DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  replacedBy String?   @map("replaced_by")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("pharmgo_refresh_token")
+}
+
+// ============================================================================
+// Catalogue
+// ============================================================================
+
+model Category {
+  id          BigInt   @id @default(autoincrement())
+  name        String   @db.VarChar(200)
+  description String   @default("")
+  // Owning pharmacy for branch-specific categories; NULL is a platform
+  // category shared by every pharmacy (legacy taxonomy).
+  pharmacyId  BigInt?  @map("pharmacy_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  pharmacy Pharmacy?  @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  medicines Medicine[]
+
+  @@index([pharmacyId])
+  @@map("pharmgo_category")
+}
+
+model Medicine {
+  id                 BigInt   @id @default(autoincrement())
+  name               String   @db.VarChar(255)
+  slug               String   @unique @db.VarChar(255)
+  sku                String?  @unique @db.VarChar(80)
+  brand              String?  @db.VarChar(120)
+  unitOfMeasure      String?  @default("each") @map("unit_of_measure") @db.VarChar(32)
+  categoryId         BigInt?  @map("category_id")
+  pharmacyId         BigInt?  @map("pharmacy_id")
+  price              Decimal  @db.Decimal(10, 2)
+  costPrice          Decimal  @map("cost_price") @db.Decimal(10, 2)
+  quantity           Int      @default(0)
+  barcode            String   @unique @db.VarChar(100)
+  // Printed barcode-card size: "30x20" or "40x25" millimetres.
+  barcodeLabelSize   String   @default("40x25") @map("barcode_label_size") @db.VarChar(10)
+  requiresPrescription Boolean @default(false) @map("requires_prescription")
+  dosageOptions      Json     @default("{}") @map("dosage_options")
+  image              String?
+  imageData          Bytes?   @map("image_data")
+  imageName          String   @default("") @map("image_name") @db.VarChar(255)
+  imageContentType   String   @default("") @map("image_content_type") @db.VarChar(100)
+  description        String   @default("")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category      Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  pharmacy      Pharmacy?        @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  saleItems     SaleItem[]
+  stockMovements StockMovement[]
+  barcodes      MedicineBarcode[]
+  prescriptions Prescription[]
+
+  @@index([pharmacyId, isActive])
+  @@index([categoryId])
+  @@map("pharmgo_medicine")
+}
+
+// Per-unit / pack labels. The primary Product.barcode stays the catalogue
+// scan code; each physical unit (or pack) gets its own label row so sales
+// can stamp the exact labels sold. Batch/expiry live here per unit.
+model MedicineBarcode {
+  id                String    @id @default(cuid())
+  medicineId        BigInt    @map("medicine_id")
+  barcode           String    @unique @db.VarChar(100)
+  // Original long per-unit code kept for labels printed before the compact
+  // 12-digit codes were introduced. Scanning either value resolves this row.
+  legacyBarcode     String?   @unique @map("legacy_barcode") @db.VarChar(100)
+  barcodeType       String    @default("code128") @map("barcode_type") @db.VarChar(20)
+  unitId            String?   @map("unit_id") @db.VarChar(50)
+  quantityMultiplier Decimal  @default(1) @map("quantity_multiplier") @db.Decimal(10, 3)
+  isPrimary         Boolean   @default(false) @map("is_primary")
+  batchNo           String?   @map("batch_no") @db.VarChar(60)
+  expiryDate        DateTime? @map("expiry_date") @db.Timestamptz(6)
+  soldAt            DateTime? @map("sold_at") @db.Timestamptz(6)
+  saleId            BigInt?   @map("sale_id")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  sale     Sale?    @relation(fields: [saleId], references: [id], onDelete: SetNull)
+
+  @@index([medicineId])
+  @@index([medicineId, soldAt])
+  @@index([saleId])
+  @@index([expiryDate])
+  @@map("pharmgo_medicinebarcode")
+}
+
+// ============================================================================
+// Sales (POS)
+// ============================================================================
+
+model Sale {
+  id                    BigInt   @id @default(autoincrement())
+  idempotencyKey        String?  @unique @map("idempotency_key") @db.VarChar(100)
+  userId                BigInt?  @map("user_id")
+  prescriptionId        BigInt?  @map("prescription_id")
+  totalAmount           Decimal  @map("total_amount") @db.Decimal(12, 2)
+  tax                   Decimal  @default(0) @db.Decimal(10, 2)
+  discount              Decimal  @default(0) @db.Decimal(10, 2)
+  finalAmount           Decimal  @map("final_amount") @db.Decimal(12, 2)
+  paymentMethod         String   @map("payment_method") @db.VarChar(50)
+  paymentConfirmed      Boolean  @default(false) @map("payment_confirmed")
+  termsAccepted         Boolean  @default(false) @map("terms_accepted")
+  deliveryLocation      String?  @map("delivery_location")
+  customerFullName      String   @default("") @map("customer_full_name") @db.VarChar(255)
+  customerEmail         String   @default("") @map("customer_email")
+  customerPhone         String   @default("") @map("customer_phone") @db.VarChar(20)
+  customerAddress       String   @default("") @map("customer_address")
+  status                String   @default("pending_payment") @db.VarChar(30)
+  date                  DateTime @default(now()) @db.Timestamptz(6)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         User?             @relation("SaleCashier", fields: [userId], references: [id], onDelete: SetNull)
+  prescription Prescription?     @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
+  items        SaleItem[]
+  payment      Payment?
+  soldBarcodes MedicineBarcode[]
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("pharmgo_sale")
+}
+
+model SaleItem {
+  id        BigInt   @id @default(autoincrement())
+  saleId    BigInt   @map("sale_id")
+  medicineId BigInt  @map("medicine_id")
+  quantity  Int
+  price     Decimal  @db.Decimal(10, 2)
+  total     Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sale           Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  medicine       Medicine        @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  stockMovements StockMovement[]
+
+  @@index([saleId])
+  @@index([medicineId])
+  @@map("pharmgo_saleitem")
+}
+
+model StockMovement {
+  id            BigInt   @id @default(autoincrement())
+  medicineId    BigInt   @map("medicine_id")
+  saleItemId    BigInt?  @map("sale_item_id")
+  performedById BigInt?  @map("performed_by_id")
+  reference     String?  @db.VarChar(120)
+  notes         String?
+  quantity      Int
+  movementType  String   @map("movement_type") @db.VarChar(24)
+  date          DateTime @default(now()) @map("date") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  medicine    Medicine  @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  saleItem    SaleItem? @relation(fields: [saleItemId], references: [id], onDelete: SetNull)
+  performedBy User?     @relation("StockMovementActor", fields: [performedById], references: [id], onDelete: SetNull)
+
+  @@index([medicineId, date])
+  @@index([date])
+  @@index([performedById, date])
+  @@index([movementType, date])
+  @@map("pharmgo_stockmovement")
+}
+
+model Payment {
+  id                    BigInt   @id @default(autoincrement())
+  controlNumber         String   @unique @map("control_number") @db.VarChar(20)
+  paymentMethod         String   @default("mobile_money") @map("payment_method") @db.VarChar(50)
+  status                String   @default("pending") @db.VarChar(20)
+  saleId                BigInt   @unique @map("sale_id")
+  confirmedById         BigInt?  @map("confirmed_by_id")
+  proofImageData        Bytes?   @map("proof_image_data")
+  proofImageName        String   @default("") @map("proof_image_name") @db.VarChar(255)
+  proofImageContentType String   @default("") @map("proof_image_content_type") @db.VarChar(100)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sale        Sale  @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  confirmedBy User? @relation("ConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("pharmgo_payment")
+}
+
+// ============================================================================
+// Prescriptions (pharmacy-specific; gated at POS checkout for Rx items)
+// ============================================================================
+
+model Prescription {
+  id              BigInt             @id @default(autoincrement())
+  userId          BigInt             @map("user_id")
+  pharmacyId      BigInt?            @map("pharmacy_id")
+  patientName     String             @default("") @map("patient_name") @db.VarChar(255)
+  patientPhone    String             @default("") @map("patient_phone") @db.VarChar(20)
+  image           String?
+  file            String?
+  imageData       Bytes?             @map("image_data")
+  imageName       String             @default("") @map("image_name") @db.VarChar(255)
+  imageContentType String            @default("") @map("image_content_type") @db.VarChar(100)
+  status          PrescriptionStatus @default(pending)
+  pharmacistNotes String             @default("") @map("pharmacist_notes")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pharmacy        Pharmacy?  @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  linkedMedicines Medicine[]
+  sales           Sale[]
+
+  @@index([userId])
+  @@index([pharmacyId])
+  @@map("pharmgo_prescription")
+}
+
+// ============================================================================
+// Audit, notifications, push
+// ============================================================================
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    BigInt?  @map("actor_id")
+  action     String   @db.VarChar(80)
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String   @map("entity_id") @db.VarChar(80)
+  summary    String   @default("")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("pharmgo_auditlog")
+}
+
+// Per-user persisted notifications shown in the header bell. Rows are created
+// server-side by business events and scoped to a single recipient;
+// `pharmacyId` records the owning pharmacy when relevant.
+model Notification {
+  id            String    @id @default(cuid())
+  recipientId   BigInt    @map("recipient_id")
+  pharmacyId    BigInt?   @map("pharmacy_id")
+  type          String    @db.VarChar(40)
+  severity      String    @default("info") @db.VarChar(20)
+  title         String    @db.VarChar(160)
+  body          String    @default("") @db.VarChar(500)
+  linkPath      String?   @map("link_path") @db.VarChar(255)
+  entityType    String?   @map("entity_type") @db.VarChar(50)
+  entityId      String?   @map("entity_id") @db.VarChar(80)
+  dedupeKey     String?   @unique @map("dedupe_key") @db.VarChar(180)
+  isRead        Boolean   @default(false) @map("is_read")
+  readAt        DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  recipient User      @relation("UserNotifications", fields: [recipientId], references: [id], onDelete: Cascade)
+  pharmacy  Pharmacy? @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, isRead, createdAt])
+  @@map("pharmgo_notification")
+}
+
+// Browser Web Push subscriptions per user/device (VAPID).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    BigInt   @map("user_id")
+  endpoint  String   @unique @db.VarChar(1024)
+  p256dh    String   @db.VarChar(255)
+  auth      String   @db.VarChar(255)
+  userAgent String?  @map("user_agent") @db.VarChar(512)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation("UserPushSubscriptions", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("pharmgo_pushsubscription")
+}

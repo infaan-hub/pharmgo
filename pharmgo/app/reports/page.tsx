@@ -1,0 +1,244 @@
+"use client";
+
+// End-of-day Z-Report & gross-profit analytics (manager/admin).
+
+import * as React from "react";
+import { useAuth } from "@/components/auth/auth-provider";
+import { apiGet } from "@/lib/api";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
+import { PrinterIcon } from "@/components/ui/icons";
+import { formatMoney } from "@/lib/format";
+import { isAdminRole } from "@/lib/auth/roles";
+import type { Pharmacy, ReportsResponse } from "@/types/api";
+import { cn } from "@/lib/utils";
+
+type Range = "today" | "week" | "month" | "year";
+const RANGES: Array<{ value: Range; label: string }> = [
+  { value: "today", label: "Today (Z-Report)" },
+  { value: "week", label: "This week" },
+  { value: "month", label: "This month" },
+  { value: "year", label: "This year" },
+];
+
+export default function ReportsPage() {
+  const { user } = useAuth();
+  const admin = isAdminRole(user?.role);
+  const [range, setRange] = React.useState<Range>("today");
+  const [pharmacyId, setPharmacyId] = React.useState("");
+  const [pharmacies, setPharmacies] = React.useState<Pharmacy[]>([]);
+  const [report, setReport] = React.useState<ReportsResponse | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!admin) return;
+    apiGet<Pharmacy[]>("/api/admin/pharmacies/", { bypassCache: true })
+      .then((rows) => setPharmacies(Array.isArray(rows) ? rows : []))
+      .catch(() => undefined);
+  }, [admin]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const qs = new URLSearchParams({ range });
+    if (pharmacyId) qs.set("pharmacy_id", pharmacyId);
+    apiGet<ReportsResponse>(`/api/reports/?${qs.toString()}`, { bypassCache: true })
+      .then((d) => {
+        if (!cancelled) {
+          setReport(d);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load the report. Please retry.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [range, pharmacyId]);
+
+  const z = report?.z_report;
+
+  return (
+    <div className="print:text-black">
+      <PageHeader
+        eyebrow="Reports"
+        title="Z-Report & profit"
+        description="End-of-day totals and gross profit in the Africa/Dar_es_Salaam business day. Only confirmed payments count as revenue."
+        actions={
+          <>
+            {admin ? (
+              <Select value={pharmacyId} onChange={(e) => setPharmacyId(e.target.value)} className="w-52 print:hidden" aria-label="Pharmacy scope">
+                <option value="">All pharmacies</option>
+                {pharmacies.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </Select>
+            ) : null}
+            <div className="flex rounded-xl border border-white/10 bg-white/[0.04] p-1 print:hidden">
+              {RANGES.map((r) => (
+                <button
+                  key={r.value}
+                  type="button"
+                  onClick={() => setRange(r.value)}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition",
+                    range === r.value ? "bg-primary text-white" : "text-muted hover:text-foreground",
+                  )}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <Button variant="secondary" onClick={() => window.print()}>
+              <PrinterIcon size={16} /> Print
+            </Button>
+          </>
+        }
+      />
+
+      {error ? (
+        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+      ) : null}
+
+      {loading && !report ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-32 w-full" />
+          ))}
+        </div>
+      ) : report && z ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: "Gross revenue", value: formatMoney(z.revenue) },
+              { label: "Gross profit", value: formatMoney(z.gross_profit) },
+              { label: "Sales", value: String(z.sales_count) },
+              { label: "Average basket", value: formatMoney(z.average_basket) },
+            ].map((m) => (
+              <Card key={m.label}>
+                <CardContent className="py-5">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-faint">{m.label}</p>
+                  <p className="mt-2 font-display text-2xl font-bold text-foreground sm:text-3xl">{m.value}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <Card className="mt-4">
+            <CardHeader title="Z-Report breakdown" subtitle="Payment method totals for the selected period" />
+            <CardContent className="space-y-1.5 py-4 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted">Units sold</span>
+                <span className="font-medium">{z.units_sold}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Discounts given</span>
+                <span className="font-medium text-warning">-{formatMoney(z.discounts_given)}</span>
+              </div>
+              {z.payment_methods.map((pm) => (
+                <div key={pm.method} className="flex justify-between">
+                  <span className="capitalize text-muted">{pm.method.replace(/_/g, " ")}</span>
+                  <span className="font-medium">
+                    {formatMoney(pm.revenue)} · {pm.sales} sale{pm.sales === 1 ? "" : "s"}
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <div className="mt-4 grid gap-4 xl:grid-cols-2">
+            <Card>
+              <CardHeader title="Cashier activity" subtitle="Confirmed revenue per staff member" />
+              {report.cashier_activity.length === 0 ? (
+                <EmptyState title="No sales in period" subtitle="Cashier totals will appear here." />
+              ) : (
+                <Table>
+                  <TableHead>
+                    <Th>Cashier</Th><Th>Role</Th><Th>Sales</Th><Th className="text-right">Revenue</Th>
+                  </TableHead>
+                  <tbody>
+                    {report.cashier_activity.map((row) => (
+                      <TableRow key={row.user_id}>
+                        <Td className="font-medium text-foreground">{row.name}</Td>
+                        <Td><Badge>{row.role}</Badge></Td>
+                        <Td>{row.sales_count}</Td>
+                        <Td className="text-right font-semibold">{formatMoney(row.revenue)}</Td>
+                      </TableRow>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
+            </Card>
+
+            <Card>
+              <CardHeader title="Medicine profitability" subtitle="Revenue, cost, and margin — top movers" />
+              {report.profitability.length === 0 ? (
+                <EmptyState title="No margin data" subtitle="Set cost prices on medicines to see profit." />
+              ) : (
+                <Table>
+                  <TableHead>
+                    <Th>Medicine</Th><Th>Sold</Th><Th>Margin</Th><Th className="text-right">Profit</Th>
+                  </TableHead>
+                  <tbody>
+                    {report.profitability.map((row) => (
+                      <TableRow key={row.medicine_id}>
+                        <Td className="font-medium text-foreground">{row.medicine_name}</Td>
+                        <Td>{row.quantity}</Td>
+                        <Td>
+                          <Badge tone={row.margin_pct >= 0 ? "success" : "danger"}>{row.margin_pct}%</Badge>
+                        </Td>
+                        <Td className="text-right font-semibold">{formatMoney(row.profit)}</Td>
+                      </TableRow>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
+            </Card>
+          </div>
+
+          <Card className="mt-4">
+            <CardHeader title="Staff roster" subtitle="Account health in scope" />
+            {report.staff.length === 0 ? (
+              <EmptyState title="No staff in scope" subtitle="Staff accounts will list here." />
+            ) : (
+              <Table>
+                <TableHead>
+                  <Th>Name</Th><Th>Username</Th><Th>Role</Th><Th>Status</Th>
+                </TableHead>
+                <tbody>
+                  {report.staff.map((s) => (
+                    <TableRow key={s.id}>
+                      <Td className="font-medium text-foreground">{s.full_name}</Td>
+                      <Td>@{s.username}</Td>
+                      <Td><Badge>{s.role}</Badge></Td>
+                      <Td>
+                        {s.locked ? (
+                          <Badge tone="danger">Locked</Badge>
+                        ) : s.is_active ? (
+                          <Badge tone="success">Active</Badge>
+                        ) : (
+                          <Badge>Disabled</Badge>
+                        )}
+                      </Td>
+                    </TableRow>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+          </Card>
+        </>
+      ) : null}
+    </div>
+  );
+}

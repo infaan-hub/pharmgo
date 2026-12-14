@@ -1,0 +1,216 @@
+// GET/PATCH/DELETE /api/medicines/[id]
+
+import { NextRequest } from "next/server";
+import { json } from "@/lib/http";
+import { routeError } from "@/lib/route-error";
+import {
+  requireExplorer,
+  requireProductManager,
+} from "@/lib/auth/request";
+import { prisma } from "@/lib/db";
+import { recordAuditLog } from "@/lib/audit";
+import { normalizeRole } from "@/lib/auth/roles";
+import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
+import {
+  CatalogError,
+  getMedicine,
+  medicineDTO,
+  requireAccessibleMedicine,
+} from "@/services/catalog";
+import { ensureUnsoldUnitBarcodes } from "@/services/barcode.service";
+import { withRls } from "@/lib/rls";
+import { Prisma } from "@prisma/client";
+
+function parseId(raw: string): bigint | null {
+  return /^\d+$/.test(raw) ? BigInt(raw) : null;
+}
+
+async function handleGET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const guard = await requireExplorer(request);
+    if (!guard.ok) return guard.response;
+    const { id } = await params;
+    const medicineId = parseId(id);
+    if (!medicineId)
+      return json({ detail: "Medicine not found." }, { status: 404 });
+    return json(await getMedicine(guard.user, medicineId));
+  } catch (err) {
+    if (err instanceof CatalogError)
+      return json({ detail: err.message }, { status: err.status });
+    return routeError(err);
+  }
+}
+
+async function handlePATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const guard = await requireProductManager(request);
+    if (!guard.ok) return guard.response;
+    const { id } = await params;
+    const medicineId = parseId(id);
+    if (!medicineId)
+      return json({ detail: "Medicine not found." }, { status: 404 });
+
+    const existing = await requireAccessibleMedicine(guard.user, medicineId);
+    const body = (await request.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+    if (!body || typeof body !== "object") {
+      return json({ detail: "A JSON body is required." }, { status: 400 });
+    }
+
+    const data: Prisma.MedicineUpdateInput = {};
+    if (typeof body.name === "string" && body.name.trim())
+      data.name = body.name.trim();
+    if (typeof body.brand === "string")
+      data.brand = body.brand.trim() || null;
+    if (typeof body.sku === "string")
+      data.sku = body.sku.trim() || null;
+    if (typeof body.unit_of_measure === "string")
+      data.unitOfMeasure = body.unit_of_measure.trim() || "each";
+    if (typeof body.description === "string")
+      data.description = body.description.trim();
+    if (typeof body.image === "string") data.image = body.image || null;
+    if (body.barcode_label_size === "30x20" || body.barcode_label_size === "40x25") {
+      data.barcodeLabelSize = body.barcode_label_size;
+    }
+    if (typeof body.price === "number" || typeof body.price === "string") {
+      const price = Number(body.price);
+      if (!Number.isFinite(price) || price < 0)
+        return json({ detail: "A valid price is required." }, { status: 400 });
+      data.price = new Prisma.Decimal(price);
+    }
+    if (
+      typeof body.cost_price === "number" ||
+      typeof body.cost_price === "string"
+    ) {
+      const cost = Number(body.cost_price);
+      if (!Number.isFinite(cost) || cost < 0)
+        return json({ detail: "A valid cost price is required." }, { status: 400 });
+      data.costPrice = new Prisma.Decimal(cost);
+    }
+    if (typeof body.quantity === "number" || typeof body.quantity === "string") {
+      const qty = Number(body.quantity);
+      if (!Number.isInteger(qty) || qty < 0)
+        return json(
+          { detail: "Quantity must be a nonnegative whole number." },
+          { status: 400 },
+        );
+      data.quantity = qty;
+    }
+    if (typeof body.is_active === "boolean") data.isActive = body.is_active;
+    if (typeof body.requires_prescription === "boolean") {
+      data.requiresPrescription = body.requires_prescription;
+    }
+    if (body.category_id !== undefined) {
+      data.category =
+        typeof body.category_id === "string" && /^\d+$/.test(body.category_id)
+          ? { connect: { id: BigInt(body.category_id) } }
+          : { disconnect: true };
+    }
+    if (typeof body.barcode === "string") {
+      const barcode = normalizeBarcode(body.barcode);
+      if (!barcode || !isValidCode128(barcode)) {
+        return json(
+          { detail: "Barcode must be printable Code 128 text (max 80 characters)." },
+          { status: 400 },
+        );
+      }
+      const clash = await prisma.medicine.findUnique({
+        where: { barcode },
+        select: { id: true },
+      });
+      if (clash && clash.id !== medicineId) {
+        return json({ detail: "That barcode is already in use." }, { status: 409 });
+      }
+      data.barcode = barcode;
+    }
+    if (
+      body.dosage_options &&
+      typeof body.dosage_options === "object" &&
+      !Array.isArray(body.dosage_options)
+    ) {
+      data.dosageOptions = body.dosage_options as Prisma.InputJsonValue;
+    }
+
+    const row = await prisma.medicine.update({
+      where: { id: medicineId },
+      data,
+      include: { category: true, pharmacy: true },
+    });
+
+    if (
+      typeof data.quantity === "number" &&
+      data.quantity > existing.quantity
+    ) {
+      await ensureUnsoldUnitBarcodes(medicineId).catch(() => undefined);
+    }
+
+    await recordAuditLog({
+      actorId: guard.user.id,
+      action: "MEDICINE_UPDATED",
+      entityType: "MEDICINE",
+      entityId: medicineId.toString(),
+      summary: `Medicine "${row.name}" updated by ${guard.user.fullName || guard.user.username}.`,
+    });
+
+    return json(medicineDTO(row));
+  } catch (err) {
+    if (err instanceof CatalogError)
+      return json({ detail: err.message }, { status: err.status });
+    return routeError(err);
+  }
+}
+
+async function handleDELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const guard = await requireProductManager(request);
+    if (!guard.ok) return guard.response;
+    const { id } = await params;
+    const medicineId = parseId(id);
+    if (!medicineId)
+      return json({ detail: "Medicine not found." }, { status: 404 });
+    const existing = await requireAccessibleMedicine(guard.user, medicineId);
+
+    // Hard delete only when no sales reference it; otherwise deactivate.
+    const saleCount = await prisma.saleItem.count({
+      where: { medicineId },
+    });
+    const role = normalizeRole(guard.user.role);
+    if (saleCount === 0 && role === "admin") {
+      await prisma.medicine.delete({ where: { id: medicineId } });
+    } else {
+      await prisma.medicine.update({
+        where: { id: medicineId },
+        data: { isActive: false },
+      });
+    }
+
+    await recordAuditLog({
+      actorId: guard.user.id,
+      action: "MEDICINE_DELETED",
+      entityType: "MEDICINE",
+      entityId: medicineId.toString(),
+      summary: `Medicine "${existing.name}" ${saleCount === 0 && role === "admin" ? "deleted" : "deactivated"} by ${guard.user.fullName || guard.user.username}.`,
+    });
+
+    return json({ detail: "Medicine deleted." });
+  } catch (err) {
+    if (err instanceof CatalogError)
+      return json({ detail: err.message }, { status: err.status });
+    return routeError(err);
+  }
+}
+
+export const GET = withRls(handleGET);
+export const PATCH = withRls(handlePATCH);
+export const DELETE = withRls(handleDELETE);

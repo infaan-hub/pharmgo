@@ -1,0 +1,62 @@
+{
+  "name": "pharmgo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PharmGo - Trusted Medicine, Delivered with Care. Multi-pharmacy POS & inventory system.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && node scripts/ensure_additive_schema.mjs && next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prisma:deploy": "prisma migrate deploy",
+    "prisma:deploy:safe": "node scripts/ensure_additive_schema.mjs",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:push": "prisma db push",
+    "db:seed": "tsx scripts/seed.ts",
+    "backup:db": "node scripts/backup-database.mjs",
+    "restore:db": "node scripts/restore-database.mjs",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "prisma": {
+    "seed": "tsx scripts/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.5.0",
+    "@zxing/browser": "^0.1.5",
+    "@zxing/library": "^0.21.3",
+    "bwip-js": "^4.11.4",
+    "jose": "^6.0.11",
+    "next": "^15.5.0",
+    "nodemailer": "^10.6.7",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "server-only": "^0.0.1",
+    "web-push": "^4.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.1",
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/bwip-js": "^3.2.3",
+    "@types/node": "^22.13.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/web-push": "^3.6.4",
+    "eslint": "^9.24.0",
+    "eslint-config-next": "^15.5.0",
+    "postcss": "^8.5.0",
+    "prisma": "^6.5.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
+  }
+}

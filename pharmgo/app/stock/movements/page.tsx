@@ -1,0 +1,179 @@
+"use client";
+
+// Stock movement ledger: every IN/OUT/COUNT/adjustment with actor + filters.
+
+import * as React from "react";
+import { apiGet, errorMessage } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { PageHeader } from "@/components/ui/page-header";
+import { SkeletonText } from "@/components/ui/skeleton";
+import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
+import { PrinterIcon } from "@/components/ui/icons";
+import { formatBusinessDateTime } from "@/lib/format";
+import type { Paginated, StockMovement } from "@/types/api";
+
+const TYPES = [
+  "",
+  "IN",
+  "OUT",
+  "COUNT",
+  "DAMAGED",
+  "LOST",
+  "EXPIRED",
+  "ADJUSTMENT_IN",
+  "ADJUSTMENT_OUT",
+] as const;
+
+export default function StockMovementsPage() {
+  const [rows, setRows] = React.useState<StockMovement[]>([]);
+  const [count, setCount] = React.useState(0);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [type, setType] = React.useState("");
+  const [search, setSearch] = React.useState("");
+  const [debounced, setDebounced] = React.useState("");
+  const [staff, setStaff] = React.useState<Array<{ id: string; name: string }>>([]);
+  const [performedBy, setPerformedBy] = React.useState("");
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(search.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
+  React.useEffect(() => {
+    apiGet<{ results: Array<{ id: string; name: string }> }>(
+      "/api/stock/movements/staff/",
+      { bypassCache: true },
+    )
+      .then((d) => setStaff(d.results ?? []))
+      .catch(() => undefined);
+  }, []);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const qs = new URLSearchParams();
+    qs.set("page_size", "100");
+    if (type) qs.set("type", type);
+    if (debounced) qs.set("search", debounced);
+    if (performedBy) qs.set("performed_by_id", performedBy);
+    apiGet<Paginated<StockMovement>>(`/api/stock/movements/?${qs.toString()}`, {
+      bypassCache: true,
+    })
+      .then((d) => {
+        if (!cancelled) {
+          setRows(d.results ?? []);
+          setCount(d.count ?? 0);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [type, debounced, performedBy]);
+
+  const toneFor = (movementType: string) => {
+    if (movementType === "IN" || movementType === "ADJUSTMENT_IN") return "success" as const;
+    if (movementType === "OUT" || movementType === "ADJUSTMENT_OUT") return "warning" as const;
+    if (movementType === "COUNT") return "primary" as const;
+    return "danger" as const;
+  };
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Inventory"
+        title="Stock movements"
+        description="The complete audit ledger — sales, receipts, counts, and write-offs with the acting staff member."
+        actions={
+          <Button variant="secondary" onClick={() => window.print()}>
+            <PrinterIcon size={16} /> Print ledger
+          </Button>
+        }
+      />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search medicine or barcode…"
+          className="w-64"
+          aria-label="Search movements"
+        />
+        <Select value={type} onChange={(e) => setType(e.target.value)} className="w-48" aria-label="Movement type">
+          <option value="">All movement types</option>
+          {TYPES.filter(Boolean).map((t) => (
+            <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
+          ))}
+        </Select>
+        <Select value={performedBy} onChange={(e) => setPerformedBy(e.target.value)} className="w-52" aria-label="Performed by">
+          <option value="">All staff</option>
+          {staff.map((s) => (
+            <option key={s.id} value={s.id}>{s.name}</option>
+          ))}
+        </Select>
+      </div>
+
+      {error ? (
+        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+      ) : null}
+
+      <Card>
+        {loading ? (
+          <CardContent className="space-y-3 py-5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <SkeletonText key={i} className="h-10" />
+            ))}
+          </CardContent>
+        ) : rows.length === 0 ? (
+          <EmptyState title="No movements found" subtitle="Stock activity will appear here once sales and adjustments happen." />
+        ) : (
+          <>
+            <Table>
+              <TableHead>
+                <Th>Date</Th><Th>Medicine</Th><Th>Type</Th><Th>Quantity</Th><Th>By</Th><Th>Reference / notes</Th>
+              </TableHead>
+              <tbody>
+                {rows.map((m) => (
+                  <TableRow key={m.id}>
+                    <Td className="whitespace-nowrap text-muted">
+                      {formatBusinessDateTime(m.date)}
+                    </Td>
+                    <Td>
+                      <span className="font-medium text-foreground">{m.medicine_name ?? "Medicine"}</span>
+                      <span className="block text-xs text-faint">{m.medicine_barcode}</span>
+                    </Td>
+                    <Td>
+                      <Badge tone={toneFor(m.movement_type)}>
+                        {m.movement_type.replace(/_/g, " ")}
+                      </Badge>
+                    </Td>
+                    <Td className="font-semibold">{m.quantity}</Td>
+                    <Td>{m.performed_by_name ?? "—"}</Td>
+                    <Td className="text-muted">
+                      {[m.reference, m.notes].filter(Boolean).join(" · ") || "—"}
+                    </Td>
+                  </TableRow>
+                ))}
+              </tbody>
+            </Table>
+            <p className="border-t border-white/[0.06] px-5 py-3 text-xs text-faint">
+              {rows.length} of {count} movement(s) shown.
+            </p>
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}

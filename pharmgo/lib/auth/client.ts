@@ -1,0 +1,99 @@
+"use client";
+
+// Client-side token/session storage. The access token lives in
+// sessionStorage (per-tab, cleared on close); the refresh token is an
+// HttpOnly cookie handled entirely by the server.
+
+export const AUTH_CHANGE_EVENT = "pharmgo-auth-change";
+const ACCESS_TOKEN_KEY = "pharmgo_access_token";
+const DEVICE_ID_KEY = "pharmgo_device_id";
+const SESSION_ENDED_KEY = "pharmgo_session_ended";
+
+function notify() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+  }
+}
+
+export function getAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAccessToken(token: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+  } catch {
+    // storage unavailable (private mode) — session simply won't persist
+  }
+  notify();
+}
+
+export function clearAccessToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+  notify();
+}
+
+/** Stable per-browser device id (new-device sign-in alerts). */
+export function getOrCreateDeviceId(): string {
+  if (typeof window === "undefined") return "server";
+  try {
+    let id = window.localStorage.getItem(DEVICE_ID_KEY);
+    if (!id) {
+      id =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return "unknown-device";
+  }
+}
+
+/** "app" when running as an installed PWA (standalone display mode),
+ *  otherwise "browser" (3-hour absolute session). */
+export function detectSessionClientKind(): "app" | "browser" {
+  if (typeof window === "undefined") return "browser";
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone ===
+      true;
+  return standalone ? "app" : "browser";
+}
+
+/** Remember why a previous session ended so the sign-in page can explain
+ *  (account disabled/locked, role change, subscription lapsed, …). */
+export function markSessionEnded(detail?: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      SESSION_ENDED_KEY,
+      detail?.trim() || "Your session has ended. Please sign in again.",
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function consumeSessionEndedMessage(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const message = window.sessionStorage.getItem(SESSION_ENDED_KEY);
+    if (message) window.sessionStorage.removeItem(SESSION_ENDED_KEY);
+    return message;
+  } catch {
+    return null;
+  }
+}
