@@ -46,26 +46,29 @@ function MetricCard({
   accent?: boolean;
 }) {
   return (
-    <Card className={cn(accent && "border-primary/30 bg-primary/[0.07]")}>
-      <CardContent className="py-5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-faint">
-          {label}
+    <div
+      className={cn(
+        "flex h-full flex-col rounded-2xl border border-white/[0.07] bg-[#2a2a2e] p-3 sm:p-4",
+        accent && "border-primary/30 bg-primary/[0.07]",
+      )}
+    >
+      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+        {label}
+      </p>
+      <p className="mt-2 font-display text-lg font-semibold leading-none tracking-tight text-white tabular-nums sm:text-2xl">
+        {value}
+      </p>
+      {change !== undefined ? (
+        <p
+          className={cn(
+            "mt-2 text-[10px] leading-snug sm:text-[11px]",
+            change > 0 ? "text-success" : change < 0 ? "text-danger" : "text-muted",
+          )}
+        >
+          {change > 0 ? "▲" : change < 0 ? "▼" : "■"} {Math.abs(change)}% vs previous period
         </p>
-        <p className="mt-2 font-display text-2xl font-bold text-foreground sm:text-3xl">
-          {value}
-        </p>
-        {change !== undefined ? (
-          <p
-            className={cn(
-              "mt-1 text-xs font-semibold",
-              change > 0 ? "text-success" : change < 0 ? "text-danger" : "text-faint",
-            )}
-          >
-            {change > 0 ? "▲" : change < 0 ? "▼" : "■"} {Math.abs(change)}% vs previous period
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
+      ) : null}
+    </div>
   );
 }
 
@@ -154,7 +157,7 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
         </div>
       ) : data ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
             <MetricCard
               label="Revenue"
               value={formatMoney(data.metrics.revenue)}
@@ -195,7 +198,7 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
                         title={`${point.label}: ${formatMoney(point.revenue)} (${point.sales} sale${point.sales === 1 ? "" : "s"})`}
                       >
                         <div
-                          className="w-full rounded-t-lg bg-primary/80 transition group-hover:bg-primary"
+                          className="chart-bar w-full rounded-t-lg bg-primary/80 transition group-hover:bg-primary"
                           style={{
                             height: `${Math.max(4, Math.round((point.revenue / maxRevenue) * 128))}px`,
                           }}

@@ -14,17 +14,17 @@ export function PosHeader({
   description?: string;
 }) {
   return (
-    <div className="mb-5">
+    <div className="mb-5 min-w-0 space-y-1">
       {eyebrow ? (
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
           {eyebrow}
         </p>
       ) : null}
-      <h1 className="font-display text-2xl font-semibold text-foreground sm:text-3xl">
+      <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
         {title}
       </h1>
       {description ? (
-        <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>
+        <p className="max-w-2xl text-xs text-muted sm:text-sm">{description}</p>
       ) : null}
     </div>
   );
@@ -45,7 +45,7 @@ export function QuantityStepper({
 }) {
   const btn = small ? "h-7 w-7" : "h-9 w-9";
   return (
-    <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
+    <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-[#151518] p-1">
       <button
         type="button"
         aria-label="Decrease quantity"
@@ -58,7 +58,7 @@ export function QuantityStepper({
       >
         <MinusIcon size={small ? 13 : 16} />
       </button>
-      <span className={cn("min-w-8 text-center font-semibold text-foreground", small ? "text-sm" : "text-base")}>
+      <span className={cn("min-w-8 text-center font-semibold tabular-nums text-foreground", small ? "text-sm" : "text-base")}>
         {value}
       </span>
       <button

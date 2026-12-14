@@ -4,11 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-provider";
 import { NotificationsBell } from "@/components/notifications/notifications-menu";
-import { MenuIcon } from "@/components/ui/icons";
+import { MenuIcon, SearchIcon, XIcon } from "@/components/ui/icons";
 import { portalHref, roleLabel } from "@/lib/auth/roles";
 import { readPosCartCount } from "@/hooks/usePosCart";
 import { readMarketPosScanCount } from "@/hooks/useMarketPosCart";
-import { CartIcon } from "@/components/ui/icons";
 
 export function Header({
   title,
@@ -36,75 +35,91 @@ export function Header({
   }, []);
 
   const role = user?.role;
+  const initials = (user?.full_name || user?.username || "PG")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-white/[0.07] bg-canvas/90 px-4 py-3 backdrop-blur print:hidden sm:px-6">
-      <button
-        type="button"
-        aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
-        aria-expanded={sidebarOpen}
-        onClick={onToggleSidebar}
-        className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-muted transition hover:bg-white/[0.08] hover:text-foreground lg:hidden"
-      >
-        <MenuIcon size={19} />
-      </button>
-      <p className="min-w-0 flex-1 truncate font-display text-lg font-semibold text-foreground lg:hidden">
-        {title}
-      </p>
-      <div className="ml-auto flex items-center gap-2">
-        {role && role !== "viewer" ? (
-          <Link
-            href={portalHref(role, "/pos")}
-            aria-label="Open POS"
-            className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-muted transition hover:bg-white/[0.08] hover:text-foreground"
+    <header className="app-header sticky top-0 z-30 shrink-0 border-b border-white/[0.06] bg-[#1c1c1e]/95 backdrop-blur-md print:hidden">
+      <div className="app-header-inner flex h-full min-w-0 items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <button
+            type="button"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2a2a2e] text-muted transition-colors hover:bg-[#38383f] hover:text-white cursor-pointer"
+            aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={sidebarOpen}
+            aria-controls="app-sidebar"
+            onClick={onToggleSidebar}
           >
-            <CartIcon size={19} />
-            {cartCount > 0 ? (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
-                {cartCount}
-              </span>
-            ) : null}
+            {sidebarOpen ? <XIcon size={17} /> : <MenuIcon size={18} />}
+          </button>
+
+          {/* Pill workspace bar */}
+          <Link
+            href={portalHref(role, "/medicines")}
+            className="flex h-10 max-w-md flex-1 items-center justify-between gap-2 rounded-full border border-white/10 bg-[#141416] pl-4 pr-1.5 text-xs text-muted transition-colors hover:border-white/20"
+          >
+            <span className="truncate">
+              <strong className="font-semibold text-white">{title}</strong>
+            </span>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#48484f] text-white">
+              <SearchIcon size={14} />
+            </span>
           </Link>
-        ) : null}
+        </div>
 
-        <NotificationsBell />
+        <div className="flex items-center gap-2">
+          <NotificationsBell />
 
-        {user ? (
-          <div className="flex items-center gap-3">
+          {role && role !== "viewer" ? (
             <Link
-              href={portalHref(role, "/profile")}
-              className="hidden items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] py-1.5 pl-1.5 pr-3 transition hover:bg-white/[0.08] sm:flex"
+              href={portalHref(role, "/pos")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4caf50] px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#43a047]"
             >
-              {user.profile_image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={user.profile_image_url}
-                  alt=""
-                  className="h-7 w-7 rounded-lg object-cover"
-                />
-              ) : (
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white">
-                  {(user.full_name || user.username || "?").charAt(0).toUpperCase()}
+              <span>Cart / POS</span>
+              {cartCount > 0 ? (
+                <span className="rounded-full bg-black/30 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                  {cartCount}
                 </span>
-              )}
-              <span className="max-w-[9rem] truncate text-left">
-                <span className="block truncate text-xs font-semibold leading-tight text-foreground">
-                  {user.full_name || user.username}
-                </span>
-                <span className="block text-[10px] leading-tight text-faint">
-                  {roleLabel(role)}
-                </span>
-              </span>
+              ) : null}
             </Link>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-muted transition hover:bg-danger/15 hover:text-danger"
-            >
-              Log out
-            </button>
-          </div>
-        ) : null}
+          ) : null}
+
+          {user ? (
+            <>
+              <Link
+                href={portalHref(role, "/profile")}
+                className="hidden items-center gap-2.5 rounded-full border border-white/10 bg-[#2a2a2e] py-1 pr-2.5 pl-3 transition-colors hover:bg-[#38383f] sm:flex"
+              >
+                <div className="text-right leading-tight">
+                  <p className="text-xs font-semibold text-white">
+                    {user.full_name || user.username}
+                  </p>
+                  <p className="text-[10px] text-[#4caf50]">{roleLabel(role)}</p>
+                </div>
+                <div className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-[#4caf50] text-[11px] font-bold text-white">
+                  {user.profile_image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={user.profile_image_url}
+                      alt={user.full_name || user.username}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
+                </div>
+              </Link>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="hidden h-9 items-center rounded-full border border-white/10 bg-[#2a2a2e] px-3.5 text-xs font-semibold text-[#e4e4e7] transition-colors hover:border-white/20 hover:bg-[#38383f] sm:inline-flex"
+              >
+                Log out
+              </button>
+            </>
+          ) : null}
+        </div>
       </div>
     </header>
   );

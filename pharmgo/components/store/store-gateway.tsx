@@ -72,7 +72,7 @@ export function StoreGateway({ pharmacyId }: { pharmacyId: string }) {
           <p className="text-sm text-warning">{error}</p>
         ) : qr?.qr_svg ? (
           <div
-            className="mx-auto w-52 rounded-2xl bg-white p-3 [&>svg]:h-auto [&>svg]:w-full"
+            className="barcode-paper mx-auto w-52 rounded-2xl bg-white p-3 [&>svg]:h-auto [&>svg]:w-full"
             dangerouslySetInnerHTML={{ __html: qr.qr_svg }}
           />
         ) : (

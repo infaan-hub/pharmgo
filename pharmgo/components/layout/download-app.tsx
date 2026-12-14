@@ -14,7 +14,7 @@ interface BeforeInstallPromptEvent extends Event {
  * Chrome & Edge, Safari instructions on iPhone, confirmation when
  * already installed.
  */
-export function DownloadAppButton() {
+export function DownloadAppButton({ rail = false }: { rail?: boolean }) {
   const [open, setOpen] = React.useState(false);
   const [deferred, setDeferred] = React.useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = React.useState(false);
@@ -50,19 +50,41 @@ export function DownloadAppButton() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted transition hover:bg-white/[0.05] hover:text-foreground"
-      >
-        <DownloadIcon size={19} />
-        <span>Download App</span>
-        {installed ? (
-          <span className="ml-auto flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
-            <CheckIcon size={11} /> Installed
+      {rail ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="group relative flex w-full items-center py-1.5 text-[13px] font-medium text-[#a1a1aa] transition-colors hover:text-[#4caf50] cursor-pointer"
+        >
+          <span className="flex w-[60px] shrink-0 items-center justify-center">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition-all group-hover:bg-white/10 group-hover:text-[#4caf50]">
+              <span className="h-4 w-4 [&>svg]:h-4 [&>svg]:w-4">
+                <DownloadIcon size={16} />
+              </span>
+            </span>
           </span>
-        ) : null}
-      </button>
+          <span className="ml-3.5 flex-1 truncate text-left">Download App</span>
+          {installed ? (
+            <span className="mr-1 flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+              <CheckIcon size={11} /> Installed
+            </span>
+          ) : null}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex w-full items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium text-muted transition hover:bg-white/[0.05] hover:text-foreground"
+        >
+          <DownloadIcon size={19} />
+          <span>Download App</span>
+          {installed ? (
+            <span className="ml-auto flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+              <CheckIcon size={11} /> Installed
+            </span>
+          ) : null}
+        </button>
+      )}
 
       {open ? (
         <div

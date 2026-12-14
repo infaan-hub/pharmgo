@@ -95,8 +95,8 @@ export function PharmacyOnboarding({
 
   return (
     <div className="mx-auto w-full max-w-md text-center">
-      <div className="flex justify-center" key={index}>
-        <div className="animate-fade-up">{slide.icon}</div>
+      <div className="onboarding-slide-in flex justify-center" key={index}>
+        <div className="onboarding-pop">{slide.icon}</div>
       </div>
       <h2 className="mt-6 font-display text-3xl font-bold text-foreground">
         {slide.title}

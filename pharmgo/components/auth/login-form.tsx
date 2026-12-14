@@ -71,12 +71,12 @@ export function LoginForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       {sessionEnded ? (
-        <div className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-amber-100">
+        <div className="rounded-[10px] border border-danger/25 bg-danger-soft px-3 py-2 text-xs text-danger">
           {sessionEnded}
         </div>
       ) : null}
       {error ? (
-        <div className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">
+        <div className="rounded-[10px] border border-danger/25 bg-danger-soft px-3 py-2 text-xs text-danger">
           {error}
         </div>
       ) : null}

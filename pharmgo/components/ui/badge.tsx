@@ -1,14 +1,16 @@
+"use client";
+
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-type Tone = "neutral" | "success" | "warning" | "danger" | "primary";
+export type Tone = "neutral" | "success" | "warning" | "danger" | "primary";
 
 const TONES: Record<Tone, string> = {
-  neutral: "bg-white/[0.07] text-muted",
-  success: "bg-success/15 text-success",
-  warning: "bg-warning/15 text-warning",
-  danger: "bg-danger/15 text-danger",
-  primary: "bg-primary/15 text-primary",
+  neutral: "border-white/10 bg-[#38383f] text-foreground",
+  success: "border-transparent bg-[#4caf50] text-white shadow-sm",
+  warning: "border-transparent bg-[#4caf50] text-white shadow-sm",
+  danger: "border-transparent bg-[#e53935] text-white shadow-sm",
+  primary: "border-[#4caf50]/35 bg-[#4caf50]/15 text-[#4caf50]",
 };
 
 export function Badge({
@@ -23,7 +25,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+        "inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-[11px] font-semibold leading-4",
         TONES[tone],
         className,
       )}
@@ -38,7 +40,6 @@ export function statusTone(status: string | null | undefined): Tone {
   if (["confirmed", "completed", "delivered", "approved", "active"].includes(s)) return "success";
   if (["pending", "pending_payment", "in_progress", "open"].includes(s)) return "warning";
   if (["cancelled", "failed", "rejected", "out_of_stock", "expired"].includes(s)) return "danger";
-  if (["low_stock"].includes(s)) return "warning";
   return "neutral";
 }
 

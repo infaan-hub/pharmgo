@@ -307,3 +307,11 @@ CREATE POLICY pharmgo_payment_policy ON pharmgo_payment
     current_setting('app.role', true) IN ('admin', 'viewer')
     OR pharmgo_sale_cashier_text(sale_id) = current_setting('app.user_id', true)
   );
+-- The connecting owner must be a member of the restricted role to
+-- SET LOCAL ROLE into it (Neon requires this explicit grant).
+DO $$
+BEGIN
+  EXECUTE format('GRANT pharmgo_rls TO %I', current_user);
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'Could not grant pharmgo_rls to % (RLS role switch unavailable)', current_user;
+END $$;

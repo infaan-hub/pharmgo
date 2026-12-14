@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +13,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-white/[0.07] bg-card shadow-[0_10px_30px_rgba(0,0,0,0.25)]",
+        "rounded-[22px] border border-white/[0.07] bg-[#2a2a2e] text-foreground shadow-card",
         className,
       )}
     >
@@ -24,18 +26,29 @@ export function CardHeader({
   title,
   subtitle,
   action,
+  className,
 }: {
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-      <div>
-        <h3 className="font-display text-lg font-semibold text-foreground">{title}</h3>
-        {subtitle ? <p className="mt-0.5 text-xs text-muted">{subtitle}</p> : null}
+    <div
+      className={cn(
+        "flex items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4",
+        className,
+      )}
+    >
+      <div className="min-w-0">
+        <h3 className="font-display text-base font-semibold tracking-tight text-white">
+          {title}
+        </h3>
+        {subtitle ? (
+          <p className="mt-0.5 text-xs text-muted">{subtitle}</p>
+        ) : null}
       </div>
-      {action}
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }

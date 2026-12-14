@@ -9,7 +9,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { BuildingIcon, ArrowRightIcon, SearchIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { defaultHomeForRole } from "@/lib/auth/roles";
-import { cn } from "@/lib/utils";
 import type { PublicPharmacy } from "@/types/api";
 
 export default function PharmacyPickerPage() {
@@ -54,92 +53,100 @@ export default function PharmacyPickerPage() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pb-16 pt-10 sm:px-6">
-      <div className="text-center">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-[1.75rem] bg-primary shadow-[0_16px_40px_rgba(76,175,80,0.45)]">
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="white" aria-hidden="true">
-            <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />
-          </svg>
+    <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
+      <div className="w-full max-w-2xl space-y-6">
+        <div className="space-y-3 text-center">
+          <span className="inline-flex items-center gap-3 text-foreground">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FCFAEE]">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="#4CAF50" aria-hidden="true" className="h-5 w-auto max-w-[80%]">
+                <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />
+              </svg>
+            </span>
+            <span className="font-display text-lg font-extrabold tracking-tight text-white">
+              PharmGo
+            </span>
+          </span>
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              Choose your pharmacy
+            </h1>
+            <p className="text-sm text-muted">
+              Trusted Medicine, Delivered with Care — pick a branch to sign
+              in to its POS workspace.
+            </p>
+          </div>
         </div>
-        <h1 className="mt-5 font-display text-4xl font-bold text-foreground sm:text-5xl">
-          PharmGo
-        </h1>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-          Trusted Medicine, Delivered with Care. Choose your pharmacy to
-          sign in to its POS workspace.
-        </p>
-      </div>
 
-      <div className="relative mx-auto mt-8 max-w-xl">
-        <SearchIcon size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search pharmacies by name, area, or phone…"
-          className="pl-11"
-          aria-label="Search pharmacies"
-        />
-      </div>
+        <div className="relative">
+          <SearchIcon size={17} className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search pharmacies by name, area, or phone…"
+            className="pl-10"
+            aria-label="Search pharmacies"
+          />
+        </div>
 
-      {loadError ? (
-        <p className="mt-8 text-center text-sm text-warning">{loadError}</p>
-      ) : null}
+        {loadError ? (
+          <div className="rounded-[10px] border border-danger/25 bg-danger-soft px-4 py-3 text-center text-sm text-danger">
+            {loadError}
+          </div>
+        ) : null}
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((pharmacy) => (
-          <Link
-            key={pharmacy.id}
-            href={`/login/${pharmacy.id}`}
-            className="group overflow-hidden rounded-3xl border border-white/[0.08] bg-card transition hover:border-primary/40 hover:shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
-          >
-            <div className="relative h-36 overflow-hidden bg-card-alt">
-              {pharmacy.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={pharmacy.image_url}
-                  alt={pharmacy.name}
-                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-faint">
-                  <BuildingIcon size={52} />
+        {filtered.length === 0 && !loadError ? (
+          <div className="rounded-[22px] border border-border bg-[#2a2a2e] p-6 text-center shadow-card">
+            <p className="text-sm text-muted">No pharmacies match your search yet.</p>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {filtered.map((pharmacy) => (
+              <Link
+                key={pharmacy.id}
+                href={`/login/${pharmacy.id}`}
+                className="group rounded-[22px] border border-border bg-[#2a2a2e] p-5 shadow-card transition-colors hover:border-primary/40"
+              >
+                <div className="flex items-center gap-3">
+                  {pharmacy.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={pharmacy.image_url}
+                      alt={pharmacy.name}
+                      className="h-12 w-12 shrink-0 rounded-[10px] object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#FCFAEE] text-primary">
+                      <BuildingIcon size={22} />
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
+                      {pharmacy.name}
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {pharmacy.location || "Location on file"}
+                    </p>
+                    {pharmacy.phone ? (
+                      <p className="truncate text-xs text-muted-foreground">{pharmacy.phone}</p>
+                    ) : null}
+                  </div>
                 </div>
-              )}
-              <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition group-hover:bg-primary">
-                <ArrowRightIcon size={17} />
-              </span>
-            </div>
-            <div className="p-4">
-              <h2 className="truncate font-display text-lg font-semibold text-foreground">
-                {pharmacy.name}
-              </h2>
-              <p className="mt-1 truncate text-sm text-muted">
-                {pharmacy.location || "Location on file"}
-              </p>
-              {pharmacy.phone ? (
-                <p className="mt-0.5 text-xs text-faint">{pharmacy.phone}</p>
-              ) : null}
-              <p className="mt-3 text-xs font-bold uppercase tracking-[0.14em] text-primary">
-                Staff sign-in
-              </p>
-            </div>
+                <p className="mt-3 flex items-center gap-1 text-xs font-medium text-primary">
+                  Staff sign-in <ArrowRightIcon size={13} />
+                </p>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        <div className="text-center">
+          <Link
+            href="/admin-admin/login"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-[#2a2a2e] px-3.5 text-xs font-semibold text-[#e4e4e7] transition-colors hover:border-white/20 hover:bg-[#38383f]"
+          >
+            Administrator login <ArrowRightIcon size={14} />
           </Link>
-        ))}
-      </div>
-
-      {filtered.length === 0 && !loadError ? (
-        <p className={cn("mt-10 text-center text-sm text-muted")}>
-          No pharmacies match your search yet.
-        </p>
-      ) : null}
-
-      <div className="mt-12 text-center">
-        <Link
-          href="/admin-admin/login"
-          className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary/40 hover:bg-primary/10"
-        >
-          Administrator login <ArrowRightIcon size={16} />
-        </Link>
+        </div>
       </div>
     </div>
   );

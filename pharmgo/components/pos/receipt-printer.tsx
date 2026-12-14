@@ -17,7 +17,7 @@ export function ReceiptPrinter({ sale }: { sale: SaleDTO }) {
 
   return (
     <div className="mx-auto w-full max-w-[420px] print:max-w-none">
-      <div className="rounded-2xl border border-white/10 bg-white p-5 text-neutral-900 shadow-2xl print:border-0 print:shadow-none">
+      <div className="receipt-paper rounded-2xl border border-white/10 bg-white p-5 text-neutral-900 shadow-card print:border-0 print:shadow-none">
         <div className="text-center">
           <p className="font-display text-xl font-bold">PHARMGO PHARMACY</p>
           <p className="text-xs text-neutral-500">

@@ -11,6 +11,14 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sqlFile = path.join(here, "ensure_additive_schema.sql");
 
+// Load .env (when present) so `npm run build` sees DATABASE_URL without
+// requiring it to be exported in the shell first.
+try {
+  process.loadEnvFile(path.join(here, "..", ".env"));
+} catch {
+  // no .env — rely on ambient environment
+}
+
 if (!process.env.DATABASE_URL) {
   console.warn("[ensure-schema] DATABASE_URL unset — skipping (build continues).");
   process.exit(0);

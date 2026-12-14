@@ -99,11 +99,13 @@ export function Shell({ title, children }: ShellProps) {
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
         />
         <main
-          className={`safe-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas px-4 py-5 sm:px-6 sm:py-6 print:overflow-visible print:bg-white print:p-0 ${
-            appNavShown ? "pb-[calc(5.25rem+env(safe-area-inset-bottom))]" : ""
-          }`}
+          className={`safe-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas py-5 ${
+            appNavShown
+              ? "pb-[calc(5.25rem+env(safe-area-inset-bottom))]"
+              : "pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          } sm:py-6 print:overflow-visible print:bg-white print:p-0`}
         >
-          <div className="mx-auto w-full max-w-[1400px]">{children}</div>
+          {children}
         </main>
       </div>
       <AppNavBar
