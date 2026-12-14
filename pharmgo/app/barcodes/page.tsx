@@ -18,6 +18,7 @@ import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
 import { BarcodeIcon, PrinterIcon, SearchIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
+import { usePharmacyScope } from "@/hooks/usePharmacyScope";
 import { useToast } from "@/components/ui/toast";
 import type { Pharmacy } from "@/types/api";
 
@@ -49,7 +50,13 @@ export default function BarcodesPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
   const [pharmacies, setPharmacies] = React.useState<Pharmacy[]>([]);
+  const { pharmacyId: scopePharmacyId, setPharmacyId: setScopePharmacyId } = usePharmacyScope();
   const [pharmacyId, setPharmacyId] = React.useState("");
+
+  React.useEffect(() => {
+    if (scopePharmacyId !== "all") setPharmacyId(scopePharmacyId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [printingAll, setPrintingAll] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
 
@@ -160,7 +167,7 @@ export default function BarcodesPage() {
           />
         </div>
         {admin ? (
-          <Select value={pharmacyId} onChange={(e) => setPharmacyId(e.target.value)} className="w-52" aria-label="Pharmacy">
+          <Select value={pharmacyId} onChange={(e) => { setPharmacyId(e.target.value); setScopePharmacyId(e.target.value || "all"); }} className="w-52" aria-label="Pharmacy">
             <option value="">All pharmacies</option>
             {pharmacies.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>

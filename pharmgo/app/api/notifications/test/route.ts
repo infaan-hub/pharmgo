@@ -50,7 +50,10 @@ async function handlePOST(request: NextRequest) {
       }).catch(() => 0);
       if (delivered >= 0) sent += 1;
     }
-    return json({ detail: `Test notification sent to ${sent} account(s).` });
+    return json({
+      detail: `Test notification sent to ${sent} account(s).`,
+      recipients: sent,
+    });
   } catch (err) {
     return routeError(err);
   }

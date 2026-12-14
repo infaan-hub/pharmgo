@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   BarcodeIcon,
+  BellIcon,
   BoxIcon,
   BuildingIcon,
   CardIcon,
@@ -78,6 +79,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "System",
     items: [
       { href: "/reports", label: "Reports", icon: ChartIcon },
+      { href: "/notification", label: "Notification Tests", icon: BellIcon },
       { href: "/manager/setting", label: "Pharmacy Settings", icon: SettingsIcon },
       { href: "/settings", label: "Settings", icon: SettingsIcon },
       { href: "/profile", label: "My Profile", icon: UsersIcon },

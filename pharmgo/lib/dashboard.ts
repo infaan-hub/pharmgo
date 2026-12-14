@@ -210,11 +210,46 @@ export async function getDashboardOverview(
     where: { ...medScope, isActive: true, quantity: 0 },
   });
 
+  // Pending-payment queue totals + latest stock movements (alerts/stock
+  // activity panels).
+  const pendingWhere: Prisma.PaymentWhereInput = {
+    status: "pending",
+    ...(pharmacyId
+      ? { sale: { user: { pharmacyId } } }
+      : scopeInfo.type === "pharmacy"
+        ? { sale: { user: { pharmacyId: scopeInfo.pharmacyId } } }
+        : {}),
+  };
+  const [pendingRows, recentMovements] = await Promise.all([
+    prisma.payment.findMany({
+      where: pendingWhere,
+      select: { sale: { select: { finalAmount: true } } },
+      take: 500,
+    }),
+    prisma.stockMovement.findMany({
+      where: {
+        ...(Object.keys(medScope).length > 0 ? { medicine: medScope } : {}),
+      },
+      orderBy: [{ date: "desc" }, { id: "desc" }],
+      take: 4,
+      include: {
+        medicine: { select: { name: true } },
+        performedBy: { select: { fullName: true, username: true } },
+      },
+    }),
+  ]);
+  const pendingCount = pendingRows.length;
+  const pendingAmount = pendingRows.reduce(
+    (sum, p) => sum + num(p.sale.finalAmount),
+    0,
+  );
+
   const pctChange = (cur: number, prev: number) =>
     prev === 0 ? (cur === 0 ? 0 : 100) : Math.round(((cur - prev) / prev) * 10000) / 100;
 
   return {
     range,
+    generated_at: new Date().toISOString(),
     period: {
       start: period.start.toISOString(),
       end: period.end.toISOString(),
@@ -274,6 +309,20 @@ export async function getDashboardOverview(
       name: m.name,
       barcode: m.barcode,
       quantity: m.quantity,
+    })),
+    pending_payments: {
+      count: pendingCount,
+      amount: pendingAmount,
+    },
+    recent_movements: recentMovements.map((m) => ({
+      id: m.id.toString(),
+      medicine_name: m.medicine.name,
+      movement_type: m.movementType,
+      quantity: m.quantity,
+      performed_by_name: m.performedBy
+        ? m.performedBy.fullName || m.performedBy.username
+        : null,
+      date: m.date.toISOString(),
     })),
   };
 }

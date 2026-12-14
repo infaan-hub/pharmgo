@@ -10,6 +10,16 @@ import {
 
 export type DashboardRange = "today" | "week" | "month" | "year";
 
+export const DASHBOARD_RANGE_OPTIONS: Array<{
+  key: DashboardRange;
+  label: string;
+}> = [
+  { key: "today", label: "Today" },
+  { key: "week", label: "Week" },
+  { key: "month", label: "Month" },
+  { key: "year", label: "Year" },
+];
+
 export function isDashboardRange(value: string): value is DashboardRange {
   return value === "today" || value === "week" || value === "month" || value === "year";
 }

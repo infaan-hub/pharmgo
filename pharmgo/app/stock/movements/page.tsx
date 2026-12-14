@@ -35,6 +35,7 @@ export default function StockMovementsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [type, setType] = React.useState("");
+  const [pharmacyId, setPharmacyId] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [debounced, setDebounced] = React.useState("");
   const [staff, setStaff] = React.useState<Array<{ id: string; name: string }>>([]);
@@ -44,6 +45,12 @@ export default function StockMovementsPage() {
     const t = window.setTimeout(() => setDebounced(search.trim()), 300);
     return () => window.clearTimeout(t);
   }, [search]);
+
+  // Deep link from admin management: ?pharmacy_id=<id>
+  React.useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get("pharmacy_id");
+    if (initial && /^\d+$/.test(initial)) setPharmacyId(initial);
+  }, []);
 
   React.useEffect(() => {
     apiGet<{ results: Array<{ id: string; name: string }> }>(
@@ -62,6 +69,7 @@ export default function StockMovementsPage() {
     if (type) qs.set("type", type);
     if (debounced) qs.set("search", debounced);
     if (performedBy) qs.set("performed_by_id", performedBy);
+    if (pharmacyId) qs.set("pharmacy_id", pharmacyId);
     apiGet<Paginated<StockMovement>>(`/api/stock/movements/?${qs.toString()}`, {
       bypassCache: true,
     })
@@ -81,7 +89,7 @@ export default function StockMovementsPage() {
     return () => {
       cancelled = true;
     };
-  }, [type, debounced, performedBy]);
+  }, [type, debounced, performedBy, pharmacyId]);
 
   const toneFor = (movementType: string) => {
     if (movementType === "IN" || movementType === "ADJUSTMENT_IN") return "success" as const;

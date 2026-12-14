@@ -27,6 +27,14 @@ export default function UsersPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [roleFilter, setRoleFilter] = React.useState("");
   const [search, setSearch] = React.useState("");
+  const [showCreate, setShowCreate] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
+
+  const openCreateWithRole = (role: string) => {
+    setForm((prev) => ({ ...prev, role }));
+    setFormError(null);
+    setShowCreate(true);
+  };
 
   const [form, setForm] = React.useState({
     full_name: "",
@@ -95,9 +103,10 @@ export default function UsersPage() {
         role: "dispenser",
         pharmacy_id: "",
       });
+      setShowCreate(false);
       await load();
     } catch (err) {
-      toast(errorMessage(err), "error");
+      setFormError(errorMessage(err));
     } finally {
       setCreating(false);
     }
@@ -127,42 +136,75 @@ export default function UsersPage() {
   const needsPharmacy = form.role === "manager" || form.role === "dispenser";
 
   return (
-    <div>
+    <div className="mx-auto max-w-[1400px] space-y-6">
       <PageHeader
-        eyebrow="Administration"
-        title="Staff accounts"
-        description="Admin-provisioned accounts only — there is no public registration. Managers/dispensers must belong to one pharmacy (max 2 managers, 3 dispensers per pharmacy)."
+        title="Users & Permissions"
+        description="Register Pharmacy Manager, Dispenser, and other accounts with login passwords, or remove accounts. Managers/dispensers must belong to one pharmacy (max 2 managers, 3 dispensers per pharmacy)."
         actions={
-          <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-44" aria-label="Role filter">
-            <option value="">All roles</option>
-            <option value="admin">Admin</option>
-            <option value="manager">Pharmacy Manager</option>
-            <option value="dispenser">Dispenser</option>
-            <option value="viewer">Viewer</option>
-          </Select>
+          <>
+            {!showCreate ? (
+              <>
+                <Button size="sm" onClick={() => openCreateWithRole("manager")}>
+                  + Register Manager
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openCreateWithRole("dispenser")}
+                >
+                  + Register Dispenser
+                </Button>
+              </>
+            ) : null}
+            <Button
+              size="sm"
+              variant={showCreate ? "secondary" : "ghost"}
+              onClick={() => {
+                setFormError(null);
+                setShowCreate((v) => !v);
+              }}
+            >
+              {showCreate ? "Cancel" : "+ Other Role"}
+            </Button>
+            <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-44" aria-label="Role filter">
+              <option value="">All roles</option>
+              <option value="admin">Admin</option>
+              <option value="manager">Pharmacy Manager</option>
+              <option value="dispenser">Dispenser</option>
+              <option value="viewer">Viewer</option>
+            </Select>
+          </>
         }
       />
 
-      <Card className="mb-4">
-        <CardHeader title="Create staff account" subtitle={roleDescription(form.role)} />
-        <CardContent className="py-4">
-          <form onSubmit={create} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Full name">
+      {formError ? (
+        <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-2.5 text-sm text-danger">
+          {formError}
+        </div>
+      ) : null}
+
+      {showCreate ? (
+        <Card>
+          <CardHeader title={`Register ${roleLabel(form.role)} Account`} subtitle={roleDescription(form.role)} />
+          <CardContent className="space-y-4">
+            <form onSubmit={create} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Full name" labelTone="muted">
               <Input value={form.full_name} onChange={(e) => set({ full_name: e.target.value })} required placeholder="Fatma Ali" />
             </Field>
-            <Field label="Username">
+            <Field label="Username" labelTone="muted">
               <Input value={form.username} onChange={(e) => set({ username: e.target.value })} required placeholder="fatma.manager" />
             </Field>
-            <Field label="Email">
+            <Field label="Email" labelTone="muted">
               <Input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} required placeholder="fatma@pharmacy.tz" />
             </Field>
-            <Field label="Phone">
+            <Field label="Phone" labelTone="muted">
               <Input value={form.phone} onChange={(e) => set({ phone: e.target.value })} required placeholder="07XX XXX XXX" />
             </Field>
-            <Field label="Temporary password">
+            <Field label="Temporary password" labelTone="muted">
               <Input type="password" value={form.password} onChange={(e) => set({ password: e.target.value })} required autoComplete="new-password" />
             </Field>
-            <Field label="Role">
+            <Field label="Role" labelTone="muted">
               <Select value={form.role} onChange={(e) => set({ role: e.target.value })}>
                 <option value="dispenser">Dispenser (counter cashier)</option>
                 <option value="manager">Pharmacy Manager</option>
@@ -170,7 +212,7 @@ export default function UsersPage() {
               </Select>
             </Field>
             {needsPharmacy ? (
-              <Field label="Assigned pharmacy">
+              <Field label="Assigned pharmacy" labelTone="muted">
                 <Select value={form.pharmacy_id} onChange={(e) => set({ pharmacy_id: e.target.value })} required>
                   <option value="">Select a pharmacy…</option>
                   {pharmacies.map((p) => (
@@ -184,26 +226,29 @@ export default function UsersPage() {
                 </Select>
               </Field>
             ) : null}
-            <div className="flex items-end">
-              <Button type="submit" loading={creating} className="w-full sm:w-auto">
-                <PlusIcon size={16} /> Create account
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+              </div>
+              <div className="flex items-end">
+                <Button type="submit" loading={creating}>
+                  <PlusIcon size={16} /> Create account
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
 
-      <div className="mb-3">
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search staff by name, username, email, or phone…"
-          aria-label="Search staff"
-        />
-      </div>
+      <Input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search staff by name, username, email, or phone…"
+        aria-label="Search staff"
+        className="max-w-md"
+      />
 
       {error ? (
-        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+        <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-2.5 text-sm text-danger">
+          {error}
+        </div>
       ) : null}
 
       <Card>

@@ -1,24 +1,28 @@
 "use client";
 
-// One pharmacy's management hub (admin enters the workspace).
+// Admin per-pharmacy management hub (`/admin/management/:id`).
 
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { apiGet, errorMessage } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonText } from "@/components/ui/skeleton";
+import { StoreGateway } from "@/components/store/store-gateway";
 import {
+  ArrowRightIcon,
   BarcodeIcon,
-  BoxIcon,
   ClipboardIcon,
   PillIcon,
   ReceiptIcon,
+  BuildingIcon,
 } from "@/components/ui/icons";
-import { formatMoney } from "@/lib/format";
-import { StoreGateway } from "@/components/store/store-gateway";
+import { ManagementPharmacyHeader } from "@/components/admin/management-header";
+import { apiGet, errorMessage } from "@/lib/api";
+import { formatCount, formatMoney } from "@/lib/format";
 import type { Pharmacy } from "@/types/api";
 
 interface SummaryRow {
@@ -27,31 +31,91 @@ interface SummaryRow {
   units_in_stock: number;
   sales_today: number;
   revenue_today: number;
+  movements_in: number;
+  movements_out: number;
 }
 
-export default function AdminPharmacyWorkspacePage() {
+function StatTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-[#242429] p-3.5">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+        {label}
+      </p>
+      <p className="mt-1.5 font-display text-xl font-bold leading-none tabular-nums text-white">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function SectionCard({
+  title,
+  description,
+  href,
+  actionLabel,
+  icon,
+}: {
+  title: string;
+  description: string;
+  href: string;
+  actionLabel: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <Card>
+      <div className="flex flex-col space-y-1 p-5">
+        <h3 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-foreground">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-subtle text-muted">
+            {icon}
+          </span>
+          {title}
+        </h3>
+      </div>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted">{description}</p>
+        <Link href={href}>
+          <Button size="sm" variant="secondary">
+            {actionLabel}
+            <ArrowRightIcon className="ml-1.5 h-3.5 w-3.5" size={14} />
+          </Button>
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function AdminManagementPharmacyPage() {
   const params = useParams<{ id: string }>();
+  const [pharmacy, setPharmacy] = React.useState<Pharmacy | null>(null);
   const [row, setRow] = React.useState<SummaryRow | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
-    apiGet<SummaryRow[]>("/api/admin/pharmacies/summary/", { bypassCache: true })
-      .then((rows) => {
+    (async () => {
+      try {
+        const [detail, summary] = await Promise.all([
+          apiGet<Pharmacy>(`/api/admin/pharmacies/${params.id}/`, {
+            bypassCache: true,
+          }),
+          apiGet<SummaryRow[]>("/api/admin/pharmacies/summary/", {
+            bypassCache: true,
+          }).catch(() => null),
+        ]);
         if (cancelled) return;
-        const found = (Array.isArray(rows) ? rows : []).find(
-          (r) => r.pharmacy.id === params.id,
+        setPharmacy(detail);
+        setRow(
+          (Array.isArray(summary) ? summary : []).find(
+            (entry) => entry.pharmacy.id === params.id,
+          ) ?? null,
         );
-        if (found) setRow(found);
-        else setError("Pharmacy not found.");
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!cancelled) setError(errorMessage(err));
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -59,126 +123,97 @@ export default function AdminPharmacyWorkspacePage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-64 w-full" />
+      <div className="mx-auto w-full max-w-[1200px] space-y-6">
+        <SkeletonText lines={6} />
       </div>
     );
   }
 
-  if (!row) {
+  if (error || !pharmacy) {
     return (
-      <Card className="border-danger/30">
-        <CardContent className="py-10 text-center text-sm text-red-100">
-          {error ?? "Pharmacy not found."}
-        </CardContent>
-      </Card>
+      <div className="mx-auto w-full max-w-[1200px] space-y-6">
+        <PageHeader
+          title="Pharmacy management"
+          description="This pharmacy could not be loaded."
+        />
+        <EmptyState
+          title="Pharmacy not found"
+          description={error ?? "This pharmacy does not exist."}
+          action={
+            <Link href="/admin/management">
+              <Button>Back to all pharmacies</Button>
+            </Link>
+          }
+        />
+      </div>
     );
   }
-
-  const p = row.pharmacy;
-  const link = (path: string) =>
-    `/admin${path}?pharmacy_id=${p.id}`;
-
-  const destinations = [
-    {
-      title: "Medicines",
-      body: `${row.medicines} active medicines in this pharmacy.`,
-      href: link("/medicines"),
-      icon: PillIcon,
-    },
-    {
-      title: "Categories",
-      body: "Branch categories plus shared platform ones.",
-      href: "/admin/categories",
-      icon: BoxIcon,
-    },
-    {
-      title: "Stock movements",
-      body: "The full movement ledger for this branch.",
-      href: link("/stock/movements"),
-      icon: ClipboardIcon,
-    },
-    {
-      title: "Barcodes",
-      body: "Print shelf and unit labels for this pharmacy.",
-      href: link("/barcodes"),
-      icon: BarcodeIcon,
-    },
-    {
-      title: "Sales",
-      body: `${row.sales_today} sale(s) today · ${formatMoney(row.revenue_today)}.`,
-      href: link("/sales"),
-      icon: ReceiptIcon,
-    },
-  ];
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Pharmacy workspace"
-        title={p.name}
-        description={[p.location, p.phone].filter(Boolean).join(" · ") || "Manage this pharmacy."}
-        actions={
-          <Link href="/admin/management">
-            <span className="inline-flex h-10 items-center rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-semibold text-foreground hover:bg-white/[0.08]">
-              All pharmacies
-            </span>
-          </Link>
-        }
-      />
+    <div className="mx-auto w-full max-w-[1200px] space-y-6">
+      <ManagementPharmacyHeader pharmacy={pharmacy} section="overview" />
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Badge tone="primary">{row.medicines} medicines</Badge>
-        <Badge>{row.units_in_stock} units in stock</Badge>
-        <Badge tone={row.sales_today > 0 ? "success" : "neutral"}>
-          {row.sales_today} sale(s) today · {formatMoney(row.revenue_today)}
-        </Badge>
-        {p.seats ? (
-          <Badge>
-            Managers {p.seats.managers}/{p.seats.manager_limit} · Dispensers{" "}
-            {p.seats.dispensers}/{p.seats.dispenser_limit}
-          </Badge>
-        ) : null}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatTile label="Medicines" value={formatCount(row?.medicines ?? 0)} />
+        <StatTile label="Sales today" value={formatCount(row?.sales_today ?? 0)} />
+        <StatTile label="Revenue today" value={formatMoney(row?.revenue_today ?? 0)} />
+        <StatTile
+          label="Movements in / out"
+          value={`${formatCount(row?.movements_in ?? 0)} / ${formatCount(row?.movements_out ?? 0)}`}
+        />
+        <StatTile
+          label="Staff seats"
+          value={`${pharmacy.seats?.managers ?? 0}/${pharmacy.seats?.manager_limit ?? 2} mgr · ${pharmacy.seats?.dispensers ?? 0}/${pharmacy.seats?.dispenser_limit ?? 3} disp`}
+        />
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_380px]">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {destinations.map((d) => {
-            const Icon = d.icon;
-            return (
-              <Link
-                key={d.title}
-                href={d.href}
-                className="group rounded-2xl border border-white/[0.08] bg-card p-5 transition hover:border-primary/40"
-              >
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                  <Icon size={22} />
-                </span>
-                <h2 className="mt-3 font-display text-lg font-semibold text-foreground group-hover:text-primary">
-                  {d.title}
-                </h2>
-                <p className="mt-1 text-sm text-muted">{d.body}</p>
-              </Link>
-            );
-          })}
-          <Link
-            href={`/pharmacies/${p.id}`}
-            className="group rounded-2xl border border-white/[0.08] bg-card p-5 transition hover:border-primary/40"
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary">
-              <ClipboardIcon size={22} />
-            </span>
-            <h2 className="mt-3 font-display text-lg font-semibold text-foreground group-hover:text-primary">
-              Subscription &amp; details
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Access window, licence, photo, and deletion.
-            </p>
-          </Link>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SectionCard
+          title="Medicines"
+          description="Add medicines with opening stock, view this pharmacy's catalogue, and add stock to existing medicines."
+          href={`/admin/medicines?pharmacy_id=${pharmacy.id}`}
+          actionLabel="Manage medicines"
+          icon={<PillIcon size={16} />}
+        />
+        <SectionCard
+          title="Categories"
+          description="Create and manage the categories used by this pharmacy's medicines."
+          href="/admin/categories"
+          actionLabel="Manage categories"
+          icon={<ClipboardIcon size={16} />}
+        />
+        <SectionCard
+          title="Staff roster"
+          description="Assign this pharmacy's managers (max 2) and dispensers (max 3)."
+          href={`/pharmacies/${pharmacy.id}`}
+          actionLabel="Manage staff"
+          icon={<BuildingIcon size={16} />}
+        />
+        <SectionCard
+          title="Stock movements"
+          description="Full stock movement ledger for this pharmacy only."
+          href={`/admin/stock/movements?pharmacy_id=${pharmacy.id}`}
+          actionLabel="View movements"
+          icon={<BarcodeIcon size={16} />}
+        />
+      </div>
 
-        <StoreGateway pharmacyId={p.id} />
+      <StoreGateway pharmacyId={pharmacy.id} />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="neutral">
+          {pharmacy.seats?.managers ?? 0}/{pharmacy.seats?.manager_limit ?? 2} managers
+        </Badge>
+        <Badge tone="neutral">
+          {pharmacy.seats?.dispensers ?? 0}/{pharmacy.seats?.dispenser_limit ?? 3} dispensers
+        </Badge>
+        <Link
+          href="/admin/sales"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-foreground"
+        >
+          <ReceiptIcon size={14} />
+          Sales across all pharmacies
+        </Link>
       </div>
     </div>
   );

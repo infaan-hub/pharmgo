@@ -127,6 +127,8 @@ export interface PharmacySummaryRow {
   units_in_stock: number;
   sales_today: number;
   revenue_today: number;
+  movements_in: number;
+  movements_out: number;
 }
 
 export async function pharmaciesSummary(): Promise<PharmacySummaryRow[]> {
@@ -134,7 +136,7 @@ export async function pharmaciesSummary(): Promise<PharmacySummaryRow[]> {
   const todayStart = startOfZonedDay(new Date());
   const out: PharmacySummaryRow[] = [];
   for (const row of rows) {
-    const [medicineAgg, salesToday, revenueAgg] = await Promise.all([
+    const [medicineAgg, salesToday, revenueAgg, movementsIn, movementsOut] = await Promise.all([
       prisma.medicine.aggregate({
         where: { pharmacyId: row.id, isActive: true },
         _count: { _all: true },
@@ -159,6 +161,19 @@ export async function pharmaciesSummary(): Promise<PharmacySummaryRow[]> {
         },
         _sum: { finalAmount: true },
       }),
+      prisma.stockMovement.count({
+        where: {
+          medicine: { pharmacyId: row.id },
+          movementType: { in: ["IN", "ADJUSTMENT_IN", "COUNT"] },
+          quantity: { gt: 0 },
+        },
+      }),
+      prisma.stockMovement.count({
+        where: {
+          medicine: { pharmacyId: row.id },
+          movementType: { in: ["OUT", "ADJUSTMENT_OUT", "DAMAGED", "LOST", "EXPIRED"] },
+        },
+      }),
     ]);
     out.push({
       pharmacy: serializePharmacy(row, await pharmacySeatCounts(row.id)),
@@ -166,6 +181,8 @@ export async function pharmaciesSummary(): Promise<PharmacySummaryRow[]> {
       units_in_stock: medicineAgg._sum.quantity ?? 0,
       sales_today: salesToday,
       revenue_today: Number(revenueAgg._sum.finalAmount ?? 0),
+      movements_in: movementsIn,
+      movements_out: movementsOut,
     });
   }
   return out;

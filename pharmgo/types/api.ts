@@ -210,6 +210,7 @@ export interface StaffUser {
 
 export interface DashboardOverview {
   range: string;
+  generated_at?: string;
   period: { start: string; end: string };
   pharmacy_id: string | null;
   scope: string;
@@ -264,6 +265,15 @@ export interface DashboardOverview {
     name: string;
     barcode: string;
     quantity: number;
+  }>;
+  pending_payments: { count: number; amount: number };
+  recent_movements: Array<{
+    id: string;
+    medicine_name: string;
+    movement_type: string;
+    quantity: number;
+    performed_by_name: string | null;
+    date: string;
   }>;
 }
 

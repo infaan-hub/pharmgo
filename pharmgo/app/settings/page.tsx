@@ -7,7 +7,7 @@ import { apiGet, apiPost, errorMessage } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -86,99 +86,107 @@ export default function SettingsPage() {
     }
   };
 
+  const testEnabled = testStatus?.enabled ?? info?.features.notification_test ?? false;
+
   return (
-    <div>
+    <div className="mx-auto max-w-[1160px] space-y-6">
       <PageHeader
-        eyebrow="Administration"
-        title="Settings & diagnostics"
+        title="Settings"
         description="Platform health, feature flags, and administrator alerts."
       />
 
       {error ? (
-        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+        <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-2.5 text-sm text-danger">
+          {error}
+        </div>
       ) : null}
 
       {loading && !info ? (
         <Skeleton className="h-64 w-full" />
       ) : info ? (
-        <div className="grid items-start gap-4 xl:grid-cols-2">
-          <Card>
-            <CardHeader title="Database" subtitle="Neon PostgreSQL via Prisma" />
-            <CardContent className="space-y-3 py-4 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-muted">Connection</span>
-                <Badge tone={info.database.connected ? "success" : "danger"}>
-                  {info.database.connected ? "Connected" : "Unavailable"}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted">Business timezone</span>
-                <span className="font-medium text-foreground">{info.business_timezone}</span>
-              </div>
-              {[
-                ["Staff accounts", info.counts.users],
-                ["Pharmacies", info.counts.pharmacies],
-                ["Medicines", info.counts.medicines],
-                ["Sales recorded", info.counts.sales],
-              ].map(([label, value]) => (
-                <div key={label as string} className="flex items-center justify-between">
-                  <span className="text-muted">{label}</span>
-                  <span className="font-semibold text-foreground">{value}</span>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Notify administrators" subtitle="Bell-alert every other active admin about a settings change." />
+            <CardContent>
+              <form onSubmit={notifyAdmins} className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label htmlFor="settings-summary" className="text-sm font-medium">
+                      What changed?
+                    </label>
+                    <Input
+                      id="settings-summary"
+                      value={summary}
+                      onChange={(e) => setSummary(e.target.value)}
+                      placeholder="e.g. Subscription renewal policy updated"
+                    />
+                  </div>
                 </div>
-              ))}
+                <div className="flex flex-wrap gap-2 pt-2">
+                  <Button type="submit" loading={notifying}>
+                    Notify other admins
+                  </Button>
+                </div>
+              </form>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader title="Feature flags" subtitle="Configured by environment" />
-            <CardContent className="space-y-3 py-4 text-sm">
+            <CardHeader title="System diagnostics" subtitle="Database, features, and counts" />
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-muted">PostgreSQL (Neon)</span>
+                <Badge tone={info.database.connected ? "success" : "danger"}>
+                  {info.database.connected ? "Connected" : "Unavailable"}
+                </Badge>
+              </div>
               {[
-                ["Postgres Row-Level Security", info.features.rls_enabled],
-                ["Web Push (VAPID)", info.features.web_push],
-                ["SMTP email receipts", info.features.smtp],
-                ["Test notifications", testStatus?.enabled ?? info.features.notification_test],
+                ["Row-Level Security", info.features.rls_enabled],
+                ["Web Push (VAPID)", testStatus?.web_push_enabled ?? info.features.web_push],
+                ["Email (SMTP)", info.features.smtp],
+                ["Test notifications", testEnabled],
               ].map(([label, on]) => (
                 <div key={label as string} className="flex items-center justify-between">
                   <span className="text-muted">{label}</span>
                   <Badge tone={on ? "success" : "neutral"}>{on ? "Enabled" : "Disabled"}</Badge>
                 </div>
               ))}
+              <div className="flex items-center justify-between">
+                <span className="text-muted">Business Timezone</span>
+                <span className="font-mono text-xs">{info.business_timezone}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted">Currency</span>
+                <span className="font-mono text-xs">TZS</span>
+              </div>
+              <div className="space-y-1.5 border-t border-white/[0.07] pt-3">
+                {[
+                  ["Staff accounts", info.counts.users],
+                  ["Pharmacies", info.counts.pharmacies],
+                  ["Medicines", info.counts.medicines],
+                  ["Sales recorded", info.counts.sales],
+                ].map(([label, value]) => (
+                  <div key={label as string} className="flex items-center justify-between">
+                    <span className="text-muted">{label}</span>
+                    <span className="font-semibold tabular-nums text-foreground">{value}</span>
+                  </div>
+                ))}
+              </div>
               <div className="border-t border-white/[0.07] pt-3">
                 <Button
                   variant="secondary"
                   loading={testing}
-                  disabled={!testStatus?.enabled}
+                  disabled={!testEnabled}
                   onClick={() => void sendTest()}
                 >
                   Send test notification to all accounts
                 </Button>
-                {!testStatus?.enabled ? (
-                  <p className="mt-2 text-xs text-faint">
-                    Set NOTIFICATION_TEST_ENABLED=true to enable the test sender.
+                {!testEnabled ? (
+                  <p className="mt-2 text-xs text-muted">
+                    Set <code className="font-mono text-foreground">NOTIFICATION_TEST_ENABLED=true</code> to enable the test sender.
                   </p>
                 ) : null}
               </div>
-            </CardContent>
-          </Card>
-
-          <Card className="xl:col-span-2">
-            <CardHeader
-              title="Notify administrators"
-              subtitle="Bell-alert every other active admin about a settings change."
-            />
-            <CardContent className="py-4">
-              <form onSubmit={notifyAdmins} className="flex flex-wrap items-end gap-3">
-                <Field label="What changed?" className="min-w-[260px] flex-1">
-                  <Input
-                    value={summary}
-                    onChange={(e) => setSummary(e.target.value)}
-                    placeholder="e.g. Subscription renewal policy updated"
-                  />
-                </Field>
-                <Button type="submit" loading={notifying}>
-                  Notify other admins
-                </Button>
-              </form>
             </CardContent>
           </Card>
         </div>

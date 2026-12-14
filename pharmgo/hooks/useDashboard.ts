@@ -9,12 +9,15 @@ export type DashboardRange = "today" | "week" | "month" | "year";
 export function useDashboard(range: DashboardRange, pharmacyId?: string) {
   const [data, setData] = React.useState<DashboardOverview | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [lastUpdated, setLastUpdated] = React.useState<Date | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setRefreshing((prev) => prev || Boolean(data));
+    if (!data) setLoading(true);
     const qs = new URLSearchParams({ range });
     if (pharmacyId) qs.set("pharmacy_id", pharmacyId);
     apiGet<DashboardOverview>(`/api/dashboard/overview/?${qs.toString()}`, {
@@ -23,6 +26,7 @@ export function useDashboard(range: DashboardRange, pharmacyId?: string) {
       .then((d) => {
         if (!cancelled) {
           setData(d);
+          setLastUpdated(new Date());
           setError(null);
         }
       })
@@ -30,13 +34,17 @@ export function useDashboard(range: DashboardRange, pharmacyId?: string) {
         if (!cancelled) setError(errorMessage(err));
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       });
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, pharmacyId, reloadKey]);
 
   const refresh = React.useCallback(() => setReloadKey((k) => k + 1), []);
-  return { data, loading, error, refresh };
+  return { data, loading, refreshing, lastUpdated, error, refresh };
 }

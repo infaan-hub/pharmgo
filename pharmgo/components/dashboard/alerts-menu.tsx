@@ -1,0 +1,115 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { BellIcon } from "@/components/ui/icons";
+import { formatMoney } from "@/lib/format";
+import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
+import { portalHref } from "@/lib/auth/roles";
+import { useAuth } from "@/components/auth/auth-provider";
+import { cn } from "@/lib/utils";
+
+/** Dashboard alerts button: low/out-of-stock + pending-payment counts. */
+export function AlertsMenu({
+  lowStock,
+  outOfStock,
+  pendingCount,
+  pendingAmount,
+  threshold = LOW_STOCK_THRESHOLD,
+}: {
+  lowStock: number;
+  outOfStock: number;
+  pendingCount: number;
+  pendingAmount: number;
+  threshold?: number;
+}) {
+  const { user } = useAuth();
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+  const total = lowStock + outOfStock + pendingCount;
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onClick = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, [open]);
+
+  const rows = [
+    {
+      label: "Out of stock",
+      detail:
+        outOfStock > 0
+          ? `${outOfStock} medicine(s) at zero stock`
+          : "Nothing is out of stock",
+      tone: outOfStock > 0 ? "text-danger" : "text-muted",
+      href: portalHref(user?.role, "/stock"),
+    },
+    {
+      label: "Low stock",
+      detail:
+        lowStock > 0
+          ? `${lowStock} medicine(s) at or below ${threshold} units`
+          : `All stock above ${threshold} units`,
+      tone: lowStock > 0 ? "text-warning" : "text-muted",
+      href: portalHref(user?.role, "/stock"),
+    },
+    {
+      label: "Pending payments",
+      detail:
+        pendingCount > 0
+          ? `${pendingCount} awaiting confirmation · ${formatMoney(pendingAmount)}`
+          : "No payments awaiting confirmation",
+      tone: pendingCount > 0 ? "text-warning" : "text-muted",
+      href: portalHref(user?.role, "/payments"),
+    },
+  ];
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label={total > 0 ? `Alerts, ${total} need attention` : "Alerts"}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white/[0.04] text-muted transition-colors hover:border-border-hover hover:text-white cursor-pointer"
+      >
+        <BellIcon size={16} />
+        {total > 0 ? (
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold text-white tabular-nums">
+            {total > 99 ? "99+" : total}
+          </span>
+        ) : null}
+      </button>
+
+      {open ? (
+        <div className="absolute right-0 top-10 z-50 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[22px] border border-white/10 bg-card shadow-popover">
+          <p className="border-b border-white/[0.06] px-4 py-3 text-sm font-semibold text-white">
+            Needs attention
+          </p>
+          <ul className="divide-y divide-white/[0.05]">
+            {rows.map((row) => (
+              <li key={row.label}>
+                <Link
+                  href={row.href}
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-white/[0.04]"
+                >
+                  <span>
+                    <span className="block text-sm font-medium text-foreground">{row.label}</span>
+                    <span className={cn("block text-xs", row.tone)}>{row.detail}</span>
+                  </span>
+                  <span className="text-faint">›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}

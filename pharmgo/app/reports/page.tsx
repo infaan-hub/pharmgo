@@ -16,6 +16,7 @@ import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
 import { PrinterIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
 import { isAdminRole } from "@/lib/auth/roles";
+import { usePharmacyScope } from "@/hooks/usePharmacyScope";
 import type { Pharmacy, ReportsResponse } from "@/types/api";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,13 @@ export default function ReportsPage() {
   const { user } = useAuth();
   const admin = isAdminRole(user?.role);
   const [range, setRange] = React.useState<Range>("today");
+  const { pharmacyId: scopePharmacyId, setPharmacyId: setScopePharmacyId } = usePharmacyScope();
   const [pharmacyId, setPharmacyId] = React.useState("");
+
+  React.useEffect(() => {
+    if (scopePharmacyId !== "all") setPharmacyId(scopePharmacyId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [pharmacies, setPharmacies] = React.useState<Pharmacy[]>([]);
   const [report, setReport] = React.useState<ReportsResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -78,7 +85,7 @@ export default function ReportsPage() {
         actions={
           <>
             {admin ? (
-              <Select value={pharmacyId} onChange={(e) => setPharmacyId(e.target.value)} className="w-52 print:hidden" aria-label="Pharmacy scope">
+              <Select value={pharmacyId} onChange={(e) => { setPharmacyId(e.target.value); setScopePharmacyId(e.target.value || "all"); }} className="w-52 print:hidden" aria-label="Pharmacy scope">
                 <option value="">All pharmacies</option>
                 {pharmacies.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>

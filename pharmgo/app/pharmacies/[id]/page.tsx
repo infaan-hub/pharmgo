@@ -1,31 +1,30 @@
 "use client";
 
-// Pharmacy manage page (admin): details + subscription, gateway QR/link,
-// staff seats, photo, medicines/stock entry points.
+// Admin pharmacy detail: details + photo, staff subscription, staff
+// roster with add-account form, gateway card, delete.
 
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useAuth } from "@/components/auth/auth-provider";
-import { apiDelete, apiGet, apiPatch, errorMessage } from "@/lib/api";
-import { subscriptionStatus } from "@/lib/subscription";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ChatIcon, PrinterIcon } from "@/components/ui/icons";
-import { formatBusinessDate } from "@/lib/format";
+import { Select } from "@/components/ui/select";
+import { SkeletonText } from "@/components/ui/skeleton";
+import { BuildingIcon } from "@/components/ui/icons";
+import {
+  effectiveSubscriptionEnd,
+  subscriptionStatus,
+} from "@/lib/subscription";
+import { apiDelete, apiGet, apiPatch, apiPost, errorMessage } from "@/lib/api";
+import { formatBusinessDateTime } from "@/lib/format";
+import { roleLabel } from "@/lib/auth/roles";
+import { StoreGateway } from "@/components/store/store-gateway";
 import { useToast } from "@/components/ui/toast";
-import type { Pharmacy } from "@/types/api";
-
-interface LoginQr {
-  pharmacy_id: string;
-  pharmacy_name: string;
-  login_url: string;
-  qr_svg: string | null;
-}
+import type { Paginated, Pharmacy, StaffUser } from "@/types/api";
 
 function toDateInput(iso: string | null): string {
   return iso ? iso.slice(0, 10) : "";
@@ -34,48 +33,60 @@ function toDateInput(iso: string | null): string {
 export default function PharmacyManagePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { user } = useAuth();
   const toast = useToast();
 
   const [pharmacy, setPharmacy] = React.useState<Pharmacy | null>(null);
-  const [qr, setQr] = React.useState<LoginQr | null>(null);
+  const [roster, setRoster] = React.useState<StaffUser[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [saving, setSaving] = React.useState(false);
-  const imageInputRef = React.useRef<HTMLInputElement>(null);
 
-  const [form, setForm] = React.useState({
-    name: "",
-    location: "",
+  const [editName, setEditName] = React.useState("");
+  const [editLocation, setEditLocation] = React.useState("");
+  const [editPhone, setEditPhone] = React.useState("");
+  const [editLicence, setEditLicence] = React.useState("");
+  const [editLicenceExpiry, setEditLicenceExpiry] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const [editError, setEditError] = React.useState<string | null>(null);
+
+  const [subStart, setSubStart] = React.useState("");
+  const [subEnd, setSubEnd] = React.useState("");
+  const [subBonus, setSubBonus] = React.useState("0");
+  const [subSaving, setSubSaving] = React.useState(false);
+  const [subError, setSubError] = React.useState<string | null>(null);
+
+  const [staffForm, setStaffForm] = React.useState({
+    full_name: "",
+    username: "",
+    email: "",
     phone: "",
-    licence_number: "",
-    licence_expiry_date: "",
-    subscription_start_at: "",
-    subscription_end_at: "",
-    subscription_bonus_days: "0",
+    password: "",
+    role: "dispenser",
   });
+  const [staffBusy, setStaffBusy] = React.useState(false);
+  const imageInputRef = React.useRef<HTMLInputElement>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [detail, qrData] = await Promise.all([
-        apiGet<Pharmacy>(`/api/admin/pharmacies/${params.id}/`, { bypassCache: true }),
-        apiGet<LoginQr>(`/api/pharmacies/${params.id}/login-qr/`, {
+      const [detail, users] = await Promise.all([
+        apiGet<Pharmacy>(`/api/admin/pharmacies/${params.id}/`, {
           bypassCache: true,
-        }).catch(() => null),
+        }),
+        apiGet<Paginated<StaffUser>>(
+          `/api/users/?pharmacy_id=${params.id}&page_size=100`,
+          { bypassCache: true },
+        ).catch(() => ({ results: [] as StaffUser[] }) as Paginated<StaffUser>),
       ]);
       setPharmacy(detail);
-      setQr(qrData);
-      setForm({
-        name: detail.name,
-        location: detail.location,
-        phone: detail.phone,
-        licence_number: detail.licence_number,
-        licence_expiry_date: toDateInput(detail.licence_expiry_date),
-        subscription_start_at: toDateInput(detail.subscription.start_at),
-        subscription_end_at: toDateInput(detail.subscription.end_at),
-        subscription_bonus_days: String(detail.subscription.bonus_days),
-      });
+      setRoster(users.results ?? []);
+      setEditName(detail.name);
+      setEditLocation(detail.location);
+      setEditPhone(detail.phone);
+      setEditLicence(detail.licence_number);
+      setEditLicenceExpiry(toDateInput(detail.licence_expiry_date));
+      setSubStart(toDateInput(detail.subscription.start_at));
+      setSubEnd(toDateInput(detail.subscription.end_at));
+      setSubBonus(String(detail.subscription.bonus_days));
       setError(null);
     } catch (err) {
       setError(errorMessage(err));
@@ -88,32 +99,49 @@ export default function PharmacyManagePage() {
     void load();
   }, [load]);
 
-  const set = (patch: Partial<typeof form>) =>
-    setForm((prev) => ({ ...prev, ...patch }));
-
-  const save = async (event: React.FormEvent) => {
+  const saveDetails = async (event: React.FormEvent) => {
     event.preventDefault();
     setSaving(true);
+    setEditError(null);
     try {
       const updated = await apiPatch<Pharmacy>(
         `/api/admin/pharmacies/${params.id}/`,
         {
-          name: form.name.trim(),
-          location: form.location.trim(),
-          phone: form.phone.trim(),
-          licence_number: form.licence_number.trim(),
-          licence_expiry_date: form.licence_expiry_date || null,
-          subscription_start_at: form.subscription_start_at || null,
-          subscription_end_at: form.subscription_end_at || null,
-          subscription_bonus_days: Number(form.subscription_bonus_days) || 0,
+          name: editName.trim(),
+          location: editLocation.trim(),
+          phone: editPhone.trim(),
+          licence_number: editLicence.trim(),
+          licence_expiry_date: editLicenceExpiry || null,
         },
       );
       setPharmacy(updated);
-      toast("Pharmacy updated. Staff were notified of any subscription change.");
+      toast("Pharmacy details saved.");
     } catch (err) {
-      toast(errorMessage(err), "error");
+      setEditError(errorMessage(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveSubscription = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubSaving(true);
+    setSubError(null);
+    try {
+      const updated = await apiPatch<Pharmacy>(
+        `/api/admin/pharmacies/${params.id}/`,
+        {
+          subscription_start_at: subStart || null,
+          subscription_end_at: subEnd || null,
+          subscription_bonus_days: Number(subBonus) || 0,
+        },
+      );
+      setPharmacy(updated);
+      toast("Subscription window saved — pharmacy staff were notified.");
+    } catch (err) {
+      setSubError(errorMessage(err));
+    } finally {
+      setSubSaving(false);
     }
   };
 
@@ -139,8 +167,64 @@ export default function PharmacyManagePage() {
     }
   };
 
+  const patchStaff = async (id: string, patch: Record<string, unknown>, message: string) => {
+    try {
+      await apiPatch(`/api/users/${id}/`, patch);
+      toast(message);
+      await load();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
+  };
+
+  const deleteStaff = async (id: string, name: string) => {
+    if (!window.confirm(`Delete account for ${name}?`)) return;
+    try {
+      await apiDelete(`/api/users/${id}/`);
+      toast("Account deleted.");
+      await load();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
+  };
+
+  const addStaff = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setStaffBusy(true);
+    try {
+      await apiPost("/api/users/", {
+        ...staffForm,
+        full_name: staffForm.full_name.trim(),
+        username: staffForm.username.trim().toLowerCase(),
+        email: staffForm.email.trim(),
+        phone: staffForm.phone.trim(),
+        pharmacy_id: params.id,
+      });
+      toast("Staff account created for this pharmacy.");
+      setStaffForm({
+        full_name: "",
+        username: "",
+        email: "",
+        phone: "",
+        password: "",
+        role: "dispenser",
+      });
+      await load();
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setStaffBusy(false);
+    }
+  };
+
   const remove = async () => {
-    if (!window.confirm(`Delete "${pharmacy?.name}"? This needs no medicines or active staff.`)) return;
+    if (
+      !window.confirm(
+        `Delete pharmacy "${pharmacy?.name}"? Pharmacies with medicines or active staff cannot be deleted.`,
+      )
+    ) {
+      return;
+    }
     try {
       await apiDelete(`/api/admin/pharmacies/${params.id}/`);
       toast("Pharmacy deleted.");
@@ -150,50 +234,33 @@ export default function PharmacyManagePage() {
     }
   };
 
-  const copyLink = async () => {
-    if (!qr) return;
-    try {
-      await navigator.clipboard.writeText(qr.login_url);
-      toast("Login link copied.");
-    } catch {
-      toast("Copy failed — select the link manually.", "error");
-    }
-  };
-
-  const downloadQrImage = () => {
-    if (!qr?.qr_svg) {
-      toast("QR image unavailable right now.", "error");
-      return;
-    }
-    const blob = new Blob([qr.qr_svg], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pharmacy-${params.id}-gateway-qr.svg`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  };
-
-  if (loading) {
+  if (loading && !pharmacy) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-96 w-full" />
+      <div className="mx-auto w-full max-w-[1000px] space-y-4">
+        <SkeletonText lines={2} className="w-1/3" />
+        <SkeletonText lines={8} />
       </div>
     );
   }
 
   if (!pharmacy) {
     return (
-      <Card className="border-danger/30">
-        <CardContent className="py-10 text-center text-sm text-red-100">
-          {error ?? "Pharmacy not found."}
-        </CardContent>
-      </Card>
+      <div className="mx-auto w-full max-w-[1000px] space-y-5">
+        <PageHeader title="Pharmacy" description="Registered pharmacy details." />
+        <EmptyState
+          title="Pharmacy unavailable"
+          description={error ?? "This pharmacy could not be found."}
+          action={
+            <Link href="/pharmacies">
+              <Button variant="secondary">Back to pharmacies</Button>
+            </Link>
+          }
+        />
+      </div>
     );
   }
 
-  const status = subscriptionStatus({
+  const subscriptionWindow = {
     startAt: pharmacy.subscription.start_at
       ? new Date(pharmacy.subscription.start_at)
       : null,
@@ -201,182 +268,248 @@ export default function PharmacyManagePage() {
       ? new Date(pharmacy.subscription.end_at)
       : null,
     bonusDays: pharmacy.subscription.bonus_days,
-  });
+  };
+  const subStatus = subscriptionStatus(subscriptionWindow);
+  const subEffectiveEnd = effectiveSubscriptionEnd(
+    subscriptionWindow.endAt,
+    subscriptionWindow.bonusDays,
+  );
+  const subDaysLeft = subEffectiveEnd
+    ? Math.ceil((subEffectiveEnd.getTime() - Date.now()) / 86_400_000)
+    : null;
+  const subStatusLabel =
+    subStatus === "active"
+      ? "Active"
+      : subStatus === "scheduled"
+        ? "Not started"
+        : subStatus === "ended"
+          ? "Ended"
+          : "Not set";
+  const subTone =
+    subStatus === "active"
+      ? "success"
+      : subStatus === "scheduled"
+        ? "primary"
+        : subStatus === "ended"
+          ? "danger"
+          : "neutral";
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[1000px] space-y-6">
       <PageHeader
-        eyebrow="Administration"
         title={pharmacy.name}
-        description="Subscription window, gateway sign-in, seats, and branch details."
+        description={`${pharmacy.location} · ${pharmacy.phone}`}
         actions={
-          <>
-            <Badge
-              tone={status === "active" ? "success" : status === "ended" ? "danger" : "warning"}
-            >
-              {status === "active"
-                ? "Subscribed"
-                : status === "scheduled"
-                  ? "Scheduled"
-                  : status === "ended"
-                    ? "Subscription ended"
-                    : "No subscription"}
-            </Badge>
-            <Link href="/pharmacies">
-              <Button variant="secondary">All pharmacies</Button>
-            </Link>
-          </>
+          <Link href="/pharmacies">
+            <Button size="sm" variant="secondary">
+              All pharmacies
+            </Button>
+          </Link>
         }
       />
 
-      {error ? (
-        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
-      ) : null}
+      <Card className="overflow-hidden">
+        {pharmacy.image_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={pharmacy.image_url}
+            alt={pharmacy.name}
+            className="h-52 w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-40 items-center justify-center bg-surface-subtle text-muted">
+            <BuildingIcon size={56} />
+          </div>
+        )}
+        <CardContent className="space-y-4 p-5">
+          <div className="flex flex-wrap gap-1.5">
+            <Badge tone="neutral">
+              Managers {pharmacy.seats?.managers ?? 0}/
+              {pharmacy.seats?.manager_limit ?? 2}
+            </Badge>
+            <Badge tone="neutral">
+              Dispensers {pharmacy.seats?.dispensers ?? 0}/
+              {pharmacy.seats?.dispenser_limit ?? 3}
+            </Badge>
+          </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_380px]">
-        <div className="space-y-4">
-          <form onSubmit={save}>
-            <Card>
-              <CardHeader title="Pharmacy details & subscription" />
-              <CardContent className="space-y-4 py-5">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Name">
-                    <Input value={form.name} onChange={(e) => set({ name: e.target.value })} required />
-                  </Field>
-                  <Field label="Phone">
-                    <Input value={form.phone} onChange={(e) => set({ phone: e.target.value })} />
-                  </Field>
-                  <Field label="Location">
-                    <Input value={form.location} onChange={(e) => set({ location: e.target.value })} />
-                  </Field>
-                  <Field label="Licence number">
-                    <Input value={form.licence_number} onChange={(e) => set({ licence_number: e.target.value })} />
-                  </Field>
-                  <Field label="Licence expiry">
-                    <Input type="date" value={form.licence_expiry_date} onChange={(e) => set({ licence_expiry_date: e.target.value })} />
-                  </Field>
-                </div>
-
-                <div className="grid gap-4 border-t border-white/[0.07] pt-4 sm:grid-cols-3">
-                  <Field label="Subscription start">
-                    <Input type="date" value={form.subscription_start_at} onChange={(e) => set({ subscription_start_at: e.target.value })} />
-                  </Field>
-                  <Field label="Subscription end">
-                    <Input type="date" value={form.subscription_end_at} onChange={(e) => set({ subscription_end_at: e.target.value })} />
-                  </Field>
-                  <Field label="Bonus days">
-                    <Input type="number" min={0} value={form.subscription_bonus_days} onChange={(e) => set({ subscription_bonus_days: e.target.value })} />
-                  </Field>
-                </div>
-                <p className="text-xs text-faint">
-                  Staff sign in only inside this window (bonus days included).
-                  Current window ends{" "}
-                  {pharmacy.subscription.end_at
-                    ? formatBusinessDate(pharmacy.subscription.end_at)
-                    : "— not set —"}
-                  .
-                </p>
-
-                <div className="flex flex-wrap gap-2">
-                  <Button type="submit" loading={saving}>Save changes</Button>
-                  <Button type="button" variant="danger" onClick={() => void remove()}>
-                    Delete pharmacy
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </form>
-
-          <Card>
-            <CardHeader title="Photo" subtitle="Shown on the picker and sign-in page." />
-            <CardContent className="flex items-center gap-4 py-4">
-              {pharmacy.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={pharmacy.image_url} alt={pharmacy.name} className="h-24 w-24 rounded-2xl object-cover" />
-              ) : (
-                <span className="flex h-24 w-24 items-center justify-center rounded-2xl bg-primary/10 font-display text-3xl font-bold text-primary">
-                  {pharmacy.name.charAt(0)}
-                </span>
-              )}
-              <div>
-                <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void uploadImage(e)} />
-                <Button variant="secondary" onClick={() => imageInputRef.current?.click()}>
-                  Upload photo
-                </Button>
-                <p className="mt-2 text-xs text-faint">PNG, JPEG, WEBP or GIF up to 5 MB.</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader title="Staff seats" subtitle="Active accounts count toward the caps." />
-            <CardContent className="grid gap-3 py-4 sm:grid-cols-2">
-              <div className="rounded-2xl bg-white/[0.03] px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-faint">Managers</p>
-                <p className="mt-1 font-display text-2xl font-bold text-foreground">
-                  {pharmacy.seats?.managers ?? 0}
-                  <span className="text-base text-faint"> / {pharmacy.seats?.manager_limit ?? 2}</span>
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/[0.03] px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-faint">Dispensers</p>
-                <p className="mt-1 font-display text-2xl font-bold text-foreground">
-                  {pharmacy.seats?.dispensers ?? 0}
-                  <span className="text-base text-faint"> / {pharmacy.seats?.dispenser_limit ?? 3}</span>
-                </p>
-              </div>
-              <Link href="/users" className="sm:col-span-2">
-                <Button variant="secondary" className="w-full">Manage staff accounts</Button>
-              </Link>
-              <p className="text-xs text-faint sm:col-span-2">
-                Signed in as {user?.username ?? "admin"}.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card className="h-fit">
-          <CardHeader title="Gateway sign-in" subtitle="Print the QR for the counter or share the link." />
-          <CardContent className="space-y-4 py-4">
-            {qr?.qr_svg ? (
-              <div
-                className="barcode-paper mx-auto w-52 rounded-2xl bg-white p-3 [&>svg]:h-auto [&>svg]:w-full"
-                dangerouslySetInnerHTML={{ __html: qr.qr_svg }}
-              />
-            ) : (
-              <p className="rounded-2xl bg-white/[0.03] px-4 py-8 text-center text-sm text-muted">
-                QR code unavailable — share the link below instead.
-              </p>
-            )}
-            <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-                Sign-in link
-              </p>
-              <div className="flex gap-2">
-                <Input value={qr?.login_url ?? ""} readOnly aria-label="Pharmacy sign-in link" />
-                <Button variant="secondary" onClick={() => void copyLink()}>Copy</Button>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" onClick={downloadQrImage}>
-                <PrinterIcon size={15} /> QR image
+          <form
+            onSubmit={saveDetails}
+            className="grid gap-3 border-t border-border/70 pt-4 sm:grid-cols-3"
+          >
+            <Input value={editName} onChange={(e) => setEditName(e.target.value)} aria-label="Pharmacy name" required />
+            <Input value={editLocation} onChange={(e) => setEditLocation(e.target.value)} aria-label="Location" required />
+            <Input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} aria-label="Phone number" required />
+            <Input value={editLicence} onChange={(e) => setEditLicence(e.target.value)} aria-label="Licence number" placeholder="Licence number" />
+            <Input type="date" value={editLicenceExpiry} onChange={(e) => setEditLicenceExpiry(e.target.value)} aria-label="Licence expiry" />
+            <div className="flex items-center gap-3">
+              <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void uploadImage(e)} />
+              <Button type="button" size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()}>
+                Change photo
               </Button>
-              <a
-                href={qr ? `https://wa.me/?text=${encodeURIComponent(`Sign in to ${pharmacy.name} on PharmGo: ${qr.login_url}`)}` : "#"}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Button variant="secondary" className="w-full">
-                  <ChatIcon size={15} /> WhatsApp
-                </Button>
-              </a>
             </div>
-            <Link href={`/admin/management/${pharmacy.id}`} className="block">
-              <Button variant="ghost" className="w-full">Manage medicines, categories & stock →</Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+              <Button type="submit" size="sm" loading={saving}>
+                Save details
+              </Button>
+              {editError ? (
+                <p role="alert" className="text-sm text-danger">
+                  {editError}
+                </p>
+              ) : null}
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader title="Staff subscription" />
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={subTone as never}>{subStatusLabel}</Badge>
+            {subEffectiveEnd ? (
+              <span className="text-sm text-muted">
+                Access until {formatBusinessDateTime(subEffectiveEnd)}
+                {pharmacy.subscription.bonus_days > 0
+                  ? ` (includes ${pharmacy.subscription.bonus_days} bonus day(s))`
+                  : ""}
+                {subStatus === "active" && subDaysLeft !== null
+                  ? ` · ${subDaysLeft} day(s) left`
+                  : ""}
+              </span>
+            ) : null}
+            {subStatus === "not-set" ? (
+              <span className="text-sm text-muted">
+                No window set — managers and dispensers cannot sign in until a
+                subscription is set here.
+              </span>
+            ) : null}
+            {subStatus === "scheduled" && subscriptionWindow.startAt ? (
+              <span className="text-sm text-muted">
+                Starts {formatBusinessDateTime(subscriptionWindow.startAt)}
+              </span>
+            ) : null}
+          </div>
+
+          <form
+            onSubmit={saveSubscription}
+            className="grid gap-3 border-t border-border/70 pt-4 sm:grid-cols-3"
+          >
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-muted">Subscription start</span>
+              <Input type="date" value={subStart} onChange={(e) => setSubStart(e.target.value)} aria-label="Subscription start date" required />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-muted">Subscription end</span>
+              <Input type="date" value={subEnd} onChange={(e) => setSubEnd(e.target.value)} aria-label="Subscription end date" required />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-muted">Bonus days (offer)</span>
+              <Input type="number" min={0} max={3650} step={1} value={subBonus} onChange={(e) => setSubBonus(e.target.value)} aria-label="Bonus days after subscription end" />
+            </div>
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+              <Button type="submit" size="sm" loading={subSaving}>
+                Save subscription
+              </Button>
+              {subError ? (
+                <p role="alert" className="text-sm text-danger">
+                  {subError}
+                </p>
+              ) : null}
+              <Button type="button" size="sm" variant="danger" className="ml-auto" onClick={() => void remove()}>
+                Delete pharmacy
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader title="Staff roster" subtitle="Accounts assigned to this pharmacy." />
+        <CardContent className="space-y-4">
+          {roster.length === 0 ? (
+            <p className="py-2 text-sm text-muted">
+              No staff accounts yet — add the first manager or dispenser below.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border/70">
+              {roster.map((u) => (
+                <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {u.full_name || u.username}
+                      <span className="text-xs font-normal text-muted"> · @{u.username}</span>
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {u.email} · {u.phone}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <Badge tone="neutral">{roleLabel(u.role)}</Badge>
+                    {u.locked ? (
+                      <Badge tone="danger">Locked</Badge>
+                    ) : u.is_active ? (
+                      <Badge tone="success">Active</Badge>
+                    ) : (
+                      <Badge>Disabled</Badge>
+                    )}
+                    {u.locked ? (
+                      <Button size="sm" variant="ghost" onClick={() => void patchStaff(u.id, { locked: false }, "Account unblocked.")}>
+                        Unblock
+                      </Button>
+                    ) : null}
+                    {u.is_active ? (
+                      <Button size="sm" variant="ghost" onClick={() => void patchStaff(u.id, { is_active: false }, "Account disabled.")}>
+                        Disable
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="ghost" onClick={() => void patchStaff(u.id, { is_active: true }, "Account enabled.")}>
+                        Enable
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" onClick={() => void deleteStaff(u.id, u.full_name || u.username)}>
+                      Delete
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form onSubmit={addStaff} className="space-y-3 border-t border-border/70 pt-4">
+            <p className="text-sm font-medium text-foreground">Add staff account</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Full name" labelTone="muted">
+                <Input value={staffForm.full_name} onChange={(e) => setStaffForm((p) => ({ ...p, full_name: e.target.value }))} required placeholder="Fatma Ali" />
+              </Field>
+              <Field label="Username" labelTone="muted">
+                <Input value={staffForm.username} onChange={(e) => setStaffForm((p) => ({ ...p, username: e.target.value }))} required placeholder="fatma.manager" />
+              </Field>
+              <Field label="Email" labelTone="muted">
+                <Input type="email" value={staffForm.email} onChange={(e) => setStaffForm((p) => ({ ...p, email: e.target.value }))} required />
+              </Field>
+              <Field label="Phone" labelTone="muted">
+                <Input value={staffForm.phone} onChange={(e) => setStaffForm((p) => ({ ...p, phone: e.target.value }))} required />
+              </Field>
+              <Field label="Temporary password" labelTone="muted">
+                <Input type="password" value={staffForm.password} onChange={(e) => setStaffForm((p) => ({ ...p, password: e.target.value }))} required autoComplete="new-password" />
+              </Field>
+              <Field label="Role" labelTone="muted">
+                <Select value={staffForm.role} onChange={(e) => setStaffForm((p) => ({ ...p, role: e.target.value }))}>
+                  <option value="dispenser">Dispenser</option>
+                  <option value="manager">Pharmacy Manager</option>
+                  <option value="viewer">Viewer (cannot sign in)</option>
+                </Select>
+              </Field>
+            </div>
+            <Button type="submit" size="sm" loading={staffBusy}>
+              Add staff account
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <StoreGateway pharmacyId={pharmacy.id} />
     </div>
   );
 }

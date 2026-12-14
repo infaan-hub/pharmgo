@@ -37,6 +37,7 @@ export const ClipboardIcon = (p: IconProps) => (<Svg {...p}><rect x="6" y="4" wi
 export const BuildingIcon = (p: IconProps) => (<Svg {...p}><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" /><path d="M14 9h5a1 1 0 0 1 1 1v11" /><path d="M2 21h20" /><path d="M7 8h4M7 12h4M7 16h4" /></Svg>);
 export const LogoutIcon = (p: IconProps) => (<Svg {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></Svg>);
 export const ChevronLeftIcon = (p: IconProps) => (<Svg {...p}><path d="m14 6-6 6 6 6" /></Svg>);
+export const ArrowLeftIcon = (p: IconProps) => (<Svg {...p}><path d="M20 12H4" /><path d="m10 6-6 6 6 6" /></Svg>);
 export const ChevronRightIcon = (p: IconProps) => (<Svg {...p}><path d="m10 6 6 6-6 6" /></Svg>);
 export const PlusIcon = (p: IconProps) => (<Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>);
 export const MinusIcon = (p: IconProps) => (<Svg {...p}><path d="M5 12h14" /></Svg>);

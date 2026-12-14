@@ -1,4 +1,8 @@
-import { BUSINESS_TIME_ZONE } from "@/lib/timezone";
+import {
+  BUSINESS_TIME_ZONE,
+  addZonedDays,
+  getZonedParts,
+} from "@/lib/timezone";
 
 /** TZS money formatting (whole shillings, no cents shown). */
 export function formatMoney(value: number | string): string {
@@ -44,6 +48,68 @@ export function formatBusinessDateTime(
   const d = typeof date === "string" ? new Date(date) : date;
   if (Number.isNaN(d.getTime())) return "—";
   return dateTimeFmt.format(d);
+}
+
+const countFormatter = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 0,
+});
+
+export function formatCount(
+  value: number | string | null | undefined,
+): string {
+  const num =
+    value === null || value === undefined
+      ? 0
+      : typeof value === "string"
+        ? Number(value)
+        : value;
+  if (!Number.isFinite(num)) return "0";
+  return countFormatter.format(num);
+}
+
+const timeFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: BUSINESS_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export function formatBusinessTime(
+  date: Date | string | null | undefined,
+): string {
+  if (!date) return "—";
+  const d = typeof date === "string" ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return "—";
+  return timeFmt.format(d);
+}
+
+function sameZonedDay(a: Date, b: Date): boolean {
+  const left = getZonedParts(a);
+  const right = getZonedParts(b);
+  return left.year === right.year && left.month === right.month && left.day === right.day;
+}
+
+/** "just now" / "12 min ago" / "Today, 14:05" / "Yesterday, 09:30" / date. */
+export function formatRelativeDateTime(
+  value: string | Date | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!value) return "—";
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  const diffMs = now.getTime() - date.getTime();
+  if (diffMs < 45_000) return "just now";
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(diffMs / 3_600_000);
+  if (hours < 6 && sameZonedDay(date, now)) {
+    return `${hours} ${hours === 1 ? "hr" : "hrs"} ago`;
+  }
+  if (sameZonedDay(date, now)) return `Today, ${formatBusinessTime(date)}`;
+  if (sameZonedDay(date, addZonedDays(now, -1))) {
+    return `Yesterday, ${formatBusinessTime(date)}`;
+  }
+  return formatBusinessDateTime(date);
 }
 
 /** Compact relative time ("just now", "5m ago", "2h ago", "3d ago"). */

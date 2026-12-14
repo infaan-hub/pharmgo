@@ -21,6 +21,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SearchIcon, PlusIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
+import { usePharmacyScope } from "@/hooks/usePharmacyScope";
 import type { Pharmacy } from "@/types/api";
 
 export default function MedicinesPage() {
@@ -29,6 +30,8 @@ export default function MedicinesPage() {
   const [debounced, setDebounced] = React.useState("");
   const [category, setCategory] = React.useState("");
   const [pharmacyId, setPharmacyId] = React.useState("");
+  const { pharmacyId: scopePharmacyId, setPharmacyId: setScopePharmacyId } =
+    usePharmacyScope();
   const [rxOnly, setRxOnly] = React.useState("");
   const [pharmacies, setPharmacies] = React.useState<Pharmacy[]>([]);
   const admin = isAdminRole(user?.role);
@@ -38,10 +41,13 @@ export default function MedicinesPage() {
     return () => window.clearTimeout(t);
   }, [search]);
 
-  // Deep links from the admin management hub: ?pharmacy_id=<id>
+  // Deep links from the admin management hub: ?pharmacy_id=<id>;
+  // otherwise start from the shared admin pharmacy scope.
   React.useEffect(() => {
     const initial = new URLSearchParams(window.location.search).get("pharmacy_id");
     if (initial && /^\d+$/.test(initial)) setPharmacyId(initial);
+    else if (scopePharmacyId !== "all") setPharmacyId(scopePharmacyId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   React.useEffect(() => {
@@ -108,7 +114,7 @@ export default function MedicinesPage() {
           <option value="false">Over-the-counter</option>
         </Select>
         {admin ? (
-          <Select value={pharmacyId} onChange={(e) => setPharmacyId(e.target.value)} className="w-52" aria-label="Pharmacy">
+          <Select value={pharmacyId} onChange={(e) => { setPharmacyId(e.target.value); setScopePharmacyId(e.target.value || "all"); }} className="w-52" aria-label="Pharmacy">
             <option value="">All pharmacies</option>
             {pharmacies.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
