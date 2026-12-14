@@ -13,19 +13,28 @@ export async function GET(
   if (!/^\d+$/.test(id)) {
     return json({ detail: "Pharmacy not found." }, { status: 404 });
   }
-  const row = await prisma.pharmacy.findUnique({
-    where: { id: BigInt(id) },
-    select: {
-      id: true,
-      name: true,
-      location: true,
-      phone: true,
-      imageName: true,
-      imageContentType: true,
-      imageData: true,
-      updatedAt: true,
-    },
-  });
+  let row;
+  try {
+    row = await prisma.pharmacy.findUnique({
+      where: { id: BigInt(id) },
+      select: {
+        id: true,
+        name: true,
+        location: true,
+        phone: true,
+        imageName: true,
+        imageContentType: true,
+        imageData: true,
+        updatedAt: true,
+      },
+    });
+  } catch (err) {
+    console.error("[pharmacies] detail failed:", err);
+    return json(
+      { detail: "Database is temporarily unavailable. Please retry." },
+      { status: 503 },
+    );
+  }
   if (!row) return json({ detail: "Pharmacy not found." }, { status: 404 });
   return json(serializePublicPharmacy(row));
 }

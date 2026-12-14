@@ -22,10 +22,11 @@ export async function POST(request: NextRequest) {
       typeof body?.refresh === "string" ? body.refresh.trim() : "";
     const token = cookieToken || bodyToken || "";
     if (!token) {
-      return json(
-        { detail: "Session expired. Please sign in again." },
-        { status: 401 },
-      );
+      // No session was presented at all (first visit / signed-out probe):
+      // not an error — answer 200 with no access token so browsers don't
+      // log a spurious 401 on every public page load. A presented-but-
+      // invalid/revoked token still fails 401 below.
+      return json({ access: null });
     }
 
     const result = await refreshTokens(

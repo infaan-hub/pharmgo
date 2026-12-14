@@ -26,17 +26,23 @@ export default function PharmacyPickerPage() {
 
   React.useEffect(() => {
     let cancelled = false;
-    fetch("/api/pharmacies/", { cache: "no-store" })
-      .then(async (res) => {
+    const load = async (attempt: number): Promise<void> => {
+      try {
+        const res = await fetch("/api/pharmacies/", { cache: "no-store" });
         if (!res.ok) throw new Error("Could not load pharmacies.");
-        return res.json() as Promise<PublicPharmacy[]>;
-      })
-      .then((data) => {
+        const data = (await res.json()) as PublicPharmacy[];
         if (!cancelled) setPharmacies(Array.isArray(data) ? data : []);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError("Could not load the pharmacy list. Please retry.");
-      });
+      } catch {
+        if (cancelled) return;
+        // Neon computes wake from suspend on first hit — retry once.
+        if (attempt === 0) {
+          window.setTimeout(() => void load(1), 2500);
+          return;
+        }
+        setLoadError("Could not load the pharmacy list. Please retry.");
+      }
+    };
+    void load(0);
     return () => {
       cancelled = true;
     };

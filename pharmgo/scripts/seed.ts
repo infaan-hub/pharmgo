@@ -20,6 +20,7 @@ try {
 const prisma = new PrismaClient();
 
 const PASSWORD = "Pharmgo!2026";
+const ADMIN_PASSWORD = "admin@504";
 
 function slugify(value: string): string {
   return (
@@ -132,6 +133,7 @@ async function main() {
       where: { username: u.username },
     });
     if (!existing) {
+      const password = u.role === "admin" ? ADMIN_PASSWORD : PASSWORD;
       await prisma.user.create({
         data: {
           username: u.username,
@@ -139,13 +141,13 @@ async function main() {
           phone: u.phone,
           fullName: u.fullName,
           firstName: u.fullName.split(" ")[0] ?? "",
-          password: hashPassword(PASSWORD),
+          password: hashPassword(password),
           role: u.role,
           pharmacyId: u.pharmacyId,
           isStaff: u.isStaff,
         },
       });
-      console.log(`Created ${u.role} account: ${u.username} / ${PASSWORD}`);
+      console.log(`Created ${u.role} account: ${u.username} / ${password}`);
     }
   }
 

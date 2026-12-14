@@ -39,7 +39,7 @@ npm run start
 
 | Role                | Username     | Password        | Sign-in page                        |
 | ------------------- | ------------ | --------------- | ----------------------------------- |
-| Admin               | `admin`      | `Pharmgo!2026`  | `/admin-admin/login`                |
+| Admin               | `admin`      | `admin@504`     | `/admin-admin/login`                |
 | Pharmacy Manager    | `manager1`   | `Pharmgo!2026`  | Pharmacy picker → Stone Town        |
 | Dispenser           | `dispenser1` | `Pharmgo!2026`  | Pharmacy picker → Stone Town        |
 
