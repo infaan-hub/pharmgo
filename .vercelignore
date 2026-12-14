@@ -1,0 +1,10 @@
+chrome-shot-profile
+shots
+pg_dev.log
+.git
+pharmgo/node_modules
+pharmgo/.next
+pharmgo/.env
+pharmgo/.env.local
+pharmgo/server.log
+pharmgo/backups
