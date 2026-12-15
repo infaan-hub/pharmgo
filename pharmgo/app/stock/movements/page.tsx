@@ -99,7 +99,7 @@ export default function StockMovementsPage() {
   };
 
   return (
-    <div className="mobile-zoom-panel mx-auto w-full max-w-[1400px] space-y-6">
+    <div className="mobile-zoom-panel mobile-zoom-tight mx-auto w-full max-w-[1400px] space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Stock movements"
@@ -111,21 +111,21 @@ export default function StockMovementsPage() {
         }
       />
 
-      <div className="flex flex-col gap-2.5 sm:flex-row">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:gap-2.5">
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search medicine or barcode…"
-          className="flex-1"
+          className="col-span-2 min-w-0 flex-1"
           aria-label="Search movements"
         />
-        <Select value={type} onChange={(e) => setType(e.target.value)} className="sm:w-48" aria-label="Movement type">
+        <Select value={type} onChange={(e) => setType(e.target.value)} className="min-w-0 sm:w-48" aria-label="Movement type">
           <option value="">All movement types</option>
           {TYPES.filter(Boolean).map((t) => (
             <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
           ))}
         </Select>
-        <Select value={performedBy} onChange={(e) => setPerformedBy(e.target.value)} className="sm:w-44" aria-label="Performed by">
+        <Select value={performedBy} onChange={(e) => setPerformedBy(e.target.value)} className="min-w-0 sm:w-44" aria-label="Performed by">
           <option value="">All staff</option>
           {staff.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
@@ -141,44 +141,79 @@ export default function StockMovementsPage() {
 
       <Card>
         {loading ? (
-          <CardContent className="space-y-3 py-5">
+          <CardContent className="space-y-2 py-3 sm:space-y-3 sm:py-5">
             {Array.from({ length: 6 }).map((_, i) => (
-              <SkeletonText key={i} className="h-10" />
+              <SkeletonText key={i} className="h-8 sm:h-10" />
             ))}
           </CardContent>
         ) : rows.length === 0 ? (
           <EmptyState title="No movements found" subtitle="Stock activity will appear here once sales and adjustments happen." />
         ) : (
           <>
-            <Table>
-              <TableHead>
-                <Th>Date</Th><Th>Medicine</Th><Th>Type</Th><Th>Quantity</Th><Th>By</Th><Th>Reference / notes</Th>
-              </TableHead>
-              <tbody>
-                {rows.map((m) => (
-                  <TableRow key={m.id}>
-                    <Td className="whitespace-nowrap text-muted">
-                      {formatBusinessDateTime(m.date)}
-                    </Td>
-                    <Td>
-                      <span className="font-medium text-foreground">{m.medicine_name ?? "Medicine"}</span>
-                      <span className="block text-xs text-faint">{m.medicine_barcode}</span>
-                    </Td>
-                    <Td>
-                      <Badge tone={toneFor(m.movement_type)}>
-                        {m.movement_type.replace(/_/g, " ")}
-                      </Badge>
-                    </Td>
-                    <Td className="font-semibold">{m.quantity}</Td>
-                    <Td>{m.performed_by_name ?? "—"}</Td>
-                    <Td className="text-muted">
-                      {[m.reference, m.notes].filter(Boolean).join(" · ") || "—"}
-                    </Td>
-                  </TableRow>
-                ))}
-              </tbody>
-            </Table>
-            <p className="border-t border-white/[0.06] px-5 py-3 text-xs text-faint">
+            <ul className="divide-y divide-white/[0.06] sm:hidden">
+              {rows.map((m) => {
+                const refNotes = [m.reference, m.notes].filter(Boolean).join(" · ");
+                return (
+                  <li key={m.id} className="px-3 py-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <p
+                        className="min-w-0 truncate font-medium text-foreground"
+                        title={m.medicine_name ?? undefined}
+                      >
+                        {m.medicine_name ?? "Medicine"}
+                      </p>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Badge tone={toneFor(m.movement_type)}>
+                          {m.movement_type.replace(/_/g, " ")}
+                        </Badge>
+                        <span className="min-w-[2ch] text-right font-semibold tabular-nums">
+                          {m.quantity}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-faint">
+                      {[formatBusinessDateTime(m.date), m.performed_by_name, m.medicine_barcode]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {refNotes ? (
+                      <p className="mt-0.5 truncate text-[11px] text-muted">{refNotes}</p>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden sm:block">
+              <Table>
+                <TableHead>
+                  <Th>Date</Th><Th>Medicine</Th><Th>Type</Th><Th>Quantity</Th><Th>By</Th><Th>Reference / notes</Th>
+                </TableHead>
+                <tbody>
+                  {rows.map((m) => (
+                    <TableRow key={m.id}>
+                      <Td className="whitespace-nowrap text-muted">
+                        {formatBusinessDateTime(m.date)}
+                      </Td>
+                      <Td>
+                        <span className="font-medium text-foreground">{m.medicine_name ?? "Medicine"}</span>
+                        <span className="block text-xs text-faint">{m.medicine_barcode}</span>
+                      </Td>
+                      <Td>
+                        <Badge tone={toneFor(m.movement_type)}>
+                          {m.movement_type.replace(/_/g, " ")}
+                        </Badge>
+                      </Td>
+                      <Td className="font-semibold">{m.quantity}</Td>
+                      <Td>{m.performed_by_name ?? "—"}</Td>
+                      <Td className="text-muted">
+                        {[m.reference, m.notes].filter(Boolean).join(" · ") || "—"}
+                      </Td>
+                    </TableRow>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
+            <p className="border-t border-white/[0.06] px-3 py-2 text-xs text-faint sm:px-5 sm:py-3">
               {rows.length} of {count} movement(s) shown.
             </p>
           </>

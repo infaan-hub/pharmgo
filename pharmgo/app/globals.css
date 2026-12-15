@@ -179,6 +179,10 @@ img[src*="/api/public/pickup-qr"] {
   .mobile-zoom-panel {
     zoom: 0.84;
   }
+  /* Extra zoom-out for dense table pages (stock movements ledger). */
+  .mobile-zoom-panel.mobile-zoom-tight {
+    zoom: 0.72;
+  }
 }
 
 @media (min-width: 640px) {
