@@ -12,9 +12,9 @@
 //   `/manager/*` — inventory, stock, medicines, POS, reports, prescriptions.
 //   Managers sign in only at their own pharmacy's `/login/<pharmacyId>`.
 // - Dispenser (`dispenser`, counter dispenser/cashier): ALL dispenser pages
-//   live under `/dispenser/*` — POS (checkout, sales, payments) and all
-//   medicines, categories, and barcodes. Dispensers sign in only at their
-//   own pharmacy's `/login/<id>` page.
+//   live under `/dispenser/*` — POS (checkout, sales) and all medicines,
+//   categories, and barcodes. Dispensers sign in only at their own
+//   pharmacy's `/login/<id>` page.
 // - Viewer (`viewer`): read-only exploration of overview and medicines.
 //   Viewer accounts cannot sign in.
 
@@ -384,8 +384,6 @@ export function requiredRolesForPath(
     pathname.startsWith("/shopping-cart/") ||
     pathname === "/sales" ||
     pathname.startsWith("/sales/") ||
-    pathname === "/payments" ||
-    pathname.startsWith("/payments/") ||
     pathname === "/receipt" ||
     pathname.startsWith("/receipt/")
   ) {
@@ -452,7 +450,7 @@ export function roleDescription(role: string | null | undefined): string {
     case "manager":
       return "Pharmacist-in-Charge: inventory, stock levels, medicines, POS, prescriptions, and reports for their pharmacy.";
     case "dispenser":
-      return "Counter dispenser/cashier: POS checkout, sales, payments, medicines, categories, and barcodes for their pharmacy.";
+      return "Counter dispenser/cashier: POS checkout, sales, medicines, categories, and barcodes for their pharmacy.";
     case "viewer":
       return "Read-only access to overview and medicines. Viewer accounts cannot sign in.";
     default:

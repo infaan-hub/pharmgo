@@ -61,7 +61,7 @@ accounts from `/users`.
   - `manager` (Pharmacist-in-Charge) — `/manager/*`: inventory, stock,
     medicines, POS, prescriptions, reports.
   - `dispenser` (counter dispenser/cashier) — `/dispenser/*`: barcode POS,
-    sales, payments, medicines, categories, barcodes.
+    sales, medicines, categories, barcodes.
   - `viewer` — read-only exploration; cannot sign in.
 - **Isolation, twice over:** app-layer pharmacy scoping
   (`lib/pharmacy-access.ts`) plus optional **Postgres Row-Level Security**
@@ -77,7 +77,7 @@ accounts from `/users`.
 
 - **POS checkout is online-only and idempotent:** the server re-prices from
   the database, deducts stock conditionally (no overselling), stamps the
-  exact scanned unit labels sold, and records sale + payment + stock
+  exact scanned unit labels sold, and records sale + stock
   movements atomically. Retries with the same idempotency key replay the
   stored receipt instead of double-charging.
 - **Prescription gate:** Rx medicines can be sold only against an
@@ -91,7 +91,7 @@ accounts from `/users`.
   damaged/lost/expired write-offs all write `StockMovement` + `AuditLog`
   rows in the same transaction. Stock never goes negative.
 - **Notifications & push:** persisted per-user bell alerts (low/out-of-stock
-  crossings, pending payments + end-of-day escalation, cancellations,
+  crossings, cancellations,
   write-offs, large discounts ≥20%, prescription decisions, subscription
   notices, sign-in security) mirrored to Web Push devices; daily digests
   run via Vercel Cron (00:05 Africa/Dar_es_Salaam) with sign-in sweeps as
@@ -111,7 +111,6 @@ accounts from `/users`.
 | `/pos`, `/shopping-cart` | Catalogue POS + basket review |
 | `/pos/camera`, `/pos/carts` (portal) | Barcode-terminal POS |
 | `/sales`, `/sales/<id>`, `/receipt/<id>` | Sales, detail/cancel-restock, thermal receipts |
-| `/payments` | Payment reconciliation & proof |
 | `/medicines`, `/medicines/<id>`, `/categories` | Catalogue management |
 | `/stock`, `/stock/movements` | Visual counting, adjustments, ledger |
 | `/barcodes` | Label print studio (30×20 / 40×25 mm PDFs) |
@@ -145,7 +144,7 @@ pharmgo/
 ├── hooks/                # useProducts, usePosCart, useMarketPosCart, useDashboard, …
 ├── lib/                  # db (RLS proxy), auth (jwt/roles/request), notifications,
 │                         # pharmacy-access, subscription, timezone, dashboard, receipt…
-├── services/             # auth, pharmacies, catalog, stock, sales, payments,
+├── services/             # auth, pharmacies, catalog, stock, sales,
 │                         # prescriptions, barcodes, users, reports
 ├── prisma/               # schema.prisma + migrations (PostgreSQL, RLS policies)
 ├── scripts/              # seed, ensure-additive-schema, backup/restore, icons, vapid keys

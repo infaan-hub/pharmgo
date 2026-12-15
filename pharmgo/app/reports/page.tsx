@@ -81,7 +81,7 @@ export default function ReportsPage() {
       <PageHeader
         eyebrow="Reports"
         title="Z-Report & profit"
-        description="End-of-day totals and gross profit in the Africa/Dar_es_Salaam business day. Only confirmed payments count as revenue."
+        description="End-of-day totals and gross profit in the Africa/Dar_es_Salaam business day. Only completed, paid sales count as revenue."
         actions={
           <>
             {admin ? (

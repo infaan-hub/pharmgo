@@ -94,7 +94,7 @@ export function NotificationsBell() {
           <div className="max-h-[24rem] overflow-y-auto">
             {notifications.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-muted">
-                No notifications yet. Stock alerts, payment updates, and
+                No notifications yet. Stock alerts,
                 prescription decisions will appear here.
               </p>
             ) : (

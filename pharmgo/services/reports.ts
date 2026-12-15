@@ -31,10 +31,7 @@ export async function getReports(
     ...scope,
     createdAt: { gte: period.start, lt: period.end },
     status: { not: "cancelled" },
-    OR: [
-      { payment: { is: { status: "confirmed" } } },
-      { payment: { is: null }, paymentConfirmed: true },
-    ],
+    paymentConfirmed: true,
   };
 
   // Per-cashier activity.

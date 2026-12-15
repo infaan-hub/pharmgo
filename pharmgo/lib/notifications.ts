@@ -1,6 +1,6 @@
 // Persisted per-user notifications for the header bell.
 //
-// Business events create rows here (stock levels, pending payments,
+// Business events create rows here (stock levels, prescription decisions,
 // prescription decisions, account/pharmacy administration, security); the
 // /api/notifications routes serve them to the signed-in recipient.
 // Creation is best-effort: failures are logged and swallowed so a
@@ -288,41 +288,6 @@ export async function deleteExpiredNotifications(now = new Date()): Promise<void
     .catch(() => undefined);
 }
 
-/** Managers get an end-of-day escalation for payments pending since yesterday. */
-export async function sweepOverduePendingPayments(user: {
-  id: bigint;
-  role: string;
-  pharmacyId: bigint | null;
-}): Promise<void> {
-  if (normalizeRole(user.role) !== "manager" && !user.pharmacyId) return;
-  const role = normalizeRole(user.role);
-  if (role !== "manager" && role !== "admin") return;
-  const dayStart = startOfZonedDay(new Date());
-  const overdue = await prisma.payment
-    .findMany({
-      where: {
-        status: "pending",
-        createdAt: { lt: dayStart },
-        ...(user.pharmacyId ? { sale: { user: { pharmacyId: user.pharmacyId } } } : {}),
-      },
-      select: { id: true, saleId: true },
-      take: 1,
-    })
-    .catch(() => [] as { id: bigint; saleId: bigint }[]);
-  if (overdue.length === 0) return;
-  await createNotification({
-    recipientId: user.id,
-    pharmacyId: user.pharmacyId,
-    type: "PAYMENT_OVERDUE",
-    severity: "critical",
-    title: "Payments still pending",
-    body: "Payments from yesterday are still awaiting confirmation. Please reconcile them today.",
-    linkPath: "/payments",
-    dedupeKey: `PAYMENT_OVERDUE:${user.id.toString()}:${dayStart.toISOString()}`,
-    dedupeOnce: true,
-  }).catch(() => undefined);
-}
-
 /** Subscription expiry notices (3 days / 24 hours) for pharmacy staff. */
 export async function sweepSubscriptionExpiry(user: {
   id: bigint;
@@ -401,10 +366,7 @@ export async function sweepDailySalesDigest(user: {
       where: {
         createdAt: { gte: yesterdayStart, lt: todayStart },
         status: { not: "cancelled" },
-        OR: [
-          { payment: { is: { status: "confirmed" } } },
-          { payment: { is: null }, paymentConfirmed: true },
-        ],
+        paymentConfirmed: true,
         user: { pharmacyId: user.pharmacyId },
       },
       _sum: { finalAmount: true },

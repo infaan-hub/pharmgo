@@ -125,8 +125,6 @@ export function DashboardHeader({
           <AlertsMenu
             lowStock={data.inventory.low_stock}
             outOfStock={data.inventory.out_of_stock}
-            pendingCount={data.pending_payments.count}
-            pendingAmount={data.pending_payments.amount}
             threshold={LOW_STOCK_THRESHOLD}
           />
 

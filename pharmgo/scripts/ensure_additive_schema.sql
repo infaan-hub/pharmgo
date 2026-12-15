@@ -32,7 +32,6 @@ ALTER TABLE pharmgo_medicinebarcode ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmgo_sale ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmgo_saleitem ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmgo_stockmovement ENABLE ROW LEVEL SECURITY;
-ALTER TABLE pharmgo_payment ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmgo_prescription ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmgo_auditlog ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pharmgo_notification ENABLE ROW LEVEL SECURITY;
@@ -161,19 +160,6 @@ BEGIN
     );
 END $$;
 
-DO $$
-BEGIN
-  EXECUTE 'DROP POLICY IF EXISTS pharmgo_payment_policy ON pharmgo_payment';
-  CREATE POLICY pharmgo_payment_policy ON pharmgo_payment
-    USING (
-      current_setting('app.role', true) IN ('admin', 'viewer')
-      OR EXISTS (SELECT 1 FROM pharmgo_sale s WHERE s.id = pharmgo_payment.sale_id AND (s.user_id::text = current_setting('app.user_id', true) OR EXISTS (SELECT 1 FROM pharmgo_user u WHERE u.id = s.user_id AND u.pharmacy_id::text = current_setting('app.pharmacy_id', true))))
-    )
-    WITH CHECK (
-      current_setting('app.role', true) IN ('admin', 'viewer')
-      OR EXISTS (SELECT 1 FROM pharmgo_sale s WHERE s.id = pharmgo_payment.sale_id AND s.user_id::text = current_setting('app.user_id', true))
-    );
-END $$;
 
 DO $$
 BEGIN
@@ -211,14 +197,6 @@ BEGIN
   CREATE POLICY pharmgo_notification_policy ON pharmgo_notification
     USING (recipient_id::text = current_setting('app.user_id', true) OR current_setting('app.role', true) = 'admin')
     WITH CHECK (recipient_id::text = current_setting('app.user_id', true) OR current_setting('app.role', true) = 'admin');
-END $$;
-
-DO $$
-BEGIN
-  EXECUTE 'DROP POLICY IF EXISTS pharmgo_pushsubscription_policy ON pharmgo_pushsubscription';
-  CREATE POLICY pharmgo_pushsubscription_policy ON pharmgo_pushsubscription
-    USING (user_id::text = current_setting('app.user_id', true) OR current_setting('app.role', true) = 'admin')
-    WITH CHECK (user_id::text = current_setting('app.user_id', true) OR current_setting('app.role', true) = 'admin');
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -295,18 +273,6 @@ CREATE POLICY pharmgo_stockmovement_policy ON pharmgo_stockmovement
     OR pharmgo_medicine_pharmacy_text(medicine_id) = current_setting('app.pharmacy_id', true)
   );
 
-DROP POLICY IF EXISTS pharmgo_payment_policy ON pharmgo_payment;
-CREATE POLICY pharmgo_payment_policy ON pharmgo_payment
-  USING (
-    current_setting('app.role', true) IN ('admin', 'viewer')
-    OR pharmgo_sale_cashier_text(sale_id) = current_setting('app.user_id', true)
-    OR pharmgo_sale_cashier_pharmacy_text(sale_id) = current_setting('app.pharmacy_id', true)
-    OR pharmgo_sale_has_pharmacy_medicine(sale_id, current_setting('app.pharmacy_id', true))
-  )
-  WITH CHECK (
-    current_setting('app.role', true) IN ('admin', 'viewer')
-    OR pharmgo_sale_cashier_text(sale_id) = current_setting('app.user_id', true)
-  );
 -- The connecting owner must be a member of the restricted role to
 -- SET LOCAL ROLE into it (Neon requires this explicit grant).
 DO $$

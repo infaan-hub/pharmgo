@@ -3,30 +3,25 @@
 import * as React from "react";
 import Link from "next/link";
 import { BellIcon } from "@/components/ui/icons";
-import { formatMoney } from "@/lib/format";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { portalHref } from "@/lib/auth/roles";
 import { useAuth } from "@/components/auth/auth-provider";
 import { cn } from "@/lib/utils";
 
-/** Dashboard alerts button: low/out-of-stock + pending-payment counts. */
+/** Dashboard alerts button: low/out-of-stock counts. */
 export function AlertsMenu({
   lowStock,
   outOfStock,
-  pendingCount,
-  pendingAmount,
   threshold = LOW_STOCK_THRESHOLD,
 }: {
   lowStock: number;
   outOfStock: number;
-  pendingCount: number;
-  pendingAmount: number;
   threshold?: number;
 }) {
   const { user } = useAuth();
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
-  const total = lowStock + outOfStock + pendingCount;
+  const total = lowStock + outOfStock;
 
   React.useEffect(() => {
     if (!open) return;
@@ -57,15 +52,6 @@ export function AlertsMenu({
           : `All stock above ${threshold} units`,
       tone: lowStock > 0 ? "text-warning" : "text-muted",
       href: portalHref(user?.role, "/stock"),
-    },
-    {
-      label: "Pending payments",
-      detail:
-        pendingCount > 0
-          ? `${pendingCount} awaiting confirmation · ${formatMoney(pendingAmount)}`
-          : "No payments awaiting confirmation",
-      tone: pendingCount > 0 ? "text-warning" : "text-muted",
-      href: portalHref(user?.role, "/payments"),
     },
   ];
 

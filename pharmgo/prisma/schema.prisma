@@ -64,7 +64,6 @@ model User {
   notifications     Notification[]     @relation("UserNotifications")
   pushSubscriptions PushSubscription[] @relation("UserPushSubscriptions")
   ownSales          Sale[]             @relation("SaleCashier")
-  confirmedPayments Payment[]          @relation("ConfirmedBy")
   refreshTokens     RefreshToken[]
   stockMovements    StockMovement[]    @relation("StockMovementActor")
   auditLogs         AuditLog[]         @relation("AuditActor")
@@ -216,6 +215,7 @@ model MedicineBarcode {
 model Sale {
   id                    BigInt   @id @default(autoincrement())
   idempotencyKey        String?  @unique @map("idempotency_key") @db.VarChar(100)
+  controlNumber         String?  @unique @map("control_number") @db.VarChar(20)
   userId                BigInt?  @map("user_id")
   prescriptionId        BigInt?  @map("prescription_id")
   totalAmount           Decimal  @map("total_amount") @db.Decimal(12, 2)
@@ -238,7 +238,6 @@ model Sale {
   user         User?             @relation("SaleCashier", fields: [userId], references: [id], onDelete: SetNull)
   prescription Prescription?     @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
   items        SaleItem[]
-  payment      Payment?
   soldBarcodes MedicineBarcode[]
 
   @@index([status, createdAt])
@@ -286,26 +285,6 @@ model StockMovement {
   @@index([performedById, date])
   @@index([movementType, date])
   @@map("pharmgo_stockmovement")
-}
-
-model Payment {
-  id                    BigInt   @id @default(autoincrement())
-  controlNumber         String   @unique @map("control_number") @db.VarChar(20)
-  paymentMethod         String   @default("mobile_money") @map("payment_method") @db.VarChar(50)
-  status                String   @default("pending") @db.VarChar(20)
-  saleId                BigInt   @unique @map("sale_id")
-  confirmedById         BigInt?  @map("confirmed_by_id")
-  proofImageData        Bytes?   @map("proof_image_data")
-  proofImageName        String   @default("") @map("proof_image_name") @db.VarChar(255)
-  proofImageContentType String   @default("") @map("proof_image_content_type") @db.VarChar(100)
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  sale        Sale  @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  confirmedBy User? @relation("ConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
-
-  @@index([status, createdAt])
-  @@map("pharmgo_payment")
 }
 
 // ============================================================================

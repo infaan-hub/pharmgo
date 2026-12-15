@@ -9,7 +9,6 @@ import {
   BellIcon,
   BoxIcon,
   BuildingIcon,
-  CardIcon,
   CartIcon,
   ChartIcon,
   ClipboardIcon,
@@ -54,7 +53,6 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/pos", label: "Point of Sale", icon: CartIcon, badge: "cart" },
       { href: "/sales", label: "Sales", icon: ReceiptIcon },
-      { href: "/payments", label: "Payments", icon: CardIcon },
     ],
   },
   {

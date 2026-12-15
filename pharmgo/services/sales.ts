@@ -50,6 +50,7 @@ function saleDTO(sale: {
   customerAddress: string;
   paymentMethod: string;
   paymentConfirmed: boolean;
+  controlNumber: string | null;
   totalAmount: Prisma.Decimal;
   discount: Prisma.Decimal;
   finalAmount: Prisma.Decimal;
@@ -65,13 +66,6 @@ function saleDTO(sale: {
     total: Prisma.Decimal;
     medicine?: { name: string; barcode: string; pharmacyId: bigint | null } | null;
   }>;
-  payment?: {
-    id: bigint;
-    controlNumber: string;
-    status: string;
-    paymentMethod: string;
-    confirmedById: bigint | null;
-  } | null;
 }) {
   return {
     id: sale.id.toString(),
@@ -81,8 +75,8 @@ function saleDTO(sale: {
     customer_address: sale.customerAddress,
     payment_method: sale.paymentMethod,
     payment_confirmed: sale.paymentConfirmed,
-    payment_status: sale.payment?.status ?? null,
-    control_number: sale.payment?.controlNumber ?? null,
+    payment_status: sale.paymentConfirmed ? "confirmed" : null,
+    control_number: sale.controlNumber ?? null,
     pharmacy_id:
       sale.user?.pharmacyId?.toString() ??
       sale.items?.find((i) => i.medicine?.pharmacyId)?.medicine?.pharmacyId?.toString() ??
@@ -132,7 +126,7 @@ export async function listSales(
     const or: Prisma.SaleWhereInput[] = [
       { customerFullName: { contains: term, mode: "insensitive" } },
       { customerPhone: { contains: term, mode: "insensitive" } },
-      { payment: { controlNumber: { contains: term, mode: "insensitive" } } },
+      { controlNumber: { contains: term, mode: "insensitive" } },
     ];
     if (/^\d+$/.test(term)) {
       try {
@@ -163,7 +157,6 @@ export async function listSales(
             },
           },
         },
-        payment: true,
       },
     }),
   ]);
@@ -191,7 +184,6 @@ async function loadAccessibleSale(user: CurrentUser, saleId: bigint) {
         },
         orderBy: { id: "asc" },
       },
-      payment: true,
     },
   });
   if (!sale) throw new CheckoutError("Sale not found.", 404);
@@ -224,7 +216,7 @@ export interface CheckoutInput {
 /**
  * Atomic POS checkout: idempotent replay → resolve scans/cart →
  * prescription gate for Rx items → server repricing → conditional stock
- * decrement + sale/items/payment/movements/barcode stamps in one
+ * decrement + sale/items/movements/barcode stamps in one
  * transaction → audit + notifications + receipt email after commit.
  */
 export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
@@ -239,16 +231,15 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
           items: {
             include: { medicine: { select: { name: true, barcode: true, pharmacyId: true } } },
           },
-          payment: true,
         },
       })
       .catch(() => null);
-    if (existing && existing.payment) {
+    if (existing && existing.controlNumber) {
       const shape = await getSaleAccessShape(existing.id).catch(() => null);
       if (shape && canAccessSale(user, shape)) {
         const receipt = generateReceipt({
           saleId: existing.id.toString(),
-          controlNumber: existing.payment.controlNumber,
+          controlNumber: existing.controlNumber,
           customerFullName: existing.customerFullName,
           customerEmail: existing.customerEmail,
           items: existing.items.map((i) => ({
@@ -262,7 +253,7 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
           discount: Number(existing.discount),
           grandTotal: Number(existing.finalAmount),
           paymentMethod: existing.paymentMethod,
-          paymentStatus: existing.payment.status,
+          paymentStatus: "confirmed",
           createdAt: existing.createdAt,
         });
         return {
@@ -472,6 +463,9 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
       : requestedDiscount;
     const finalAmount = totalAmount.minus(effectiveDiscount);
 
+    const now = new Date();
+    const controlNumber = `ZN${now.getFullYear().toString().slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}${Math.floor(Math.random() * 100000000).toString().padStart(8, "0")}`;
+
     const createdSale = await tx.sale.create({
       data: {
         userId: user.id,
@@ -482,6 +476,7 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
         finalAmount,
         paymentMethod,
         paymentConfirmed: true,
+        controlNumber,
         termsAccepted: true,
         customerFullName,
         customerEmail,
@@ -530,22 +525,8 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
       );
     }
 
-    const now = new Date();
-    const controlNumber = `ZN${now.getFullYear().toString().slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}${Math.floor(Math.random() * 100000000).toString().padStart(8, "0")}`;
-
-    const payment = await tx.payment.create({
-      data: {
-        saleId: createdSale.id,
-        controlNumber,
-        paymentMethod,
-        status: "confirmed",
-        confirmedById: user.id,
-      },
-    });
-
     return {
       ...createdSale,
-      payment,
       lines,
       stockChanges: medicines.map((medicine) => ({
         medicineId: medicine.id,
@@ -603,7 +584,7 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
 
   const receipt = generateReceipt({
     saleId: sale.id.toString(),
-    controlNumber: sale.payment.controlNumber,
+    controlNumber: sale.controlNumber ?? "",
     customerFullName,
     customerEmail,
     items: sale.lines.map((line) => ({
@@ -617,7 +598,7 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
     discount: saleDiscount,
     grandTotal: Number(sale.finalAmount),
     paymentMethod: sale.paymentMethod,
-    paymentStatus: sale.payment.status,
+    paymentStatus: "confirmed",
     createdAt: sale.createdAt,
   });
 
@@ -638,7 +619,6 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
           medicine: { select: { name: true, barcode: true, pharmacyId: true } },
         },
       },
-      payment: true,
     },
   });
 

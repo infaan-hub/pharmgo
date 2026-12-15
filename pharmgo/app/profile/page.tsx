@@ -343,8 +343,8 @@ export default function ProfilePage() {
         <CardHeader title="Device Notifications" className={headerCls} />
         <CardContent className={`space-y-1.5 sm:space-y-2 lg:space-y-3 ${contentCls} text-[10px] leading-snug sm:text-xs lg:text-sm`}>
           <p className="text-muted">
-            Get instant browser alerts on this device for low stock, pending
-            payments, prescription decisions, and subscription notices.
+            Get instant browser alerts on this device for low stock,
+            prescription decisions, and subscription notices.
           </p>
           <p className="text-muted">
             Web Push is {pushEnabled ? "configured on this server" : "not configured yet — ask an administrator to set VAPID keys"}.

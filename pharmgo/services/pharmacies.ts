@@ -153,10 +153,7 @@ export async function pharmaciesSummary(): Promise<PharmacySummaryRow[]> {
         where: {
           createdAt: { gte: todayStart },
           status: { not: "cancelled" },
-          OR: [
-            { payment: { is: { status: "confirmed" } } },
-            { payment: { is: null }, paymentConfirmed: true },
-          ],
+          paymentConfirmed: true,
           user: { pharmacyId: row.id },
         },
         _sum: { finalAmount: true },
@@ -180,7 +177,7 @@ export async function pharmaciesSummary(): Promise<PharmacySummaryRow[]> {
       medicines: medicineAgg._count._all,
       units_in_stock: medicineAgg._sum.quantity ?? 0,
       sales_today: salesToday,
-      revenue_today: Number(revenueAgg._sum.finalAmount ?? 0),
+      revenue_today: Number(revenueAgg._sum?.finalAmount ?? 0),
       movements_in: movementsIn,
       movements_out: movementsOut,
     });

@@ -445,10 +445,10 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
             </CardContent>
           </Panel>
 
-          <Panel title="Payment methods" subtitle="Confirmed revenue mix">
+          <Panel title="Revenue by method" subtitle="Sales revenue by payment method">
             <CardContent className="py-4">
               {data.payment_methods.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted">No payments yet.</p>
+                <p className="py-4 text-center text-sm text-muted">No sales yet.</p>
               ) : (
                 <ul className="space-y-3">
                   {data.payment_methods.map((m) => (

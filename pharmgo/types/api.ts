@@ -119,27 +119,6 @@ export interface SaleDTO {
   receipt?: string | null;
 }
 
-export interface PaymentDTO {
-  id: string;
-  control_number: string;
-  payment_method: string;
-  status: string;
-  sale_id: string;
-  sale_status: string | null;
-  sale_total: string | null;
-  customer_name: string | null;
-  item_count: number | null;
-  cashier_id: string | null;
-  cashier_name: string | null;
-  pharmacy_id: string | null;
-  confirmed_by: string | null;
-  confirmed_by_name: string | null;
-  proof_available: boolean;
-  proof_url: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface StockMovement {
   id: string;
   medicine_id: string;
@@ -268,7 +247,6 @@ export interface DashboardOverview {
     barcode: string;
     quantity: number;
   }>;
-  pending_payments: { count: number; amount: number };
   recent_movements: Array<{
     id: string;
     medicine_name: string;

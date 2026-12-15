@@ -34,16 +34,15 @@ async function handleGET(
     const saleFull = await prisma.sale.findUnique({
       where: { id: saleId },
       include: {
-        payment: true,
         items: {
           include: { medicine: { select: { name: true } } },
         },
       },
     });
-    const receipt = saleFull?.payment
+    const receipt = saleFull?.controlNumber
       ? generateReceipt({
           saleId: saleFull.id.toString(),
-          controlNumber: saleFull.payment.controlNumber,
+          controlNumber: saleFull.controlNumber,
           customerFullName: saleFull.customerFullName,
           customerEmail: saleFull.customerEmail,
           items: saleFull.items.map((i) => ({
@@ -57,7 +56,7 @@ async function handleGET(
           discount: Number(saleFull.discount),
           grandTotal: Number(saleFull.finalAmount),
           paymentMethod: saleFull.paymentMethod,
-          paymentStatus: saleFull.payment.status,
+          paymentStatus: "confirmed",
           createdAt: saleFull.createdAt,
         })
       : null;

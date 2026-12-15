@@ -1,9 +1,9 @@
 // Dashboard aggregation service.
 //
 // Every figure is computed from the Prisma models. Revenue only counts
-// confirmed payments, plus legacy sales marked paid before a payment row
-// existed. Cancelled sales are never revenue. All periods are evaluated
-// in the Africa/Dar_es_Salaam business timezone.
+// completed, paid sales (paymentConfirmed). Cancelled sales are never
+// revenue. All periods are evaluated in the Africa/Dar_es_Salaam
+// business timezone.
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -36,10 +36,7 @@ function revenueWhere(
     ...scope,
     createdAt: { gte: start, lt: end },
     status: { not: "cancelled" },
-    OR: [
-      { payment: { is: { status: "confirmed" } } },
-      { payment: { is: null }, paymentConfirmed: true },
-    ],
+    paymentConfirmed: true,
   };
 }
 
@@ -139,7 +136,6 @@ export async function getDashboardOverview(
         take: 6,
         include: {
           user: { select: { fullName: true, username: true } },
-          payment: { select: { status: true, controlNumber: true } },
           items: {
             select: { medicine: { select: { name: true } }, quantity: true },
           },
@@ -217,39 +213,18 @@ export async function getDashboardOverview(
     where: { ...medScope, isActive: true, quantity: 0 },
   });
 
-  // Pending-payment queue totals + latest stock movements (alerts/stock
-  // activity panels).
-  const pendingWhere: Prisma.PaymentWhereInput = {
-    status: "pending",
-    ...(pharmacyId
-      ? { sale: { user: { pharmacyId } } }
-      : scopeInfo.type === "pharmacy"
-        ? { sale: { user: { pharmacyId: scopeInfo.pharmacyId } } }
-        : {}),
-  };
-  const [pendingRows, recentMovements] = await Promise.all([
-    prisma.payment.findMany({
-      where: pendingWhere,
-      select: { sale: { select: { finalAmount: true } } },
-      take: 500,
-    }),
-    prisma.stockMovement.findMany({
-      where: {
-        ...(Object.keys(medScope).length > 0 ? { medicine: medScope } : {}),
-      },
-      orderBy: [{ date: "desc" }, { id: "desc" }],
-      take: 4,
-      include: {
-        medicine: { select: { name: true } },
-        performedBy: { select: { fullName: true, username: true } },
-      },
-    }),
-  ]);
-  const pendingCount = pendingRows.length;
-  const pendingAmount = pendingRows.reduce(
-    (sum, p) => sum + num(p.sale.finalAmount),
-    0,
-  );
+  // Latest stock movements (stock activity panel).
+  const recentMovements = await prisma.stockMovement.findMany({
+    where: {
+      ...(Object.keys(medScope).length > 0 ? { medicine: medScope } : {}),
+    },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+    take: 4,
+    include: {
+      medicine: { select: { name: true } },
+      performedBy: { select: { fullName: true, username: true } },
+    },
+  });
 
   const pctChange = (cur: number, prev: number) =>
     prev === 0 ? (cur === 0 ? 0 : 100) : Math.round(((cur - prev) / prev) * 10000) / 100;
@@ -303,8 +278,8 @@ export async function getDashboardOverview(
       id: s.id.toString(),
       customer_name: s.customerFullName || "Walk-in Customer",
       cashier_name: s.user ? s.user.fullName || s.user.username : null,
-      control_number: s.payment?.controlNumber ?? null,
-      payment_status: s.payment?.status ?? null,
+      control_number: s.controlNumber ?? null,
+      payment_status: s.paymentConfirmed ? "confirmed" : null,
       total: num(s.finalAmount),
       status: s.status,
       item_count: s.items.reduce((sum, i) => sum + i.quantity, 0),
@@ -322,10 +297,6 @@ export async function getDashboardOverview(
       barcode: m.barcode,
       quantity: m.quantity,
     })),
-    pending_payments: {
-      count: pendingCount,
-      amount: pendingAmount,
-    },
     recent_movements: recentMovements.map((m) => ({
       id: m.id.toString(),
       medicine_name: m.medicine.name,
