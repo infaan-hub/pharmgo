@@ -11,7 +11,19 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
-import { formatBusinessDateTime, formatCount, formatMoney } from "@/lib/format";
+import {
+  formatBusinessDateTime,
+  formatCount,
+  formatMoney,
+  formatMoneyAdaptive,
+} from "@/lib/format";
+import {
+  ChartLegend,
+  MiniBars,
+  Sparkline,
+  StackedBar,
+  type MiniChartSegment,
+} from "@/components/dashboard/mini-charts";
 import { isDispenserRole, isManagerOnlyRole, portalHref } from "@/lib/auth/roles";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { PharmacyScopeSelect } from "@/components/admin/pharmacy-scope-select";
@@ -21,40 +33,62 @@ import { cn } from "@/lib/utils";
 
 export type DashboardVariant = "admin" | "manager" | "dispenser" | "viewer";
 
-function MetricCard({
+function DeltaPill({ change }: { change: number }) {
+  if (change === 0) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-1 text-[11px] font-semibold tabular-nums text-muted">
+        No change
+      </span>
+    );
+  }
+  const positive = change > 0;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold tabular-nums",
+        positive
+          ? "bg-[#4caf50]/10 text-[#7ed784]"
+          : "bg-[#e53935]/10 text-[#ff8a80]",
+      )}
+    >
+      {positive ? "▲" : "▼"} {Math.abs(change).toFixed(1)}%
+    </span>
+  );
+}
+
+function KpiCard({
   label,
   value,
-  change,
-  accent = false,
+  title,
+  delta,
+  chart,
+  footer,
 }: {
   label: string;
   value: string;
-  change?: number;
-  accent?: boolean;
+  title?: string;
+  delta?: number;
+  chart: React.ReactNode;
+  footer: React.ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "flex h-full flex-col rounded-2xl border border-white/[0.07] bg-[#2a2a2e] p-3 sm:p-4",
-        accent && "border-primary/30 bg-primary/[0.07]",
-      )}
-    >
+    <div className="flex h-full flex-col rounded-2xl border border-white/[0.07] bg-[#2a2a2e] p-3 sm:p-4">
       <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
         {label}
       </p>
-      <p className="mt-2 font-display text-lg font-semibold leading-none tracking-tight text-white tabular-nums sm:text-2xl">
-        {value}
-      </p>
-      {change !== undefined ? (
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p
-          className={cn(
-            "mt-2 text-[10px] leading-snug sm:text-[11px]",
-            change > 0 ? "text-success" : change < 0 ? "text-danger" : "text-muted",
-          )}
+          className="font-display text-lg font-semibold leading-none tracking-tight text-white tabular-nums sm:text-2xl"
+          title={title}
         >
-          {change > 0 ? "▲" : change < 0 ? "▼" : "■"} {Math.abs(change)}% vs previous period
+          {value}
         </p>
-      ) : null}
+        {delta !== undefined ? <DeltaPill change={delta} /> : null}
+      </div>
+      <div className="mt-2 flex-1 sm:mt-3">{chart}</div>
+      <p className="mt-2 text-[10px] leading-snug text-muted sm:mt-2.5 sm:text-[11px]">
+        {footer}
+      </p>
     </div>
   );
 }
@@ -134,6 +168,28 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
 
   const trend = data.trend ?? [];
   const maxRevenue = Math.max(1, ...trend.map((t) => t.revenue));
+  const comparisonLabel =
+    range === "today"
+      ? "vs yesterday"
+      : range === "week"
+        ? "vs last week"
+        : range === "month"
+          ? "vs last month"
+          : "vs last year";
+  const lowOnly = Math.max(
+    0,
+    data.inventory.low_stock - data.inventory.out_of_stock,
+  );
+  const healthy = Math.max(0, data.inventory.medicines - data.inventory.low_stock);
+  const stockSegments: MiniChartSegment[] = [
+    { label: "Healthy", value: healthy, color: "#4caf50" },
+    { label: "Low", value: lowOnly, color: "#f59e0b" },
+    { label: "Out", value: data.inventory.out_of_stock, color: "#ef4444" },
+  ];
+  const stockTotal = Math.max(
+    data.inventory.medicines,
+    healthy + lowOnly + data.inventory.out_of_stock,
+  );
 
   const inventoryPanel = (
     <Panel title="Inventory" subtitle="Active medicines and stock health">
@@ -282,25 +338,60 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
         ) : null}
 
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
-          <MetricCard
-            label="Revenue"
-            value={formatMoney(data.metrics.revenue)}
-            change={data.metrics.revenue_change_pct}
-            accent
+          <KpiCard
+            label="Net sales"
+            value={formatMoneyAdaptive(data.metrics.revenue)}
+            title={formatMoney(data.metrics.revenue)}
+            delta={data.metrics.revenue_change_pct}
+            chart={
+              <Sparkline
+                values={trend.map((t) => t.revenue)}
+                label={`Net sales trend: ${formatMoney(data.metrics.revenue)} from ${formatCount(data.metrics.sales_count)} confirmed sales.`}
+              />
+            }
+            footer={comparisonLabel}
           />
-          <MetricCard
+          <KpiCard
             label="Sales"
             value={formatCount(data.metrics.sales_count)}
-            change={data.metrics.sales_change_pct}
+            delta={data.metrics.sales_change_pct}
+            chart={
+              <MiniBars
+                values={trend.map((t) => t.sales)}
+                label={`Sales by period bucket: ${formatCount(data.metrics.sales_count)} sales.`}
+              />
+            }
+            footer={comparisonLabel}
           />
-          <MetricCard
-            label="Gross profit"
-            value={formatMoney(data.metrics.gross_profit)}
-            change={data.metrics.profit_change_pct}
+          <KpiCard
+            label="Units sold"
+            value={formatCount(data.metrics.units_sold)}
+            delta={data.metrics.units_change_pct}
+            chart={
+              <Sparkline
+                variant="line"
+                values={trend.map((t) => t.units ?? 0)}
+                label={`Units sold trend: ${formatCount(data.metrics.units_sold)} units.`}
+              />
+            }
+            footer={comparisonLabel}
           />
-          <MetricCard
-            label="Average basket"
-            value={formatMoney(data.metrics.average_basket)}
+          <KpiCard
+            label="Active medicines"
+            value={formatCount(data.inventory.medicines)}
+            chart={
+              <div className="space-y-2.5">
+                <StackedBar
+                  segments={stockSegments}
+                  total={stockTotal}
+                  label={`Active medicine health: ${formatCount(healthy)} healthy, ${formatCount(lowOnly)} low stock, ${formatCount(data.inventory.out_of_stock)} out of stock.`}
+                />
+                <ChartLegend segments={stockSegments} total={stockTotal} />
+              </div>
+            }
+            footer={
+              <span>{formatCount(data.inventory.units_in_stock)} units on hand</span>
+            }
           />
         </div>
 

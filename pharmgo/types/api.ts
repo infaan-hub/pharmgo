@@ -220,12 +220,14 @@ export interface DashboardOverview {
     sales_count: number;
     sales_change_pct: number;
     units_sold: number;
+    units_change_pct: number;
     gross_profit: number;
+    gross_margin_pct: number;
     profit_change_pct: number;
     discounts_given: number;
     average_basket: number;
   };
-  trend: Array<{ label: string; revenue: number; sales: number }>;
+  trend: Array<{ label: string; revenue: number; sales: number; units?: number }>;
   payment_methods: Array<{ method: string; revenue: number; sales: number }>;
   top_sellers: Array<{
     medicine_id: string;
@@ -282,6 +284,7 @@ export interface ReportsResponse extends DashboardOverview {
     revenue: number;
     discounts_given: number;
     gross_profit: number;
+    gross_margin_pct: number;
     sales_count: number;
     units_sold: number;
     average_basket: number;

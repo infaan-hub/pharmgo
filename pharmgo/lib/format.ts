@@ -50,6 +50,47 @@ export function formatBusinessDateTime(
   return dateTimeFmt.format(d);
 }
 
+const compactMoneyFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "TZS",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+/** Compact money (e.g. "TZS 1.2M") for KPI cells. */
+export function formatMoneyCompact(
+  value: number | string | null | undefined,
+): string {
+  const num =
+    value === null || value === undefined
+      ? 0
+      : typeof value === "string"
+        ? Number(value)
+        : value;
+  if (!Number.isFinite(num)) return "TZS 0";
+  return compactMoneyFormatter.format(num).replace("TZS", "TZS");
+}
+
+/**
+ * Exact currency for everyday values, compact only when a full amount
+ * would not fit comfortably in a KPI cell. The exact figure remains
+ * available in the element's title attribute.
+ */
+export function formatMoneyAdaptive(
+  value: number | string | null | undefined,
+): string {
+  const num =
+    value === null || value === undefined
+      ? 0
+      : typeof value === "string"
+        ? Number(value)
+        : value;
+  if (!Number.isFinite(num)) return "TZS 0";
+  return Math.abs(num) >= 1_000_000
+    ? formatMoneyCompact(num)
+    : formatMoney(num);
+}
+
 const countFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 0,
 });

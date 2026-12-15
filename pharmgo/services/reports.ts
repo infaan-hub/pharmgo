@@ -94,6 +94,7 @@ export async function getReports(
       revenue: overview.metrics.revenue,
       discounts_given: overview.metrics.discounts_given,
       gross_profit: overview.metrics.gross_profit,
+      gross_margin_pct: overview.metrics.gross_margin_pct,
       sales_count: overview.metrics.sales_count,
       units_sold: overview.metrics.units_sold,
       average_basket: overview.metrics.average_basket,

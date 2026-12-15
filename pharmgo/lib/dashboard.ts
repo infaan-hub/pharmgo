@@ -95,15 +95,22 @@ export async function getDashboardOverview(
   const buckets = buildDashboardBuckets(period);
   const bucketValues = await Promise.all(
     buckets.map(async (bucket) => {
-      const agg = await prisma.sale.aggregate({
-        where: revenueWhere(bucket.start, bucket.end, saleScope),
-        _sum: { finalAmount: true },
-        _count: { _all: true },
-      });
+      const [agg, unitsAgg] = await Promise.all([
+        prisma.sale.aggregate({
+          where: revenueWhere(bucket.start, bucket.end, saleScope),
+          _sum: { finalAmount: true },
+          _count: { _all: true },
+        }),
+        prisma.saleItem.aggregate({
+          where: { sale: revenueWhere(bucket.start, bucket.end, saleScope) },
+          _sum: { quantity: true },
+        }),
+      ]);
       return {
         label: bucket.label,
         revenue: num(agg._sum.finalAmount),
         sales: agg._count._all,
+        units: unitsAgg._sum.quantity ?? 0,
       };
     }),
   );
@@ -262,7 +269,12 @@ export async function getDashboardOverview(
       sales_count: current.salesCount,
       sales_change_pct: pctChange(current.salesCount, previous.salesCount),
       units_sold: current.units,
+      units_change_pct: pctChange(current.units, previous.units),
       gross_profit: current.grossProfit,
+      gross_margin_pct:
+        current.revenue > 0
+          ? Math.round((current.grossProfit / current.revenue) * 1000) / 10
+          : 0,
       profit_change_pct: pctChange(current.grossProfit, previous.grossProfit),
       discounts_given: current.discount,
       average_basket:

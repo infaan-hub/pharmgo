@@ -130,8 +130,8 @@ export default function ReportsPage() {
             {[
               { label: "Gross revenue", value: formatMoney(z.revenue) },
               { label: "Gross profit", value: formatMoney(z.gross_profit) },
+              { label: "Gross margin", value: `${z.gross_margin_pct}%` },
               { label: "Sales", value: String(z.sales_count) },
-              { label: "Average basket", value: formatMoney(z.average_basket) },
             ].map((m) => (
               <Card key={m.label}>
                 <CardContent className="py-5">
