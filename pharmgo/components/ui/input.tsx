@@ -40,20 +40,26 @@ export function Field({
   hint,
   className,
   labelTone = "foreground",
+  largeLabel = false,
 }: {
   label: string;
   children: React.ReactNode;
   hint?: string;
   className?: string;
   labelTone?: "foreground" | "muted";
+  largeLabel?: boolean;
 }) {
   return (
     <label className={cn("block space-y-1.5", className)}>
       <span
         className={
           labelTone === "muted"
-            ? "text-xs font-medium text-muted"
-            : "text-xs font-medium text-foreground"
+            ? largeLabel
+              ? "text-sm font-medium text-muted"
+              : "text-xs font-medium text-muted"
+            : largeLabel
+              ? "text-sm font-medium text-foreground"
+              : "text-xs font-medium text-foreground"
         }
       >
         {label}

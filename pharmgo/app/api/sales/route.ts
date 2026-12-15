@@ -20,6 +20,7 @@ async function handleGET(request: NextRequest) {
           page_size: sp.get("page_size") ?? undefined,
           pharmacy_id: sp.get("pharmacy_id") ?? undefined,
           status: sp.get("status") ?? undefined,
+          search: sp.get("search") ?? undefined,
         },
         request.nextUrl.origin,
       ),

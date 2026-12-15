@@ -99,7 +99,7 @@ export default function StockMovementsPage() {
   };
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[1400px] space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Stock movements"
@@ -111,21 +111,21 @@ export default function StockMovementsPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2.5 sm:flex-row">
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search medicine or barcode…"
-          className="w-64"
+          className="flex-1"
           aria-label="Search movements"
         />
-        <Select value={type} onChange={(e) => setType(e.target.value)} className="w-48" aria-label="Movement type">
+        <Select value={type} onChange={(e) => setType(e.target.value)} className="sm:w-48" aria-label="Movement type">
           <option value="">All movement types</option>
           {TYPES.filter(Boolean).map((t) => (
             <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
           ))}
         </Select>
-        <Select value={performedBy} onChange={(e) => setPerformedBy(e.target.value)} className="w-52" aria-label="Performed by">
+        <Select value={performedBy} onChange={(e) => setPerformedBy(e.target.value)} className="sm:w-44" aria-label="Performed by">
           <option value="">All staff</option>
           {staff.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
@@ -134,7 +134,9 @@ export default function StockMovementsPage() {
       </div>
 
       {error ? (
-        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+        <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-2.5 text-sm text-danger">
+          {error}
+        </div>
       ) : null}
 
       <Card>

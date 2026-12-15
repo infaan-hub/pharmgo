@@ -1,39 +1,53 @@
 "use client";
 
-// Category management (own pharmacy's categories + shared platform ones).
+// Categories management: product counts, search, and CRUD controls.
 
 import * as React from "react";
-import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
 import { apiDelete, apiPatch, apiPost, errorMessage } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { SkeletonText } from "@/components/ui/skeleton";
-import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PlusIcon } from "@/components/ui/icons";
-import { isAdminRole, normalizeRole } from "@/lib/auth/roles";
+import { normalizeRole } from "@/lib/auth/roles";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useToast } from "@/components/ui/toast";
 
 export default function CategoriesPage() {
   const { user } = useAuth();
   const toast = useToast();
-  const role = normalizeRole(user?.role);
-  const canManage = role === "admin" || role === "manager" || role === "dispenser";
+  const canManage = ["admin", "manager", "dispenser"].includes(
+    normalizeRole(user?.role),
+  );
   const { data: categories, loading, error, refresh } = useCategories();
+  const [search, setSearch] = React.useState("");
 
   const [name, setName] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [creating, setCreating] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editName, setEditName] = React.useState("");
+  const [editDescription, setEditDescription] = React.useState("");
+
+  const visible = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q),
+    );
+  }, [categories, search]);
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
     setCreating(true);
+    setFormError(null);
     try {
       await apiPost("/api/categories/", {
         name: name.trim(),
@@ -44,7 +58,7 @@ export default function CategoriesPage() {
       setDescription("");
       refresh();
     } catch (err) {
-      toast(errorMessage(err), "error");
+      setFormError(errorMessage(err));
     } finally {
       setCreating(false);
     }
@@ -52,7 +66,10 @@ export default function CategoriesPage() {
 
   const saveEdit = async (id: string) => {
     try {
-      await apiPatch(`/api/categories/${id}/`, { name: editName.trim() });
+      await apiPatch(`/api/categories/${id}/`, {
+        name: editName.trim(),
+        description: editDescription.trim(),
+      });
       toast("Category updated.");
       setEditingId(null);
       refresh();
@@ -73,103 +90,157 @@ export default function CategoriesPage() {
   };
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[1400px] space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Categories"
         description="Shared platform categories are admin-managed; your pharmacy's own categories stay private to your branch."
       />
 
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search categories…"
+          aria-label="Search categories"
+          className="w-full sm:w-72"
+        />
+      </div>
+
       {canManage ? (
-        <Card className="mb-4">
-          <CardHeader title="New category" />
-          <CardContent className="py-4">
-            <form onSubmit={create} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
-              <Field label="Name">
-                <Input value={name} onChange={(e) => setName(e.target.value)} required placeholder="e.g. Antibiotics" />
-              </Field>
-              <Field label="Description">
-                <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" />
-              </Field>
-              <Button type="submit" loading={creating}>
-                <PlusIcon size={16} /> Add
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+      <Card>
+        <CardHeader title="New category" />
+        <CardContent className="p-5">
+          <form onSubmit={create} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1 space-y-1">
+              <label htmlFor="cat-name" className="text-xs font-medium text-muted">
+                Category name
+              </label>
+              <Input
+                id="cat-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                placeholder="e.g. Antibiotics"
+              />
+            </div>
+            <div className="flex-[1.5] space-y-1">
+              <label htmlFor="cat-desc" className="text-xs font-medium text-muted">
+                Description
+              </label>
+              <Input
+                id="cat-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+            <Button type="submit" loading={creating}>
+              <PlusIcon size={16} /> Add category
+            </Button>
+          </form>
+          <p className="mt-2 text-xs text-muted">
+            New categories belong to your pharmacy only.
+          </p>
+          {formError ? (
+            <p className="mt-2 text-sm text-danger">{formError}</p>
+          ) : null}
+        </CardContent>
+      </Card>
       ) : null}
 
       {error ? (
-        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+        <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-2.5 text-sm text-danger">
+          {error}
+        </div>
       ) : null}
 
-      <Card>
-        {loading ? (
-          <CardContent className="space-y-3 py-5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <SkeletonText key={i} className="h-10" />
-            ))}
-          </CardContent>
-        ) : categories.length === 0 ? (
-          <EmptyState title="No categories yet" subtitle="Create your first category above." />
-        ) : (
-          <Table>
-            <TableHead>
-              <Th>Category</Th><Th>Scope</Th><Th>Medicines</Th><Th>Description</Th>{canManage ? <Th className="text-right">Actions</Th> : null}
-            </TableHead>
-            <tbody>
-              {categories.map((c) => (
-                <TableRow key={c.id}>
-                  <Td>
-                    {editingId === c.id ? (
-                      <div className="flex items-center gap-2">
-                        <Input value={editName} onChange={(e) => setEditName(e.target.value)} className="h-9 w-48" autoFocus />
-                        <Button size="sm" onClick={() => void saveEdit(c.id)}>Save</Button>
-                        <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>Cancel</Button>
-                      </div>
-                    ) : (
-                      <span className="font-semibold text-foreground">{c.name}</span>
-                    )}
-                  </Td>
-                  <Td>
-                    {c.pharmacy_id ? (
-                      <Badge tone="primary">This pharmacy</Badge>
-                    ) : (
-                      <Badge>Shared platform</Badge>
-                    )}
-                  </Td>
-                  <Td>{c.medicine_count ?? "—"}</Td>
-                  <Td className="text-muted">{c.description || "—"}</Td>
-                  {canManage ? (
-                    <Td className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setEditingId(c.id);
-                            setEditName(c.name);
-                          }}
-                        >
-                          Rename
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => void remove(c.id, c.name)}>
-                          Delete
-                        </Button>
-                      </div>
-                    </Td>
-                  ) : null}
-                </TableRow>
-              ))}
-            </tbody>
-          </Table>
-        )}
-        {isAdminRole(role) ? (
-          <p className="border-t border-white/[0.06] px-5 py-3 text-xs text-faint">
-            Platform categories (no pharmacy) are visible to every pharmacy but managed by administrators only.
-          </p>
-        ) : null}
-      </Card>
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-40 w-full" />
+          ))}
+        </div>
+      ) : visible.length === 0 ? (
+        <EmptyState
+          title={categories.length === 0 ? "No categories yet" : "No matches"}
+          subtitle={
+            categories.length === 0
+              ? "Create your first category above."
+              : "Try a different search."
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {visible.map((c) => (
+            <Card key={c.id} className="flex h-full flex-col overflow-hidden">
+              <div className="flex flex-1 flex-col p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="line-clamp-2 font-display text-base font-semibold text-foreground">
+                    {c.name}
+                  </h3>
+                  <Badge tone="neutral" className="shrink-0">
+                    {c.medicine_count ?? 0} meds
+                  </Badge>
+                </div>
+                <p className="mt-1 text-xs text-muted">
+                  {c.description || "No description"}
+                </p>
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  {c.pharmacy_id ? "This pharmacy" : "Shared platform"}
+                </p>
+
+                {editingId === c.id ? (
+                  <div className="mt-3 space-y-2 border-t border-white/[0.06] pt-3">
+                    <Field label="Name" labelTone="muted">
+                      <Input
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        autoFocus
+                      />
+                    </Field>
+                    <Field label="Description" labelTone="muted">
+                      <Input
+                        value={editDescription}
+                        onChange={(e) => setEditDescription(e.target.value)}
+                      />
+                    </Field>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => void saveEdit(c.id)}>
+                        Save
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : canManage ? (
+                  <div className="mt-auto flex items-center gap-2 border-t border-white/[0.06] pt-3 [margin-top:auto]">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setEditingId(c.id);
+                        setEditName(c.name);
+                        setEditDescription(c.description);
+                      }}
+                    >
+                      Rename
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void remove(c.id, c.name)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

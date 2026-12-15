@@ -238,7 +238,7 @@ export default function MedicineDetailPage() {
   const margin = price > 0 ? Math.round(((price - cost) / price) * 1000) / 10 : 0;
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[1280px] space-y-6">
       <PageHeader
         eyebrow="Medicine"
         title={medicine.name}
@@ -289,16 +289,16 @@ export default function MedicineDetailPage() {
               <CardHeader title="Details & pricing" />
               <CardContent className="space-y-4 py-5">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Name">
+                  <Field labelTone="muted" label="Name">
                     <Input value={form.name} onChange={(e) => set({ name: e.target.value })} required disabled={!canEdit} />
                   </Field>
-                  <Field label="Brand">
+                  <Field labelTone="muted" label="Brand">
                     <Input value={form.brand} onChange={(e) => set({ brand: e.target.value })} disabled={!canEdit} />
                   </Field>
-                  <Field label="SKU">
+                  <Field labelTone="muted" label="SKU">
                     <Input value={form.sku} onChange={(e) => set({ sku: e.target.value })} disabled={!canEdit} />
                   </Field>
-                  <Field label="Unit of measure">
+                  <Field labelTone="muted" label="Unit of measure">
                     <Select value={form.unit_of_measure} onChange={(e) => set({ unit_of_measure: e.target.value })} disabled={!canEdit}>
                       <option value="each">Each (unit)</option>
                       <option value="tablet">Tablet</option>
@@ -310,13 +310,13 @@ export default function MedicineDetailPage() {
                       <option value="pack">Pack</option>
                     </Select>
                   </Field>
-                  <Field label="Selling price (TZS)">
+                  <Field labelTone="muted" label="Selling price (TZS)">
                     <Input type="number" min={0} step="0.01" value={form.price} onChange={(e) => set({ price: e.target.value })} disabled={!canEdit} />
                   </Field>
-                  <Field label="Cost price (TZS)">
+                  <Field labelTone="muted" label="Cost price (TZS)">
                     <Input type="number" min={0} step="0.01" value={form.cost_price} onChange={(e) => set({ cost_price: e.target.value })} disabled={!canEdit} />
                   </Field>
-                  <Field label="Category">
+                  <Field labelTone="muted" label="Category">
                     <Select value={form.category_id} onChange={(e) => set({ category_id: e.target.value })} disabled={!canEdit}>
                       <option value="">No category</option>
                       {categories.map((c) => (
@@ -324,7 +324,7 @@ export default function MedicineDetailPage() {
                       ))}
                     </Select>
                   </Field>
-                  <Field label="Barcode label size">
+                  <Field labelTone="muted" label="Barcode label size">
                     <Select value={form.barcode_label_size} onChange={(e) => set({ barcode_label_size: e.target.value })} disabled={!canEdit}>
                       <option value="40x25">40 × 25 mm</option>
                       <option value="30x20">30 × 20 mm</option>
@@ -353,7 +353,7 @@ export default function MedicineDetailPage() {
                   Active (visible at POS)
                 </label>
 
-                <Field label="Description">
+                <Field labelTone="muted" label="Description">
                   <Textarea value={form.description} onChange={(e) => set({ description: e.target.value })} disabled={!canEdit} />
                 </Field>
 
@@ -398,13 +398,13 @@ export default function MedicineDetailPage() {
             <CardHeader title="Receive stock" subtitle="Mints one label per unit; batch + expiry stamp the whole intake." />
             <CardContent className="py-4">
               <form onSubmit={addStock} className="space-y-3">
-                <Field label="Units received">
+                <Field labelTone="muted" label="Units received">
                   <Input type="number" min={1} step={1} value={stockForm.quantity} onChange={(e) => setStockForm((p) => ({ ...p, quantity: e.target.value }))} required />
                 </Field>
-                <Field label="Batch number">
+                <Field labelTone="muted" label="Batch number">
                   <Input value={stockForm.batch_no} onChange={(e) => setStockForm((p) => ({ ...p, batch_no: e.target.value }))} placeholder="e.g. B-2411" />
                 </Field>
-                <Field label="Expiry date">
+                <Field labelTone="muted" label="Expiry date">
                   <Input type="date" value={stockForm.expiry_date} onChange={(e) => setStockForm((p) => ({ ...p, expiry_date: e.target.value }))} />
                 </Field>
                 <Button type="submit" className="w-full" loading={stockBusy} disabled={!canEdit}>
@@ -447,18 +447,18 @@ export default function MedicineDetailPage() {
               {canEdit ? (
                 <form onSubmit={addLabel} className="space-y-3 border-t border-white/[0.07] pt-4">
                   <p className="text-sm font-semibold text-foreground">Add pack label</p>
-                  <Field label="Pack name / unit" hint="e.g. Strip of 10, Carton of 12">
+                  <Field labelTone="muted" label="Pack name / unit" hint="e.g. Strip of 10, Carton of 12">
                     <Input value={labelForm.unit_id} onChange={(e) => setLabelForm((p) => ({ ...p, unit_id: e.target.value }))} placeholder="Strip of 10" />
                   </Field>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Units per pack">
+                    <Field labelTone="muted" label="Units per pack">
                       <Input type="number" min={1} step="0.001" value={labelForm.quantity_multiplier} onChange={(e) => setLabelForm((p) => ({ ...p, quantity_multiplier: e.target.value }))} />
                     </Field>
-                    <Field label="Batch">
+                    <Field labelTone="muted" label="Batch">
                       <Input value={labelForm.batch_no} onChange={(e) => setLabelForm((p) => ({ ...p, batch_no: e.target.value }))} />
                     </Field>
                   </div>
-                  <Field label="Expiry date">
+                  <Field labelTone="muted" label="Expiry date">
                     <Input type="date" value={labelForm.expiry_date} onChange={(e) => setLabelForm((p) => ({ ...p, expiry_date: e.target.value }))} />
                   </Field>
                   <Button type="submit" variant="secondary" className="w-full" loading={labelBusy}>

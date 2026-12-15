@@ -148,7 +148,7 @@ export default function PrescriptionsPage() {
   };
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[1400px] space-y-6">
       <PageHeader
         eyebrow="Pharmacy"
         title="Prescriptions"
@@ -172,13 +172,13 @@ export default function PrescriptionsPage() {
           <CardHeader title="Upload prescription" subtitle="Photo or scan from the patient." />
           <CardContent className="py-4">
             <form onSubmit={upload} className="space-y-3">
-              <Field label="Patient name">
+              <Field labelTone="muted" label="Patient name">
                 <Input value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="Full name" />
               </Field>
-              <Field label="Patient phone">
+              <Field labelTone="muted" label="Patient phone">
                 <Input value={patientPhone} onChange={(e) => setPatientPhone(e.target.value)} placeholder="07XX XXX XXX" />
               </Field>
-              <Field label="Prescription file *">
+              <Field labelTone="muted" label="Prescription file *">
                 <Input
                   type="file"
                   accept="image/*"
@@ -186,7 +186,7 @@ export default function PrescriptionsPage() {
                   required
                 />
               </Field>
-              <Field label="Link medicines (optional)" hint="Search and tick the medicines this prescription covers.">
+              <Field labelTone="muted" label="Link medicines (optional)" hint="Search and tick the medicines this prescription covers.">
                 <Input
                   value={linkSearch}
                   onChange={(e) => setLinkSearch(e.target.value)}
@@ -299,7 +299,7 @@ export default function PrescriptionsPage() {
                   {canDecide && p.status === "pending" ? (
                     <div className="mt-4 space-y-3 border-t border-white/[0.07] pt-4">
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <Field label="Pharmacist notes">
+                        <Field labelTone="muted" label="Pharmacist notes">
                           <Input
                             value={notesById[p.id] ?? ""}
                             onChange={(e) =>
@@ -308,7 +308,7 @@ export default function PrescriptionsPage() {
                             placeholder="Directions, substitutions, queries…"
                           />
                         </Field>
-                        <Field label="Link medicines before approving">
+                        <Field labelTone="muted" label="Link medicines before approving">
                           <Select
                             value=""
                             onChange={(e) => {

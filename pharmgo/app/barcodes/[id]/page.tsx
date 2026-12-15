@@ -54,7 +54,7 @@ export default function BarcodeLabelPage() {
             setLabel(found);
             return;
           }
-          if (med.barcode === params.id) {
+          if (med.id === params.id || med.barcode === params.id) {
             setMedicine(med);
             setLabel({
               id: params.id,

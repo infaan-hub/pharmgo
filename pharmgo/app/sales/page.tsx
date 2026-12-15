@@ -1,30 +1,58 @@
 "use client";
 
-// Sales directory with cancel & restock.
+// Sales directory with search/status filters + cancel & restock.
 
 import * as React from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useSales } from "@/hooks/useSales";
-import { apiPatch, errorMessage } from "@/lib/api";
+import { apiGet, apiPatch, errorMessage } from "@/lib/api";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
-import { normalizeRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, normalizeRole, portalHref } from "@/lib/auth/roles";
+import { usePharmacyScope } from "@/hooks/usePharmacyScope";
 import { useToast } from "@/components/ui/toast";
+import type { Pharmacy } from "@/types/api";
 
 export default function SalesPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const admin = isAdminRole(user?.role);
+  const { pharmacyId: scopePharmacyId, setPharmacyId: setScopePharmacyId } =
+    usePharmacyScope();
   const [status, setStatus] = React.useState("");
+  const [search, setSearch] = React.useState("");
+  const [debouncedSearch, setDebouncedSearch] = React.useState("");
+  const [pharmacyId, setPharmacyId] = React.useState("");
+  const [pharmacies, setPharmacies] = React.useState<Pharmacy[]>([]);
+
+  React.useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
+  React.useEffect(() => {
+    if (scopePharmacyId !== "all") setPharmacyId(scopePharmacyId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  React.useEffect(() => {
+    if (!admin) return;
+    apiGet<Pharmacy[]>("/api/admin/pharmacies/", { bypassCache: true })
+      .then((rows) => setPharmacies(Array.isArray(rows) ? rows : []))
+      .catch(() => undefined);
+  }, [admin]);
+
   const { data, loading, error, refresh } = useSales({
     status: status || undefined,
+    search: debouncedSearch || undefined,
+    pharmacy_id: pharmacyId || undefined,
   });
   const role = normalizeRole(user?.role);
   const canCancel = role === "manager" || role === "admin";
@@ -40,62 +68,104 @@ export default function SalesPage() {
     }
   };
 
+  const headCls = "h-7 px-1.5 text-[9px] sm:h-10 sm:px-4 sm:text-xs";
+  const cellCls = "px-1.5 py-1.5 text-[10px] sm:px-4 sm:py-3 sm:text-sm";
+
   return (
-    <div>
-      <PageHeader
-        eyebrow="Point of Sale"
-        title="Sales"
-        description="Completed POS sales for your pharmacy. Managers can cancel a sale to restock it."
-        actions={
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-48" aria-label="Status filter">
-            <option value="">All statuses</option>
-            <option value="completed">Completed</option>
-            <option value="pending_payment">Pending payment</option>
-            <option value="cancelled">Cancelled</option>
+    <div className="mx-auto w-full max-w-[1400px] space-y-6">
+      <div>
+        <h1 className="font-display text-2xl font-bold text-foreground">Sales</h1>
+        <p className="mt-1 text-sm text-muted">
+          Completed POS sales for your pharmacy. Managers can cancel a sale to restock it.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-2.5 sm:flex-row">
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search customer, control #, or sale #…"
+          aria-label="Search sales"
+          className="flex-1"
+        />
+        <Select value={status} onChange={(e) => setStatus(e.target.value)} className="sm:w-44" aria-label="Status filter">
+          <option value="">All statuses</option>
+          <option value="completed">Completed</option>
+          <option value="pending_payment">Pending payment</option>
+          <option value="cancelled">Cancelled</option>
+        </Select>
+        {admin ? (
+          <Select
+            value={pharmacyId}
+            onChange={(e) => {
+              setPharmacyId(e.target.value);
+              setScopePharmacyId(e.target.value || "all");
+            }}
+            className="sm:w-48"
+            aria-label="Pharmacy filter"
+          >
+            <option value="">All pharmacies</option>
+            {pharmacies.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
           </Select>
-        }
-      />
+        ) : null}
+      </div>
 
       {error ? (
-        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+        <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-2.5 text-sm text-danger">
+          {error}{" "}
+          <button type="button" className="font-semibold underline" onClick={refresh}>
+            Retry
+          </button>
+        </div>
       ) : null}
 
-      <Card>
-        {loading ? (
-          <CardContent className="space-y-3 py-5">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <SkeletonText key={i} className="h-10" />
-            ))}
-          </CardContent>
-        ) : (data?.results?.length ?? 0) === 0 ? (
-          <EmptyState title="No sales yet" subtitle="Completed POS sales will appear here." />
-        ) : (
-          <Table>
+      {loading && !data ? (
+        <SkeletonText lines={6} />
+      ) : (data?.results?.length ?? 0) === 0 ? (
+        <EmptyState title="No sales yet" subtitle="Completed POS sales will appear here." />
+      ) : (
+        <div className="overflow-hidden rounded-[22px] border border-border bg-background shadow-sm">
+          <Table className="min-w-[340px] text-[10px] sm:min-w-full sm:text-sm">
             <TableHead>
-              <Th>Sale</Th><Th>Customer</Th><Th>Cashier</Th><Th>Payment</Th><Th>Status</Th><Th className="text-right">Total</Th><Th />
+              <Th className={headCls}>Order</Th>
+              <Th className={headCls}>Customer</Th>
+              <Th className={`${headCls} hidden sm:table-cell`}>Control #</Th>
+              <Th className={`${headCls} text-right`}>Total</Th>
+              <Th className={headCls}>Payment</Th>
+              <Th className={headCls}>Status</Th>
+              <Th className={`${headCls} hidden text-right sm:table-cell`}>Date</Th>
+              <Th className={`${headCls} text-right`}>Actions</Th>
             </TableHead>
             <tbody>
               {data!.results.map((sale) => (
                 <TableRow key={sale.id}>
-                  <Td>
-                    <Link href={portalHref(user?.role, `/sales/${sale.id}`)} className="font-semibold text-primary hover:underline">
+                  <Td className={`${cellCls} whitespace-nowrap font-mono text-[10px] font-semibold sm:text-sm`}>
+                    <Link href={portalHref(user?.role, `/sales/${sale.id}`)} className="text-primary hover:underline">
                       #{sale.id}
                     </Link>
-                    <span className="block text-xs text-faint">
-                      {formatBusinessDateTime(sale.created_at)}
-                    </span>
                   </Td>
-                  <Td>{sale.customer_full_name}</Td>
-                  <Td>{sale.cashier_name ?? "—"}</Td>
-                  <Td>
+                  <Td className={`${cellCls} max-w-[72px] truncate sm:max-w-none`}>
+                    {sale.customer_full_name}
+                  </Td>
+                  <Td className={`${cellCls} hidden whitespace-nowrap font-mono text-[10px] text-muted sm:table-cell sm:text-xs`}>
+                    {sale.control_number ?? "—"}
+                  </Td>
+                  <Td className={`${cellCls} text-right font-semibold tabular-nums`}>
+                    {formatMoney(sale.grand_total)}
+                  </Td>
+                  <Td className={cellCls}>
                     <span className="capitalize">{sale.payment_method.replace(/_/g, " ")}</span>
                     {sale.payment_status ? (
-                      <span className="block text-xs text-faint">{sale.payment_status}</span>
+                      <span className="block text-[10px] text-muted sm:text-xs">{sale.payment_status}</span>
                     ) : null}
                   </Td>
-                  <Td><StatusBadge status={sale.status} /></Td>
-                  <Td className="text-right font-semibold">{formatMoney(sale.grand_total)}</Td>
-                  <Td className="text-right">
+                  <Td className={cellCls}><StatusBadge status={sale.status} /></Td>
+                  <Td className={`${cellCls} hidden whitespace-nowrap text-muted sm:table-cell`}>
+                    {formatBusinessDateTime(sale.created_at)}
+                  </Td>
+                  <Td className={`${cellCls} text-right`}>
                     <div className="flex justify-end gap-1">
                       <Link href={portalHref(user?.role, `/receipt/${sale.id}`)}>
                         <Button size="sm" variant="ghost">Receipt</Button>
@@ -111,18 +181,17 @@ export default function SalesPage() {
               ))}
             </tbody>
           </Table>
-        )}
-        {data && data.count > data.results.length ? (
-          <p className="border-t border-white/[0.06] px-5 py-3 text-xs text-faint">
-            Showing {data.results.length} of {data.count} sale(s).
-          </p>
-        ) : null}
-        {data && data.count > 0 ? (
-          <p className="sr-only">
-            <Badge>{data.count} total</Badge>
-          </p>
-        ) : null}
-      </Card>
+        </div>
+      )}
+
+      {data && data.count > 0 ? (
+        <p className="flex items-center justify-between text-xs text-muted">
+          <span>
+            Showing {data.results.length} of {data.count} sale(s)
+          </span>
+          <Badge tone="neutral">{data.count} total</Badge>
+        </p>
+      ) : null}
     </div>
   );
 }

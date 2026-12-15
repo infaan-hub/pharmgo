@@ -41,7 +41,7 @@ export default function ShoppingCartPage() {
   };
 
   return (
-    <div>
+    <div className="mx-auto max-w-[1400px] space-y-6">
       <PageHeader
         eyebrow="Point of Sale"
         title="Basket review"

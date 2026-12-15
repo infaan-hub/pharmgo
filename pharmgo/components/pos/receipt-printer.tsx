@@ -6,8 +6,9 @@ import { PrinterIcon, ChatIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
 import type { SaleDTO } from "@/types/api";
 
-/** Thermal receipt view (58/80mm-friendly) with print + WhatsApp share. */
+/** Thermal receipt view (58/80mm) with print + WhatsApp share. */
 export function ReceiptPrinter({ sale }: { sale: SaleDTO }) {
+  const [widthMm, setWidthMm] = React.useState<58 | 80>(80);
   const receiptText = sale.receipt ?? defaultReceiptText(sale);
 
   const shareWhatsApp = () => {
@@ -17,7 +18,36 @@ export function ReceiptPrinter({ sale }: { sale: SaleDTO }) {
 
   return (
     <div className="mx-auto w-full max-w-[420px] print:max-w-none">
-      <div className="receipt-paper rounded-2xl border border-white/10 bg-white p-5 text-neutral-900 shadow-card print:border-0 print:shadow-none">
+      <div className="mb-3 flex justify-center print:hidden">
+        <div
+          role="group"
+          aria-label="Receipt paper width"
+          className="inline-flex rounded-full border border-white/10 bg-[#151518] p-1"
+        >
+          {([58, 80] as const).map((mm) => (
+            <button
+              key={mm}
+              type="button"
+              aria-pressed={widthMm === mm}
+              onClick={() => setWidthMm(mm)}
+              className={
+                widthMm === mm
+                  ? "h-7 rounded-full bg-[#4caf50] px-3 text-xs font-semibold text-white shadow-sm cursor-pointer"
+                  : "h-7 rounded-full px-3 text-xs font-medium text-muted transition-colors hover:text-white cursor-pointer"
+              }
+            >
+              {mm}mm
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        className={
+          widthMm === 58
+            ? "receipt-paper mx-auto w-full max-w-[302px] rounded-lg border border-border bg-white p-4 text-neutral-900 shadow-lg print:max-w-none print:rounded-none print:border-0 print:shadow-none"
+            : "receipt-paper mx-auto w-full max-w-[384px] rounded-lg border border-border bg-white p-5 text-neutral-900 shadow-lg print:max-w-none print:rounded-none print:border-0 print:shadow-none"
+        }
+      >
         <div className="text-center">
           <p className="font-display text-xl font-bold">PHARMGO PHARMACY</p>
           <p className="text-xs text-neutral-500">

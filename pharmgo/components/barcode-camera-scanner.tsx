@@ -161,8 +161,14 @@ export function BarcodeCameraScanner({
           playsInline
           className="aspect-[4/3] w-full object-cover"
         />
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-24 w-56 rounded-2xl border-2 border-primary/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute inset-x-10 top-1/2 h-40 -translate-y-1/2">
+            <span className="absolute left-0 top-0 h-9 w-9 rounded-tl-xl border-l-[3px] border-t-[3px] border-[#4caf50]" />
+            <span className="absolute right-0 top-0 h-9 w-9 rounded-tr-xl border-r-[3px] border-t-[3px] border-[#4caf50]" />
+            <span className="absolute bottom-0 left-0 h-9 w-9 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#4caf50]" />
+            <span className="absolute bottom-0 right-0 h-9 w-9 rounded-br-xl border-b-[3px] border-r-[3px] border-[#4caf50]" />
+            <span className="onboarding-scanline absolute left-2 right-2 top-2 h-0.5 rounded-full bg-[#4caf50]/90 shadow-[0_0_12px_rgba(76,175,80,0.9)]" />
+          </div>
         </div>
         {busy ? (
           <div className="absolute inset-x-0 top-0 bg-primary/90 px-3 py-1.5 text-center text-xs font-bold text-white">

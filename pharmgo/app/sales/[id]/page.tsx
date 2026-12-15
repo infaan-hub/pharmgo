@@ -76,7 +76,7 @@ export default function SaleDetailPage() {
   }
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[1200px] space-y-6">
       <PageHeader
         eyebrow="Sale"
         title={`Sale #${sale.id}`}

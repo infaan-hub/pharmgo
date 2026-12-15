@@ -41,7 +41,7 @@ export default function ReceiptPage() {
   }, [params.id]);
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[820px] space-y-6">
       <PageHeader
         eyebrow="Point of Sale"
         title={`Receipt #${params.id}`}

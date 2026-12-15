@@ -118,7 +118,7 @@ export function VisualItemCameraCounter({
 
   return (
     <div className="space-y-3">
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-black">
+      <div className="overflow-hidden rounded-[22px] border border-border bg-black">
         <video
           ref={videoRef}
           muted
@@ -129,11 +129,18 @@ export function VisualItemCameraCounter({
       </div>
       {error ? <p className="text-sm text-warning">{error}</p> : null}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          Counted:{" "}
-          <strong className="font-display text-2xl text-foreground">{count}</strong>{" "}
-          item(s)
-        </p>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+            Counted items
+          </p>
+          <p
+            className="mt-1 font-display text-3xl font-bold tabular-nums text-foreground"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {count}
+          </p>
+        </div>
         {!running ? (
           <Button type="button" onClick={() => void start()}>
             <CameraIcon size={17} /> Start counting

@@ -110,7 +110,13 @@ function saleDTO(sale: {
 
 export async function listSales(
   user: CurrentUser,
-  query: { page?: string; page_size?: string; pharmacy_id?: string; status?: string },
+  query: {
+    page?: string;
+    page_size?: string;
+    pharmacy_id?: string;
+    status?: string;
+    search?: string;
+  },
   origin: string,
 ) {
   const pagination = parsePagination(query);
@@ -118,10 +124,27 @@ export async function listSales(
     query.pharmacy_id && /^\d+$/.test(query.pharmacy_id)
       ? BigInt(query.pharmacy_id)
       : null;
-  const where: Prisma.SaleWhereInput = {
-    ...saleScopeWhere(user, requested),
-    ...(query.status ? { status: query.status } : {}),
-  };
+  const scope = saleScopeWhere(user, requested);
+  const filters: Prisma.SaleWhereInput[] = [scope];
+  if (query.status) filters.push({ status: query.status });
+  const term = query.search?.trim();
+  if (term) {
+    const or: Prisma.SaleWhereInput[] = [
+      { customerFullName: { contains: term, mode: "insensitive" } },
+      { customerPhone: { contains: term, mode: "insensitive" } },
+      { payment: { controlNumber: { contains: term, mode: "insensitive" } } },
+    ];
+    if (/^\d+$/.test(term)) {
+      try {
+        or.push({ id: BigInt(term) });
+      } catch {
+        // ignore
+      }
+    }
+    filters.push({ OR: or });
+  }
+  const where: Prisma.SaleWhereInput =
+    filters.length > 1 ? { AND: filters } : (filters[0] ?? {});
   const [count, rows] = await Promise.all([
     prisma.sale.count({ where }),
     prisma.sale.findMany({

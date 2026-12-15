@@ -217,9 +217,9 @@ export function usePosCart() {
   /** Optimistic scan: insert a pending line instantly, settle from the
    *  barcode lookup in the background. Throws on lookup failure. */
   const addByBarcode = React.useCallback(
-    async (barcode: string): Promise<void> => {
+    async (barcode: string): Promise<string> => {
       const trimmed = barcode.trim();
-      if (!trimmed) return;
+      if (!trimmed) return "";
       setError(null);
       const pendingKey = `scan-${trimmed}-${Date.now()}`;
       setItems((prev) => {
@@ -291,6 +291,7 @@ export function usePosCart() {
           notifyCartChanged();
           return next;
         });
+        return found.medicine.name;
       } catch (err) {
         setItems((prev) => prev.filter((i) => i.key !== pendingKey));
         const message = errorMessage(err);

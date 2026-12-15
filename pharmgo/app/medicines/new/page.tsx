@@ -83,7 +83,7 @@ export default function NewMedicinePage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-[1000px] space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Add medicine"
@@ -99,7 +99,7 @@ export default function NewMedicinePage() {
             ) : null}
 
             {admin ? (
-              <Field label="Pharmacy">
+              <Field labelTone="muted" label="Pharmacy">
                 <Select
                   value={pharmacyId}
                   onChange={(e) => setPharmacyId(e.target.value)}
@@ -114,16 +114,16 @@ export default function NewMedicinePage() {
             ) : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Name *">
+              <Field labelTone="muted" label="Name *">
                 <Input value={form.name} onChange={(e) => set({ name: e.target.value })} required placeholder="Paracetamol 500mg" />
               </Field>
-              <Field label="Brand">
+              <Field labelTone="muted" label="Brand">
                 <Input value={form.brand} onChange={(e) => set({ brand: e.target.value })} placeholder="Manufacturer / brand" />
               </Field>
-              <Field label="SKU">
+              <Field labelTone="muted" label="SKU">
                 <Input value={form.sku} onChange={(e) => set({ sku: e.target.value })} placeholder="Optional internal SKU" />
               </Field>
-              <Field label="Unit of measure">
+              <Field labelTone="muted" label="Unit of measure">
                 <Select value={form.unit_of_measure} onChange={(e) => set({ unit_of_measure: e.target.value })}>
                   <option value="each">Each (unit)</option>
                   <option value="tablet">Tablet</option>
@@ -135,19 +135,19 @@ export default function NewMedicinePage() {
                   <option value="pack">Pack</option>
                 </Select>
               </Field>
-              <Field label="Selling price (TZS) *">
+              <Field labelTone="muted" label="Selling price (TZS) *">
                 <Input type="number" min={0} step="0.01" value={form.price} onChange={(e) => set({ price: e.target.value })} required placeholder="4500" />
               </Field>
-              <Field label="Cost price (TZS)" hint="Defaults to 70% of selling price when blank.">
+              <Field labelTone="muted" label="Cost price (TZS)" hint="Defaults to 70% of selling price when blank.">
                 <Input type="number" min={0} step="0.01" value={form.cost_price} onChange={(e) => set({ cost_price: e.target.value })} placeholder="3150" />
               </Field>
-              <Field label="Opening stock">
+              <Field labelTone="muted" label="Opening stock">
                 <Input type="number" min={0} step={1} value={form.quantity} onChange={(e) => set({ quantity: e.target.value })} />
               </Field>
-              <Field label="Primary barcode" hint="Leave blank to auto-generate a compact 12-digit code.">
+              <Field labelTone="muted" label="Primary barcode" hint="Leave blank to auto-generate a compact 12-digit code.">
                 <Input value={form.barcode} onChange={(e) => set({ barcode: e.target.value })} placeholder="Auto-generated if blank" />
               </Field>
-              <Field label="Category">
+              <Field labelTone="muted" label="Category">
                 <Select value={form.category_id} onChange={(e) => set({ category_id: e.target.value })}>
                   <option value="">No category</option>
                   {categories.map((c) => (
@@ -155,7 +155,7 @@ export default function NewMedicinePage() {
                   ))}
                 </Select>
               </Field>
-              <Field label="Barcode label size">
+              <Field labelTone="muted" label="Barcode label size">
                 <Select value={form.barcode_label_size} onChange={(e) => set({ barcode_label_size: e.target.value })}>
                   <option value="40x25">40 × 25 mm</option>
                   <option value="30x20">30 × 20 mm</option>
@@ -173,7 +173,7 @@ export default function NewMedicinePage() {
               Requires an approved prescription to sell (Rx)
             </label>
 
-            <Field label="Description">
+            <Field labelTone="muted" label="Description">
               <Textarea value={form.description} onChange={(e) => set({ description: e.target.value })} placeholder="Uses, dosage notes, directions…" />
             </Field>
 

@@ -138,7 +138,7 @@ export default function StockPage() {
   };
 
   return (
-    <div>
+    <div className="mx-auto w-full max-w-[1440px] space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Stock control"
@@ -160,7 +160,7 @@ export default function StockPage() {
               subtitle="Count items on camera, then record the physical count."
             />
             <CardContent className="space-y-4 py-4">
-              <Field label="Medicine to count">
+              <Field largeLabel label="Medicine to count">
                 <Select value={medicineId} onChange={(e) => setMedicineId(e.target.value)}>
                   <option value="">Select a medicine…</option>
                   {medicines.map((m) => (
@@ -224,7 +224,7 @@ export default function StockPage() {
             <CardHeader title="Barcode receive / issue" subtitle="Scan or type a unit label code." />
             <CardContent className="py-4">
               <form onSubmit={submitBarcodeMovement} className="space-y-3">
-                <Field label="Barcode">
+                <Field largeLabel label="Barcode">
                   <Input
                     value={barcodeForm.barcode}
                     onChange={(e) => setBarcodeForm((p) => ({ ...p, barcode: e.target.value }))}
@@ -233,7 +233,7 @@ export default function StockPage() {
                   />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Direction">
+                  <Field largeLabel label="Direction">
                     <Select
                       value={barcodeForm.type}
                       onChange={(e) => setBarcodeForm((p) => ({ ...p, type: e.target.value as "IN" | "OUT" }))}
@@ -242,7 +242,7 @@ export default function StockPage() {
                       <option value="OUT">Issue (OUT)</option>
                     </Select>
                   </Field>
-                  <Field label="Quantity" hint="Blank = label pack size">
+                  <Field largeLabel label="Quantity" hint="Blank = label pack size">
                     <Input
                       type="number"
                       min={1}
@@ -264,7 +264,7 @@ export default function StockPage() {
             <CardHeader title="Stock adjustment" subtitle="Counts and write-offs need a reason and are audit-logged." />
             <CardContent className="py-4">
               <form onSubmit={submitAdjustment} className="space-y-3">
-                <Field label="Medicine">
+                <Field largeLabel label="Medicine">
                   <Select value={medicineId} onChange={(e) => setMedicineId(e.target.value)} required>
                     <option value="">Select a medicine…</option>
                     {medicines.map((m) => (
@@ -275,14 +275,14 @@ export default function StockPage() {
                   </Select>
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Reason">
+                  <Field largeLabel label="Reason">
                     <Select value={adjust.reason} onChange={(e) => setAdjust((p) => ({ ...p, reason: e.target.value }))}>
                       {REASONS.map((r) => (
                         <option key={r.value} value={r.value}>{r.label}</option>
                       ))}
                     </Select>
                   </Field>
-                  <Field label={adjust.reason === "COUNT" ? "Counted on hand" : "Quantity"}>
+                  <Field largeLabel label={adjust.reason === "COUNT" ? "Counted on hand" : "Quantity"}>
                     <Input
                       type="number"
                       min={0}
@@ -293,7 +293,7 @@ export default function StockPage() {
                     />
                   </Field>
                 </div>
-                <Field label="Notes / reason detail">
+                <Field largeLabel label="Notes / reason detail">
                   <Input
                     value={adjust.notes}
                     onChange={(e) => setAdjust((p) => ({ ...p, notes: e.target.value }))}

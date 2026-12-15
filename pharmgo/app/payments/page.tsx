@@ -1,33 +1,113 @@
 "use client";
 
-// Payment reconciliation queue: confirm/pending/failed/refunded + proof.
+// Payments & reconciliation: confirmed/pending totals, filter by status,
+// confirm/pending/failed/refund with proof images.
 
 import * as React from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-provider";
 import { usePayments } from "@/hooks/usePayments";
-import { apiPatch, errorMessage } from "@/lib/api";
+import { apiGet, apiPatch, errorMessage } from "@/lib/api";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
-import { formatBusinessDateTime, formatMoney } from "@/lib/format";
-import { portalHref } from "@/lib/auth/roles";
+import { formatBusinessDateTime, formatCount, formatMoney } from "@/lib/format";
+import { isAdminRole, portalHref } from "@/lib/auth/roles";
+import { usePharmacyScope } from "@/hooks/usePharmacyScope";
 import { useToast } from "@/components/ui/toast";
+import type { Paginated, PaymentDTO, Pharmacy } from "@/types/api";
+import { cn } from "@/lib/utils";
 
 const STATUSES = ["confirmed", "pending", "failed", "refunded"] as const;
+
+function StatCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "success" | "warning" | "foreground";
+}) {
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <p className="text-xs font-medium text-muted">{label}</p>
+        <p
+          className={cn(
+            "mt-1 font-display text-2xl font-bold tabular-nums",
+            tone === "success"
+              ? "text-success"
+              : tone === "warning"
+                ? "text-warning"
+                : "text-foreground",
+          )}
+        >
+          {value}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function PaymentsPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const admin = isAdminRole(user?.role);
+  const { pharmacyId: scopePharmacyId, setPharmacyId: setScopePharmacyId } =
+    usePharmacyScope();
   const [status, setStatus] = React.useState("");
+  const [pharmacyId, setPharmacyId] = React.useState("");
+  const [pharmacies, setPharmacies] = React.useState<Pharmacy[]>([]);
+  const [allRows, setAllRows] = React.useState<PaymentDTO[]>([]);
+
+  React.useEffect(() => {
+    if (scopePharmacyId !== "all") setPharmacyId(scopePharmacyId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  React.useEffect(() => {
+    if (!admin) return;
+    apiGet<Pharmacy[]>("/api/admin/pharmacies/", { bypassCache: true })
+      .then((rows) => setPharmacies(Array.isArray(rows) ? rows : []))
+      .catch(() => undefined);
+  }, [admin]);
+
   const { data, loading, error, refresh } = usePayments({
     status: status || undefined,
+    pharmacy_id: pharmacyId || undefined,
   });
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const qs = new URLSearchParams({ page_size: "100" });
+    if (pharmacyId) qs.set("pharmacy_id", pharmacyId);
+    apiGet<Paginated<PaymentDTO>>(`/api/payments/?${qs.toString()}`, {
+      bypassCache: true,
+    })
+      .then((d) => {
+        if (!cancelled) setAllRows(d.results ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [pharmacyId, data?.count]);
+
+  const confirmed = allRows.filter((p) => p.status === "confirmed");
+  const pending = allRows.filter((p) => p.status === "pending");
+  const confirmedVolume = confirmed.reduce(
+    (s, p) => s + Number(p.sale_total ?? 0),
+    0,
+  );
+  const pendingAmount = pending.reduce(
+    (s, p) => s + Number(p.sale_total ?? 0),
+    0,
+  );
 
   const setStatusFor = async (id: string, next: string) => {
     try {
@@ -59,57 +139,95 @@ export default function PaymentsPage() {
     }
   };
 
+  const headCls = "h-7 px-1.5 text-[9px] sm:h-10 sm:px-4 sm:text-xs";
+  const cellCls = "px-1.5 py-1.5 text-[10px] sm:px-4 sm:py-3 sm:text-sm";
+
   return (
-    <div>
-      <PageHeader
-        eyebrow="Point of Sale"
-        title="Payments"
-        description="Reconcile every sale payment — confirm mobile-money and card payments, attach proof, or mark failures/refunds."
-        actions={
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-48" aria-label="Status filter">
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>{s}</option>
+    <div className="mx-auto w-full max-w-[1400px] space-y-6">
+      <div>
+        <h1 className="font-display text-2xl font-bold">Payments</h1>
+        <p className="mt-1 text-sm text-muted">
+          Track confirmed and pending payments, and reconcile mobile-money
+          proofs for every sale.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Confirmed Volume" value={formatMoney(confirmedVolume)} tone="success" />
+        <StatCard label="Confirmed Count" value={formatCount(confirmed.length)} />
+        <StatCard label="Pending Amount" value={formatMoney(pendingAmount)} tone="warning" />
+        <StatCard label="Pending Approval" value={formatCount(pending.length)} />
+      </div>
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Select value={status} onChange={(e) => setStatus(e.target.value)} className="sm:w-44" aria-label="Status filter">
+          <option value="">All statuses</option>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </Select>
+        {admin ? (
+          <Select
+            value={pharmacyId}
+            onChange={(e) => {
+              setPharmacyId(e.target.value);
+              setScopePharmacyId(e.target.value || "all");
+            }}
+            className="sm:w-48"
+            aria-label="Pharmacy filter"
+          >
+            <option value="">All pharmacies</option>
+            {pharmacies.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </Select>
-        }
-      />
+        ) : null}
+      </div>
 
       {error ? (
-        <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+        <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-2.5 text-sm text-danger">
+          {error}
+        </div>
       ) : null}
 
-      <Card>
-        {loading ? (
-          <CardContent className="space-y-3 py-5">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <SkeletonText key={i} className="h-10" />
-            ))}
-          </CardContent>
-        ) : (data?.results?.length ?? 0) === 0 ? (
-          <EmptyState title="No payments found" subtitle="Payments from POS sales will queue here for reconciliation." />
-        ) : (
-          <Table>
+      {loading && !data ? (
+        <SkeletonText lines={6} />
+      ) : (data?.results?.length ?? 0) === 0 ? (
+        <EmptyState title="No payments found" subtitle="Payments from POS sales will queue here for reconciliation." />
+      ) : (
+        <div className="overflow-hidden rounded-[22px] border border-border bg-background shadow-sm">
+          <Table className="min-w-[340px] text-[10px] sm:min-w-full sm:text-sm">
             <TableHead>
-              <Th>Control</Th><Th>Sale</Th><Th>Cashier</Th><Th>Method</Th><Th>Status</Th><Th>Proof</Th><Th className="text-right">Amount</Th><Th className="text-right">Actions</Th>
+              <Th className={headCls}>Control</Th>
+              <Th className={headCls}>Sale</Th>
+              <Th className={`${headCls} hidden sm:table-cell`}>Cashier</Th>
+              <Th className={headCls}>Method</Th>
+              <Th className={headCls}>Status</Th>
+              <Th className={headCls}>Proof</Th>
+              <Th className={`${headCls} text-right`}>Amount</Th>
+              <Th className={`${headCls} text-right`}>Actions</Th>
             </TableHead>
             <tbody>
               {data!.results.map((p) => (
                 <TableRow key={p.id}>
-                  <Td>
-                    <span className="font-semibold text-foreground">{p.control_number}</span>
-                    <span className="block text-xs text-faint">{formatBusinessDateTime(p.created_at)}</span>
+                  <Td className={`${cellCls} whitespace-nowrap font-mono font-semibold`}>
+                    {p.control_number}
+                    <span className="block text-[10px] font-normal text-muted sm:text-xs">
+                      {formatBusinessDateTime(p.created_at)}
+                    </span>
                   </Td>
-                  <Td>
+                  <Td className={cellCls}>
                     <Link href={portalHref(user?.role, `/sales/${p.sale_id}`)} className="font-medium text-primary hover:underline">
                       #{p.sale_id}
                     </Link>
-                    <span className="block text-xs text-faint">{p.customer_name ?? ""}</span>
+                    <span className="block max-w-[72px] truncate text-[10px] text-muted sm:max-w-none sm:text-xs">
+                      {p.customer_name ?? ""}
+                    </span>
                   </Td>
-                  <Td>{p.cashier_name ?? "—"}</Td>
-                  <Td className="capitalize">{p.payment_method.replace(/_/g, " ")}</Td>
-                  <Td><StatusBadge status={p.status} /></Td>
-                  <Td>
+                  <Td className={`${cellCls} hidden sm:table-cell`}>{p.cashier_name ?? "—"}</Td>
+                  <Td className={`${cellCls} capitalize`}>{p.payment_method.replace(/_/g, " ")}</Td>
+                  <Td className={cellCls}><StatusBadge status={p.status} /></Td>
+                  <Td className={cellCls}>
                     {p.proof_available ? (
                       <a href={p.proof_url ?? "#"} target="_blank" rel="noreferrer">
                         <Badge tone="primary">View proof</Badge>
@@ -130,8 +248,10 @@ export default function PaymentsPage() {
                       </label>
                     )}
                   </Td>
-                  <Td className="text-right font-semibold">{formatMoney(p.sale_total ?? 0)}</Td>
-                  <Td className="text-right">
+                  <Td className={`${cellCls} text-right font-semibold tabular-nums`}>
+                    {formatMoney(p.sale_total ?? 0)}
+                  </Td>
+                  <Td className={`${cellCls} text-right`}>
                     <div className="flex flex-wrap justify-end gap-1">
                       {p.status !== "confirmed" ? (
                         <Button size="sm" onClick={() => void setStatusFor(p.id, "confirmed")}>Confirm</Button>
@@ -151,8 +271,8 @@ export default function PaymentsPage() {
               ))}
             </tbody>
           </Table>
-        )}
-      </Card>
+        </div>
+      )}
     </div>
   );
 }

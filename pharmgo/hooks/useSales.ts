@@ -4,7 +4,7 @@ import * as React from "react";
 import { apiGet, errorMessage } from "@/lib/api";
 import type { Paginated, SaleDTO } from "@/types/api";
 
-export function useSales(params: { page?: number; pharmacy_id?: string; status?: string } = {}) {
+export function useSales(params: { page?: number; pharmacy_id?: string; status?: string; search?: string } = {}) {
   const [data, setData] = React.useState<Paginated<SaleDTO> | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -19,6 +19,7 @@ export function useSales(params: { page?: number; pharmacy_id?: string; status?:
     if (p.page) qs.set("page", String(p.page));
     if (p.pharmacy_id) qs.set("pharmacy_id", p.pharmacy_id);
     if (p.status) qs.set("status", p.status);
+    if (p.search) qs.set("search", p.search);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     apiGet<Paginated<SaleDTO>>(`/api/sales/${suffix}`, { bypassCache: true })
       .then((d) => {
