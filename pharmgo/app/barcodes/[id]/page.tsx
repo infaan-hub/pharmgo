@@ -13,8 +13,10 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PrinterIcon } from "@/components/ui/icons";
+import { CheckIcon, CopyIcon, DownloadIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
+import { downloadAuthorizedFile, saveBlob } from "@/lib/download";
+import { useToast } from "@/components/ui/toast";
 
 interface StudioMedicine {
   id: string;
@@ -36,11 +38,14 @@ interface StudioMedicine {
 export default function BarcodeLabelPage() {
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
+  const toast = useToast();
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const [medicine, setMedicine] = React.useState<StudioMedicine | null>(null);
   const [label, setLabel] = React.useState<StudioMedicine["barcodes"][number] | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [downloading, setDownloading] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -81,6 +86,70 @@ export default function BarcodeLabelPage() {
     };
   }, [params.id]);
 
+  const downloadPdf = async () => {
+    if (!medicine || !label) return;
+    setDownloading(true);
+    try {
+      const qs = new URLSearchParams({
+        barcode: label.barcode,
+        name: medicine.name,
+        price: medicine.price,
+      });
+      if (medicine.barcodeLabelSize) qs.set("size", medicine.barcodeLabelSize);
+      if (label.batchNo) qs.set("batch_no", label.batchNo);
+      if (label.expiryDate) {
+        qs.set("expiry_date", label.expiryDate.slice(0, 10));
+      }
+      const { blob, filename } = await downloadAuthorizedFile(
+        `/api/barcodes/label/?${qs.toString()}`,
+      );
+      saveBlob(blob, filename ?? `label-${label.barcode}.pdf`);
+      toast("Label PDF downloaded.");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const copyBarcode = async () => {
+    if (!label) return;
+    const value = label.barcode;
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      // Fallback for non-secure contexts / browsers without Clipboard API.
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = value;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        ok = document.execCommand("copy");
+        textarea.remove();
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopied(true);
+      toast("Barcode copied.");
+      window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      toast("Copy failed — select the barcode manually.", "error");
+    }
+  };
+
   React.useEffect(() => {
     if (!label || !canvasRef.current) return;
     let cancelled = false;
@@ -116,7 +185,7 @@ export default function BarcodeLabelPage() {
       <PageHeader
         eyebrow="Barcode label"
         title={medicine ? medicine.name : "Label"}
-        description="One physical unit/pack label. Print single labels from the studio or this page."
+        description="One physical unit/pack label. Download it as a PDF from the studio or this page."
         actions={
           <Link href={portalHref(user?.role, "/barcodes")}>
             <Button variant="secondary">Label studio</Button>
@@ -168,15 +237,13 @@ export default function BarcodeLabelPage() {
               </div>
             </dl>
             <div className="flex flex-wrap gap-2">
-              <a
-                href={`/api/barcodes/label/?barcode=${encodeURIComponent(label.barcode)}&name=${encodeURIComponent(medicine.name)}&price=${encodeURIComponent(medicine.price)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Button>
-                  <PrinterIcon size={16} /> Print this label (PDF)
-                </Button>
-              </a>
+              <Button loading={downloading} onClick={() => void downloadPdf()}>
+                <DownloadIcon size={16} /> Download PDF
+              </Button>
+              <Button variant="secondary" onClick={() => void copyBarcode()}>
+                {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+                {copied ? "Copied" : "Copy"}
+              </Button>
               <Link href={portalHref(user?.role, `/medicines/${medicine.id}`)}>
                 <Button variant="secondary">Open medicine</Button>
               </Link>

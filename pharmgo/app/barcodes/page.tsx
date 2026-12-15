@@ -14,11 +14,12 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BarcodeIcon, PrinterIcon, SearchIcon } from "@/components/ui/icons";
+import { BarcodeIcon, DownloadIcon, SearchIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { usePharmacyScope } from "@/hooks/usePharmacyScope";
 import { useToast } from "@/components/ui/toast";
+import { downloadAuthorizedFile, saveBlob } from "@/lib/download";
 import { cn } from "@/lib/utils";
 import type { Pharmacy } from "@/types/api";
 
@@ -88,6 +89,7 @@ export default function BarcodesPage() {
   const [pharmacies, setPharmacies] = React.useState<Pharmacy[]>([]);
   const [pharmacyId, setPharmacyId] = React.useState("");
   const [printingAll, setPrintingAll] = React.useState(false);
+  const [printingId, setPrintingId] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
 
   React.useEffect(() => {
@@ -139,34 +141,31 @@ export default function BarcodesPage() {
       return next;
     });
 
-  const printPdf = async (medicineIds?: string[]) => {
-    setPrintingAll(true);
+  const printPdf = async (
+    medicineIds?: string[],
+    opts?: { filename?: string; cardId?: string },
+  ) => {
+    if (opts?.cardId) setPrintingId(opts.cardId);
+    else setPrintingAll(true);
     try {
-      const token = sessionStorage.getItem("pharmgo_access_token") ?? "";
-      const res = await fetch("/api/barcodes/label/pdf/all/", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+      const { blob, filename } = await downloadAuthorizedFile(
+        "/api/barcodes/label/pdf/all/",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pharmacy_id: pharmacyId || undefined,
+            medicine_ids: medicineIds,
+          }),
         },
-        body: JSON.stringify({
-          pharmacy_id: pharmacyId || undefined,
-          medicine_ids: medicineIds,
-        }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(errorMessage(body) || "Print failed.");
-      }
-      const pdfBlob = await res.blob();
-      const url = URL.createObjectURL(pdfBlob);
-      window.open(url, "_blank");
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      );
+      saveBlob(blob, opts?.filename ?? filename ?? "barcode-labels-all.pdf");
+      toast("Barcode labels PDF downloaded.");
     } catch (err) {
       toast(errorMessage(err), "error");
     } finally {
-      setPrintingAll(false);
+      if (opts?.cardId) setPrintingId(null);
+      else setPrintingAll(false);
     }
   };
 
@@ -179,10 +178,17 @@ export default function BarcodesPage() {
         actions={
           <Button
             loading={printingAll}
-            onClick={() => void printPdf(selected.size ? Array.from(selected) : undefined)}
+            disabled={printingId !== null}
+            onClick={() =>
+              void printPdf(selected.size ? Array.from(selected) : undefined, {
+                filename: selected.size
+                  ? "barcode-labels-selected.pdf"
+                  : "barcode-labels-all.pdf",
+              })
+            }
           >
-            <PrinterIcon size={16} />
-            {selected.size ? `Print selected (${selected.size})` : "Print all labels"}
+            <DownloadIcon size={16} />
+            {selected.size ? `Download selected (${selected.size})` : "All barcodes"}
           </Button>
         }
       />
@@ -293,18 +299,28 @@ export default function BarcodesPage() {
                 </p>
 
                 <div className="pointer-events-none relative z-10 mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[10px] sm:mt-2.5 sm:pt-2.5 sm:text-[11px]">
-                  <span className="truncate text-muted">
-                    {m.barcodes.length} unsold label(s)
-                  </span>
-                  <a
-                    href={`/api/barcodes/label/pdf/?medicine_id=${encodeURIComponent(m.id)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="pointer-events-auto inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                    onClick={(e) => e.stopPropagation()}
+                  <span
+                    className="min-w-0 truncate text-muted"
+                    title={`${m.barcodes.length} unsold label(s)`}
                   >
-                    <PrinterIcon size={13} /> Label
-                  </a>
+                    {m.barcodes.length} unsold
+                  </span>
+                  <button
+                    type="button"
+                    disabled={printingAll || printingId !== null}
+                    className="pointer-events-auto inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline disabled:opacity-60"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void printPdf([m.id], {
+                        filename: `barcode-labels-${m.barcode}.pdf`,
+                        cardId: m.id,
+                      });
+                    }}
+                  >
+                    <DownloadIcon size={13} />
+                    {printingId === m.id ? "Preparing…" : "All barcodes"}
+                  </button>
                 </div>
               </div>
             );
