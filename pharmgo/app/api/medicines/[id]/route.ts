@@ -70,8 +70,6 @@ async function handlePATCH(
       data.name = body.name.trim();
     if (typeof body.brand === "string")
       data.brand = body.brand.trim() || null;
-    if (typeof body.sku === "string")
-      data.sku = body.sku.trim() || null;
     if (typeof body.unit_of_measure === "string")
       data.unitOfMeasure = body.unit_of_measure.trim() || "each";
     if (typeof body.description === "string")

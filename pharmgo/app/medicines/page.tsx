@@ -264,7 +264,7 @@ export default function MedicinesPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, brand, SKU, or barcode…"
+            placeholder="Search name, brand, or barcode…"
             className="h-11 w-full rounded-full border-white/10 bg-[#141416] pr-12 pl-5 text-sm text-white placeholder:text-[#71717a]"
             aria-label="Search medicines"
           />

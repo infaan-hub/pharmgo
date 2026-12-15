@@ -39,7 +39,6 @@ export default function MedicineDetailPage() {
   const [form, setForm] = React.useState({
     name: "",
     brand: "",
-    sku: "",
     unit_of_measure: "each",
     price: "",
     cost_price: "",
@@ -82,7 +81,6 @@ export default function MedicineDetailPage() {
       setForm({
         name: detail.name,
         brand: detail.brand ?? "",
-        sku: detail.sku ?? "",
         unit_of_measure: detail.unit_of_measure,
         price: detail.price,
         cost_price: detail.cost_price,
@@ -115,7 +113,6 @@ export default function MedicineDetailPage() {
       const updated = await apiPatch<Medicine>(`/api/medicines/${params.id}/`, {
         name: form.name.trim(),
         brand: form.brand.trim(),
-        sku: form.sku.trim(),
         unit_of_measure: form.unit_of_measure,
         price: Number(form.price),
         cost_price: Number(form.cost_price),
@@ -242,7 +239,7 @@ export default function MedicineDetailPage() {
       <PageHeader
         eyebrow="Medicine"
         title={medicine.name}
-        description={[medicine.brand, medicine.sku, medicine.pharmacy_name]
+        description={[medicine.brand, medicine.pharmacy_name]
           .filter(Boolean)
           .join(" · ")}
         actions={
@@ -294,9 +291,6 @@ export default function MedicineDetailPage() {
                   </Field>
                   <Field labelTone="muted" label="Brand">
                     <Input value={form.brand} onChange={(e) => set({ brand: e.target.value })} disabled={!canEdit} />
-                  </Field>
-                  <Field labelTone="muted" label="SKU">
-                    <Input value={form.sku} onChange={(e) => set({ sku: e.target.value })} disabled={!canEdit} />
                   </Field>
                   <Field labelTone="muted" label="Unit of measure">
                     <Select value={form.unit_of_measure} onChange={(e) => set({ unit_of_measure: e.target.value })} disabled={!canEdit}>

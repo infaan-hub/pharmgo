@@ -29,7 +29,6 @@ export default function NewMedicinePage() {
   const [form, setForm] = React.useState({
     name: "",
     brand: "",
-    sku: "",
     unit_of_measure: "each",
     price: "",
     cost_price: "",
@@ -61,7 +60,6 @@ export default function NewMedicinePage() {
       const created = await apiPost<{ id: string }>("/api/medicines/", {
         name: form.name.trim(),
         brand: form.brand.trim() || undefined,
-        sku: form.sku.trim() || undefined,
         unit_of_measure: form.unit_of_measure,
         price: Number(form.price),
         cost_price: form.cost_price ? Number(form.cost_price) : undefined,
@@ -119,9 +117,6 @@ export default function NewMedicinePage() {
               </Field>
               <Field labelTone="muted" label="Brand">
                 <Input value={form.brand} onChange={(e) => set({ brand: e.target.value })} placeholder="Manufacturer / brand" />
-              </Field>
-              <Field labelTone="muted" label="SKU">
-                <Input value={form.sku} onChange={(e) => set({ sku: e.target.value })} placeholder="Optional internal SKU" />
               </Field>
               <Field labelTone="muted" label="Unit of measure">
                 <Select value={form.unit_of_measure} onChange={(e) => set({ unit_of_measure: e.target.value })}>

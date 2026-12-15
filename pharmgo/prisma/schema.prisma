@@ -144,7 +144,6 @@ model Medicine {
   id                 BigInt   @id @default(autoincrement())
   name               String   @db.VarChar(255)
   slug               String   @unique @db.VarChar(255)
-  sku                String?  @unique @db.VarChar(80)
   brand              String?  @db.VarChar(120)
   unitOfMeasure      String?  @default("each") @map("unit_of_measure") @db.VarChar(32)
   categoryId         BigInt?  @map("category_id")

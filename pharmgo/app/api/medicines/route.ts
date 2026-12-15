@@ -163,10 +163,6 @@ async function handlePOST(request: NextRequest) {
       data: {
         name,
         slug,
-        sku:
-          typeof body.sku === "string" && body.sku.trim()
-            ? body.sku.trim()
-            : null,
         brand:
           typeof body.brand === "string" && body.brand.trim()
             ? body.brand.trim()

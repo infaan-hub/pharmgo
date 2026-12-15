@@ -60,7 +60,6 @@ export interface Medicine {
   id: string;
   name: string;
   slug: string;
-  sku: string | null;
   brand: string | null;
   unit_of_measure: string;
   description: string;
