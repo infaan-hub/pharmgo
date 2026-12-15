@@ -170,6 +170,17 @@ img[src*="/api/public/pickup-qr"] {
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
+/* Phone-only zoom-out for dense dashboard panels. Scales the whole panel
+   (padding, type, tables) to 84%; a zoomed block box still fills its
+   containing block edge to edge. Apply it to a block element — never a
+   direct grid/flex item (Chromium mis-sizes zoomed grid items), wrap those
+   in a plain <div> first. Desktop is unaffected. */
+@media (max-width: 639px) {
+  .mobile-zoom-panel {
+    zoom: 0.84;
+  }
+}
+
 @media (min-width: 640px) {
   .safe-main {
     padding-left: max(1.5rem, env(safe-area-inset-left));

@@ -44,7 +44,7 @@ export function MedicProfitability({
   ];
 
   return (
-    <Card aria-label="Medic profit and stock">
+    <Card aria-label="Medic profit and stock" className="mobile-zoom-panel">
       <CardHeader
         title="Medic Profit & Stock"
         subtitle={`Selling price, cost, and profit for each medicine (${formatCount(totals.products_count)} active · ${formatCount(totals.stock_units)} units in stock) · top ${items.length} by potential profit`}

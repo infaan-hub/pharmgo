@@ -98,15 +98,17 @@ function Panel({
   title,
   subtitle,
   action,
+  className,
   children,
 }: {
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader title={title} subtitle={subtitle} action={action} />
       {children}
     </Card>
@@ -193,7 +195,7 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
   );
 
   const inventoryPanel = (
-    <Panel title="Inventory" subtitle="Active medicines and stock health">
+    <Panel title="Inventory" subtitle="Active medicines and stock health" className="mobile-zoom-panel">
       <CardContent className="space-y-2 py-3 sm:space-y-3 sm:py-4">
         <div className="flex items-baseline justify-between">
           <span className="text-xs text-muted sm:text-sm">Medicines</span>
@@ -412,52 +414,56 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
         ) : null}
 
         <div className="grid gap-3 sm:gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-          <Panel title="Sales trend" subtitle="Confirmed revenue per period (business timezone)">
-            <CardContent className="py-3 sm:py-4">
-              {trend.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted sm:py-8">No sales yet — completed POS sales will chart here.</p>
-              ) : (
-                <div className="flex h-32 items-end gap-1.5 overflow-x-auto pb-1 sm:h-44">
-                  {trend.map((point) => (
-                    <div
-                      key={point.label}
-                      className="group flex min-w-6 flex-1 flex-col items-center gap-1.5"
-                      title={`${point.label}: ${formatMoney(point.revenue)} (${point.sales} sale${point.sales === 1 ? "" : "s"})`}
-                    >
-                      <div className="flex w-full flex-1 items-end">
-                        <div
-                          className="chart-bar w-full rounded-t-lg bg-primary/80 transition group-hover:bg-primary"
-                          style={{
-                            height: `${Math.max(6, Math.round((point.revenue / maxRevenue) * 100))}%`,
-                          }}
-                        />
+          <div className="min-w-0">
+            <Panel title="Sales trend" subtitle="Confirmed revenue per period (business timezone)" className="mobile-zoom-panel">
+              <CardContent className="py-3 sm:py-4">
+                {trend.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted sm:py-8">No sales yet — completed POS sales will chart here.</p>
+                ) : (
+                  <div className="flex h-32 items-end gap-1.5 overflow-x-auto pb-1 sm:h-44">
+                    {trend.map((point) => (
+                      <div
+                        key={point.label}
+                        className="group flex min-w-6 flex-1 flex-col items-center gap-1.5"
+                        title={`${point.label}: ${formatMoney(point.revenue)} (${point.sales} sale${point.sales === 1 ? "" : "s"})`}
+                      >
+                        <div className="flex w-full flex-1 items-end">
+                          <div
+                            className="chart-bar w-full rounded-t-lg bg-primary/80 transition group-hover:bg-primary"
+                            style={{
+                              height: `${Math.max(6, Math.round((point.revenue / maxRevenue) * 100))}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="max-w-full truncate text-[10px] text-faint">{point.label}</span>
                       </div>
-                      <span className="max-w-full truncate text-[10px] text-faint">{point.label}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Panel>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Panel>
+          </div>
 
-          <Panel title="Revenue by method" subtitle="Sales revenue by payment method">
-            <CardContent className="py-3 sm:py-4">
-              {data.payment_methods.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted">No sales yet.</p>
-              ) : (
-                <ul className="space-y-2 sm:space-y-3">
-                  {data.payment_methods.map((m) => (
-                    <li key={m.method} className="flex items-center justify-between text-xs sm:text-sm">
-                      <span className="capitalize text-foreground">{m.method.replace(/_/g, " ")}</span>
-                      <span className="tabular-nums text-muted">
-                        {formatMoney(m.revenue)} · {m.sales} sale{m.sales === 1 ? "" : "s"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Panel>
+          <div className="min-w-0">
+            <Panel title="Revenue by method" subtitle="Sales revenue by payment method" className="mobile-zoom-panel">
+              <CardContent className="py-3 sm:py-4">
+                {data.payment_methods.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-muted">No sales yet.</p>
+                ) : (
+                  <ul className="space-y-2 sm:space-y-3">
+                    {data.payment_methods.map((m) => (
+                      <li key={m.method} className="flex items-center justify-between text-xs sm:text-sm">
+                        <span className="capitalize text-foreground">{m.method.replace(/_/g, " ")}</span>
+                        <span className="tabular-nums text-muted">
+                          {formatMoney(m.revenue)} · {m.sales} sale{m.sales === 1 ? "" : "s"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Panel>
+          </div>
         </div>
 
         {inventoryPanel}
