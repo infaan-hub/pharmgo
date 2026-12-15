@@ -37,7 +37,7 @@ export function BarcodeCartPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1120px]">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[1120px]">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
@@ -68,7 +68,7 @@ export function BarcodeCartPage() {
           />
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
           <Card className="h-fit">
             <CardHeader
               title="Labels"

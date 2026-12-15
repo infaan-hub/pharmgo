@@ -33,7 +33,7 @@ export function BarcodeCameraPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1120px]">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[1120px]">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
@@ -63,7 +63,7 @@ export function BarcodeCameraPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card>
           <CardContent className="py-4">
             <BarcodeCameraScanner

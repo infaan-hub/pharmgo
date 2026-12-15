@@ -76,7 +76,7 @@ export default function SaleDetailPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-6">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[1200px] space-y-6">
       <PageHeader
         eyebrow="Sale"
         title={`Sale #${sale.id}`}
@@ -102,8 +102,8 @@ export default function SaleDetailPage() {
         </span>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_360px]">
-        <Card>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader title="Items" subtitle="Prices snapshot at sale time" />
           <Table>
             <TableHead>
@@ -141,7 +141,7 @@ export default function SaleDetailPage() {
           </CardContent>
         </Card>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Card>
             <CardHeader title="Customer" />
             <CardContent className="space-y-2 py-4 text-sm">

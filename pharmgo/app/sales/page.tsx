@@ -72,7 +72,7 @@ export default function SalesPage() {
   const cellCls = "px-1.5 py-1.5 text-[10px] sm:px-4 sm:py-3 sm:text-sm";
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-6">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[1400px] space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-foreground">Sales</h1>
         <p className="mt-1 text-sm text-muted">

@@ -30,7 +30,7 @@ export function BarcodePosLanding({
   const cartsHref = portalHref(user?.role, "/pos/carts");
 
   return (
-    <div className="mx-auto w-full max-w-[1120px]">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[1120px]">
       <PosHeader
         eyebrow={eyebrow}
         title={title}
