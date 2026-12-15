@@ -194,39 +194,39 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
 
   const inventoryPanel = (
     <Panel title="Inventory" subtitle="Active medicines and stock health">
-      <CardContent className="space-y-3 py-4">
+      <CardContent className="space-y-2 py-3 sm:space-y-3 sm:py-4">
         <div className="flex items-baseline justify-between">
-          <span className="text-sm text-muted">Medicines</span>
-          <strong className="font-display text-xl tabular-nums text-white">
+          <span className="text-xs text-muted sm:text-sm">Medicines</span>
+          <strong className="font-display text-base tabular-nums text-white sm:text-xl">
             {formatCount(data.inventory.medicines)}
           </strong>
         </div>
         <div className="flex items-baseline justify-between">
-          <span className="text-sm text-muted">Units in stock</span>
-          <strong className="font-display text-xl tabular-nums text-white">
+          <span className="text-xs text-muted sm:text-sm">Units in stock</span>
+          <strong className="font-display text-base tabular-nums text-white sm:text-xl">
             {formatCount(data.inventory.units_in_stock)}
           </strong>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-sm text-muted">Low stock (≤10)</span>
+          <span className="text-xs text-muted sm:text-sm">Low stock (≤10)</span>
           <Badge tone={data.inventory.low_stock > 0 ? "warning" : "neutral"}>
             {data.inventory.low_stock}
           </Badge>
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-sm text-muted">Out of stock</span>
+          <span className="text-xs text-muted sm:text-sm">Out of stock</span>
           <Badge tone={data.inventory.out_of_stock > 0 ? "danger" : "neutral"}>
             {data.inventory.out_of_stock}
           </Badge>
         </div>
         {data.low_stock_items.length > 0 ? (
-          <div className="border-t border-white/[0.06] pt-3">
+          <div className="border-t border-white/[0.06] pt-2 sm:pt-3">
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
               Lowest now
             </p>
             <ul className="space-y-1.5">
               {data.low_stock_items.map((item) => (
-                <li key={item.id} className="flex items-center justify-between text-sm">
+                <li key={item.id} className="flex items-center justify-between text-xs sm:text-sm">
                   <Link
                     href={portalHref(user?.role, `/medicines/${item.id}`)}
                     className="truncate text-foreground hover:text-primary"
@@ -308,7 +308,7 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1360px] space-y-5">
+    <div className="mx-auto w-full max-w-[1360px] space-y-3 sm:space-y-5">
       <DashboardHeader
         data={data}
         lastUpdated={lastUpdated}
@@ -329,7 +329,7 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
         </div>
       ) : null}
 
-      <div className="space-y-5 sm:space-y-6" aria-busy={refreshing}>
+      <div className="space-y-3 sm:space-y-6" aria-busy={refreshing}>
         {variant === "manager" || variant === "dispenser" ? <PharmacyBrand /> : null}
         {variant === "admin" ? (
           <>
@@ -411,25 +411,27 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
           />
         ) : null}
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <div className="grid gap-3 sm:gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
           <Panel title="Sales trend" subtitle="Confirmed revenue per period (business timezone)">
-            <CardContent className="py-4">
+            <CardContent className="py-3 sm:py-4">
               {trend.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted">No sales yet — completed POS sales will chart here.</p>
+                <p className="py-6 text-center text-sm text-muted sm:py-8">No sales yet — completed POS sales will chart here.</p>
               ) : (
-                <div className="flex h-44 items-end gap-1.5 overflow-x-auto pb-1">
+                <div className="flex h-32 items-end gap-1.5 overflow-x-auto pb-1 sm:h-44">
                   {trend.map((point) => (
                     <div
                       key={point.label}
                       className="group flex min-w-6 flex-1 flex-col items-center gap-1.5"
                       title={`${point.label}: ${formatMoney(point.revenue)} (${point.sales} sale${point.sales === 1 ? "" : "s"})`}
                     >
-                      <div
-                        className="chart-bar w-full rounded-t-lg bg-primary/80 transition group-hover:bg-primary"
-                        style={{
-                          height: `${Math.max(4, Math.round((point.revenue / maxRevenue) * 128))}px`,
-                        }}
-                      />
+                      <div className="flex w-full flex-1 items-end">
+                        <div
+                          className="chart-bar w-full rounded-t-lg bg-primary/80 transition group-hover:bg-primary"
+                          style={{
+                            height: `${Math.max(6, Math.round((point.revenue / maxRevenue) * 100))}%`,
+                          }}
+                        />
+                      </div>
                       <span className="max-w-full truncate text-[10px] text-faint">{point.label}</span>
                     </div>
                   ))}
@@ -439,13 +441,13 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
           </Panel>
 
           <Panel title="Revenue by method" subtitle="Sales revenue by payment method">
-            <CardContent className="py-4">
+            <CardContent className="py-3 sm:py-4">
               {data.payment_methods.length === 0 ? (
                 <p className="py-4 text-center text-sm text-muted">No sales yet.</p>
               ) : (
-                <ul className="space-y-3">
+                <ul className="space-y-2 sm:space-y-3">
                   {data.payment_methods.map((m) => (
-                    <li key={m.method} className="flex items-center justify-between text-sm">
+                    <li key={m.method} className="flex items-center justify-between text-xs sm:text-sm">
                       <span className="capitalize text-foreground">{m.method.replace(/_/g, " ")}</span>
                       <span className="tabular-nums text-muted">
                         {formatMoney(m.revenue)} · {m.sales} sale{m.sales === 1 ? "" : "s"}
@@ -461,12 +463,12 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
         {inventoryPanel}
 
         {hideActivitySections ? null : compactLayout ? (
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="grid gap-3 sm:gap-5 xl:grid-cols-2">
             {topSellersPanel}
             {stockActivityPanel}
           </div>
         ) : (
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+          <div className="grid gap-3 sm:gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <Panel
               title="Recent sales"
               subtitle="Latest POS activity in this period"
