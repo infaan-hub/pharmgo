@@ -29,6 +29,7 @@ import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { PharmacyScopeSelect } from "@/components/admin/pharmacy-scope-select";
 import { PharmacySummary } from "@/components/admin/pharmacy-summary";
 import { PharmacyBrand } from "@/components/supermarket/pharmacy-brand";
+import { MedicProfitability } from "@/components/dashboard/medic-profitability";
 import { cn } from "@/lib/utils";
 
 export type DashboardVariant = "admin" | "manager" | "dispenser" | "viewer";
@@ -395,27 +396,19 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
           />
         </div>
 
-        {variant === "manager" && data.profitability.length > 0 ? (
-          <Panel title="Product profitability" subtitle="Margin by medicine this period">
-            <Table>
-              <TableHead>
-                <Th>Medicine</Th><Th className="text-right">Sold</Th><Th className="text-right">Revenue</Th><Th className="text-right">Profit</Th><Th className="text-right">Margin</Th>
-              </TableHead>
-              <tbody>
-                {data.profitability.slice(0, 10).map((row) => (
-                  <TableRow key={row.medicine_id}>
-                    <Td className="font-medium text-foreground">{row.medicine_name}</Td>
-                    <Td className="text-right tabular-nums">{row.quantity}</Td>
-                    <Td className="text-right tabular-nums">{formatMoney(row.revenue)}</Td>
-                    <Td className="text-right tabular-nums font-semibold">{formatMoney(row.profit)}</Td>
-                    <Td className="text-right">
-                      <Badge tone={row.margin_pct >= 0 ? "success" : "danger"}>{row.margin_pct}%</Badge>
-                    </Td>
-                  </TableRow>
-                ))}
-              </tbody>
-            </Table>
-          </Panel>
+        {variant === "manager" ? (
+          <MedicProfitability
+            profitability={data.profitability}
+            rangeLabel={
+              range === "today"
+                ? "Today"
+                : range === "week"
+                  ? "This week"
+                  : range === "month"
+                    ? "This month"
+                    : "This year"
+            }
+          />
         ) : null}
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">

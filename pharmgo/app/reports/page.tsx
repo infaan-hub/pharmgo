@@ -190,7 +190,7 @@ export default function ReportsPage() {
 
             <Card>
               <CardHeader title="Medicine profitability" subtitle="Revenue, cost, and margin — top movers" />
-              {report.profitability.length === 0 ? (
+              {report.profitability.items.length === 0 ? (
                 <EmptyState title="No margin data" subtitle="Set cost prices on medicines to see profit." />
               ) : (
                 <Table>
@@ -198,7 +198,7 @@ export default function ReportsPage() {
                     <Th>Medicine</Th><Th>Sold</Th><Th>Margin</Th><Th className="text-right">Profit</Th>
                   </TableHead>
                   <tbody>
-                    {report.profitability.map((row) => (
+                    {report.profitability.items.map((row) => (
                       <TableRow key={row.medicine_id}>
                         <Td className="font-medium text-foreground">{row.medicine_name}</Td>
                         <Td>{row.quantity}</Td>

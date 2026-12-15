@@ -95,7 +95,7 @@ async function runRestricted(
         () => invoke(handler, request, context),
       );
     },
-    { maxWait: 10_000, timeout: 30_000 },
+    { maxWait: 30_000, timeout: 120_000 },
   );
 }
 
@@ -178,7 +178,7 @@ export function withRls<H>(handler: H): H {
           () => invoke(handler as RouteHandler, request, context),
         );
       },
-      { maxWait: 10_000, timeout: 30_000 },
+      { maxWait: 30_000, timeout: 120_000 },
     );
   };
 

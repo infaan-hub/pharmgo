@@ -89,28 +89,44 @@ export async function getDashboardOverview(
     aggregateWindow(period.previousStart, period.previousEnd, saleScope),
   ]);
 
-  const buckets = buildDashboardBuckets(period);
-  const bucketValues = await Promise.all(
-    buckets.map(async (bucket) => {
-      const [agg, unitsAgg] = await Promise.all([
-        prisma.sale.aggregate({
-          where: revenueWhere(bucket.start, bucket.end, saleScope),
-          _sum: { finalAmount: true },
-          _count: { _all: true },
-        }),
-        prisma.saleItem.aggregate({
-          where: { sale: revenueWhere(bucket.start, bucket.end, saleScope) },
-          _sum: { quantity: true },
-        }),
-      ]);
-      return {
-        label: bucket.label,
-        revenue: num(agg._sum.finalAmount),
-        sales: agg._count._all,
-        units: unitsAgg._sum.quantity ?? 0,
-      };
+  // One fetch for the whole period, bucketed in memory below (and reused
+  // by the profitability computation) — per-bucket queries blow the RLS
+  // transaction timeout on remote (Neon) databases.
+  const [periodSales, periodItems] = await Promise.all([
+    prisma.sale.findMany({
+      where: revenueWhere(period.start, period.end, saleScope),
+      select: { finalAmount: true, createdAt: true },
+      take: 10000,
     }),
-  );
+    prisma.saleItem.findMany({
+      where: { sale: revenueWhere(period.start, period.end, saleScope) },
+      select: {
+        medicineId: true,
+        quantity: true,
+        total: true,
+        createdAt: true,
+        sale: { select: { discount: true, totalAmount: true } },
+      },
+    }),
+  ]);
+  const buckets = buildDashboardBuckets(period);
+  const bucketValues = buckets.map((bucket) => {
+    let revenue = 0;
+    let sales = 0;
+    for (const s of periodSales) {
+      if (s.createdAt >= bucket.start && s.createdAt < bucket.end) {
+        revenue += num(s.finalAmount);
+        sales += 1;
+      }
+    }
+    let units = 0;
+    for (const item of periodItems) {
+      if (item.createdAt >= bucket.start && item.createdAt < bucket.end) {
+        units += item.quantity;
+      }
+    }
+    return { label: bucket.label, revenue, sales, units };
+  });
 
   const [byMethod, topSellers, recentSales, lowStock, inventoryAgg] =
     await Promise.all([
@@ -168,40 +184,99 @@ export async function getDashboardOverview(
     : [];
   const medById = new Map(topMedicines.map((m) => [m.id.toString(), m]));
 
-  // Product profitability (margin) for the period.
-  const profitRows = await prisma.saleItem.groupBy({
-    by: ["medicineId"],
-    where: { sale: revenueWhere(period.start, period.end, saleScope) },
-    _sum: { quantity: true, total: true },
+  // Medic profitability: every active medicine ranked by potential profit
+  // ((selling - cost) x units in stock), with period sales/discount share.
+  const activeMeds = await prisma.medicine.findMany({
+    where: { ...medScope, isActive: true },
+    select: {
+      id: true,
+      name: true,
+      barcode: true,
+      price: true,
+      costPrice: true,
+      quantity: true,
+      category: { select: { name: true } },
+    },
   });
-  const profitMeds = profitRows.length
-    ? await prisma.medicine.findMany({
-        where: { id: { in: profitRows.map((r) => r.medicineId) } },
-        select: { id: true, name: true, costPrice: true, price: true },
-      })
-    : [];
-  const profitById = new Map(profitMeds.map((m) => [m.id.toString(), m]));
-  const profitability = profitRows
-    .map((r) => {
-      const med = profitById.get(r.medicineId.toString());
-      if (!med) return null;
-      const revenue = num(r._sum.total);
-      const cost = num(med.costPrice) * (r._sum.quantity ?? 0);
-      const profit = revenue - cost;
+  const soldById = new Map<
+    string,
+    { units: number; revenue: number; discountShare: number }
+  >();
+  for (const item of periodItems) {
+    const key = item.medicineId.toString();
+    const entry = soldById.get(key) ?? { units: 0, revenue: 0, discountShare: 0 };
+    entry.units += item.quantity;
+    entry.revenue += num(item.total);
+    const saleTotal = num(item.sale.totalAmount);
+    if (saleTotal > 0) {
+      entry.discountShare +=
+        num(item.sale.discount) * (num(item.total) / saleTotal);
+    }
+    soldById.set(key, entry);
+  }
+  const profitabilityItems = activeMeds
+    .map((med) => {
+      const price = num(med.price);
+      const costPrice = num(med.costPrice);
+      const marginPerUnit = price - costPrice;
+      const sold = soldById.get(med.id.toString()) ?? {
+        units: 0,
+        revenue: 0,
+        discountShare: 0,
+      };
+      const cost = costPrice * sold.units;
+      const profitEarned = sold.revenue - cost - sold.discountShare;
       return {
-        medicine_id: r.medicineId.toString(),
+        medicine_id: med.id.toString(),
         medicine_name: med.name,
-        quantity: r._sum.quantity ?? 0,
-        revenue,
+        barcode: med.barcode,
+        category: med.category?.name ?? null,
+        stock: med.quantity,
+        price,
+        cost_price: costPrice,
+        margin_per_unit: marginPerUnit,
+        units_sold: sold.units,
+        discount_provided: Math.round(sold.discountShare * 100) / 100,
+        profit_earned: Math.round(profitEarned * 100) / 100,
+        stock_cost_value: costPrice * med.quantity,
+        potential_profit: marginPerUnit * med.quantity,
+        // Backwards-compatible fields for the reports table.
+        quantity: sold.units,
+        revenue: sold.revenue,
         cost,
-        profit,
+        profit: Math.round(profitEarned * 100) / 100,
         margin_pct:
-          revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0,
+          sold.revenue > 0
+            ? Math.round((profitEarned / sold.revenue) * 10000) / 100
+            : 0,
       };
     })
-    .filter(Boolean)
-    .sort((a, b) => (b!.profit - a!.profit) || 0)
+    .sort(
+      (a, b) =>
+        b.potential_profit - a.potential_profit ||
+        b.profit_earned - a.profit_earned,
+    )
     .slice(0, 10);
+  const stockCostValue = activeMeds.reduce(
+    (sum, m) => sum + num(m.costPrice) * m.quantity,
+    0,
+  );
+  const retailValue = activeMeds.reduce(
+    (sum, m) => sum + num(m.price) * m.quantity,
+    0,
+  );
+  const profitability = {
+    items: profitabilityItems,
+    totals: {
+      stock_cost_value: stockCostValue,
+      retail_value: retailValue,
+      potential_profit: retailValue - stockCostValue,
+      profit_earned: current.grossProfit,
+      discount_provided: current.discount,
+      products_count: activeMeds.length,
+      stock_units: activeMeds.reduce((s, m) => s + m.quantity, 0),
+    },
+  };
 
   const stockValue = await prisma.medicine.aggregate({
     where: { ...medScope, isActive: true },

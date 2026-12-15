@@ -215,15 +215,37 @@ export interface DashboardOverview {
     quantity: number;
     revenue: number;
   }>;
-  profitability: Array<{
-    medicine_id: string;
-    medicine_name: string;
-    quantity: number;
-    revenue: number;
-    cost: number;
-    profit: number;
-    margin_pct: number;
-  }>;
+  profitability: {
+    items: Array<{
+      medicine_id: string;
+      medicine_name: string;
+      barcode: string;
+      category: string | null;
+      stock: number;
+      price: number;
+      cost_price: number;
+      margin_per_unit: number;
+      units_sold: number;
+      discount_provided: number;
+      profit_earned: number;
+      stock_cost_value: number;
+      potential_profit: number;
+      quantity: number;
+      revenue: number;
+      cost: number;
+      profit: number;
+      margin_pct: number;
+    }>;
+    totals: {
+      stock_cost_value: number;
+      retail_value: number;
+      potential_profit: number;
+      profit_earned: number;
+      discount_provided: number;
+      products_count: number;
+      stock_units: number;
+    };
+  };
   recent_sales: Array<{
     id: string;
     customer_name: string;
