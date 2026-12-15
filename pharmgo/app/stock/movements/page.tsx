@@ -99,7 +99,7 @@ export default function StockMovementsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-6">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[1400px] space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Stock movements"

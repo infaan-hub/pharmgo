@@ -111,7 +111,7 @@ export default function ManagerSettingPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="mobile-zoom-panel space-y-4">
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-64 w-full" />
       </div>
@@ -120,11 +120,13 @@ export default function ManagerSettingPage() {
 
   if (!pharmacy) {
     return (
-      <Card className="border-danger/30">
-        <CardContent className="py-10 text-center text-sm text-red-100">
-          {error ?? "No pharmacy assigned to this account."}
-        </CardContent>
-      </Card>
+      <div className="mobile-zoom-panel">
+        <Card className="border-danger/30">
+          <CardContent className="py-10 text-center text-sm text-red-100">
+            {error ?? "No pharmacy assigned to this account."}
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
@@ -139,7 +141,7 @@ export default function ManagerSettingPage() {
   });
 
   return (
-    <div>
+    <div className="mobile-zoom-panel">
       <PageHeader
         eyebrow="Pharmacy Manager"
         title="Pharmacy settings"
@@ -150,8 +152,8 @@ export default function ManagerSettingPage() {
         <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
       ) : null}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_380px]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-4">
           <Card>
             <CardHeader
               title={pharmacy.name}

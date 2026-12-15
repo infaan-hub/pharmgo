@@ -171,7 +171,7 @@ export default function ProfilePage() {
     "rounded-md border border-danger/20 bg-danger/10 p-2 text-[10px] text-danger sm:p-2.5 sm:text-xs lg:p-3 lg:text-sm";
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-2.5 sm:space-y-4 lg:space-y-6">
+    <div className="mobile-zoom-panel mx-auto max-w-[1040px] space-y-2.5 sm:space-y-4 lg:space-y-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
           My Profile

@@ -170,7 +170,7 @@ img[src*="/api/public/pickup-qr"] {
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
-/* Phone-only zoom-out for dense pages/panels (dashboard panels, POS, sales, categories).
+/* Phone-only zoom-out for dense pages/panels (dashboard panels, POS, sales, categories, stock movements, settings, profile).
    Scales the whole block (padding, type, tables) to 84%; a zoomed block box
    still fills its containing block edge to edge. Apply it to a block
    element — never a direct grid/flex item (Chromium mis-sizes zoomed grid
