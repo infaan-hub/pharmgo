@@ -99,7 +99,7 @@ export default function StockMovementsPage() {
   };
 
   return (
-    <div className="mobile-zoom-panel mobile-zoom-tight mx-auto w-full max-w-[1400px] space-y-6">
+    <div className="mx-auto w-full max-w-[1400px] space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Stock movements"
@@ -139,7 +139,7 @@ export default function StockMovementsPage() {
         </div>
       ) : null}
 
-      <Card>
+      <Card className="overflow-hidden">
         {loading ? (
           <CardContent className="space-y-2 py-3 sm:space-y-3 sm:py-5">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -152,12 +152,11 @@ export default function StockMovementsPage() {
           <>
             <ul className="divide-y divide-white/[0.06] sm:hidden">
               {rows.map((m) => {
-                const refNotes = [m.reference, m.notes].filter(Boolean).join(" · ");
                 return (
-                  <li key={m.id} className="px-3 py-2">
-                    <div className="flex items-start justify-between gap-2">
+                  <li key={m.id} className="space-y-2 px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
                       <p
-                        className="min-w-0 truncate font-medium text-foreground"
+                        className="min-w-0 flex-1 whitespace-normal break-words font-medium text-foreground"
                         title={m.medicine_name ?? undefined}
                       >
                         {m.medicine_name ?? "Medicine"}
@@ -171,13 +170,31 @@ export default function StockMovementsPage() {
                         </span>
                       </div>
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] text-faint">
-                      {[formatBusinessDateTime(m.date), m.performed_by_name, m.medicine_barcode]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    {refNotes ? (
-                      <p className="mt-0.5 truncate text-[11px] text-muted">{refNotes}</p>
+                    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-2 gap-y-1 text-[11px]">
+                      <dt className="text-faint">Date</dt>
+                      <dd className="min-w-0 whitespace-normal break-words text-muted">
+                        {formatBusinessDateTime(m.date)}
+                      </dd>
+                      <dt className="text-faint">By</dt>
+                      <dd className="min-w-0 whitespace-normal break-words text-muted">
+                        {m.performed_by_name ?? "—"}
+                      </dd>
+                      <dt className="text-faint">Barcode</dt>
+                      <dd className="min-w-0 break-all text-muted">
+                        {m.medicine_barcode ?? "—"}
+                      </dd>
+                    </dl>
+                    {m.reference ? (
+                      <p className="whitespace-normal break-words text-[11px] text-muted">
+                        <span className="text-faint">Reference: </span>
+                        {m.reference}
+                      </p>
+                    ) : null}
+                    {m.notes ? (
+                      <p className="whitespace-normal break-words text-[11px] text-muted">
+                        <span className="text-faint">Notes: </span>
+                        {m.notes}
+                      </p>
                     ) : null}
                   </li>
                 );

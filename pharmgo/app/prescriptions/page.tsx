@@ -4,6 +4,7 @@
 // link medicines so POS checkout can sell Rx items against them.
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
 import {
@@ -33,10 +34,13 @@ import {
 } from "@/lib/image-upload";
 
 export default function PrescriptionsPage() {
+  const pathname = usePathname();
   const { user } = useAuth();
   const toast = useToast();
   const role = normalizeRole(user?.role);
   const canDecide = role === "manager" || role === "admin";
+  const canUpload =
+    role !== "manager" && !pathname.startsWith("/manager/prescriptions");
 
   const [prescriptions, setPrescriptions] = React.useState<PrescriptionDTO[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -152,7 +156,13 @@ export default function PrescriptionsPage() {
       <PageHeader
         eyebrow="Pharmacy"
         title="Prescriptions"
-        description="Upload prescription scans, review them as the pharmacist-in-charge, and link medicines so the POS can sell Rx items."
+        description={
+          !canDecide
+            ? "Upload prescription scans for pharmacist review."
+            : canUpload
+              ? "Upload prescription scans, review them as the pharmacist-in-charge, and link medicines so the POS can sell Rx items."
+              : "Review prescription scans, make pharmacist decisions, and link medicines so the POS can sell Rx items."
+        }
         actions={
           <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-48" aria-label="Status filter">
             <option value="">All statuses</option>
@@ -167,7 +177,8 @@ export default function PrescriptionsPage() {
         <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
       ) : null}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[380px_1fr]">
+      <div className={cn("grid items-start gap-4", canUpload && "xl:grid-cols-[380px_1fr]")}>
+        {canUpload ? (
         <Card className="h-fit">
           <CardHeader title="Upload prescription" subtitle="Photo or scan from the patient." />
           <CardContent className="py-4">
@@ -249,6 +260,7 @@ export default function PrescriptionsPage() {
             </form>
           </CardContent>
         </Card>
+        ) : null}
 
         <div className="space-y-3">
           {loading ? (
