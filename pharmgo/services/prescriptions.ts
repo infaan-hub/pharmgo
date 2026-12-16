@@ -27,8 +27,15 @@ type PrescriptionRow = Prisma.PrescriptionGetPayload<{
   };
 }>;
 
-export function prescriptionDTO(p: PrescriptionRow) {
-  const hasImageData = Boolean(p.imageData);
+type PrescriptionDTOInput = Omit<PrescriptionRow, "imageData"> & {
+  imageData?: PrescriptionRow["imageData"];
+};
+
+export function prescriptionDTO(p: PrescriptionDTOInput) {
+  const hasLegacyImage = typeof p.image === "string" && p.image.startsWith("data:");
+  const hasImageData = Boolean(p.imageData && p.imageData.length > 0);
+  const hasImage =
+    hasImageData || Boolean(p.imageName || p.imageContentType) || hasLegacyImage;
   return {
     id: p.id.toString(),
     pharmacy_id: p.pharmacyId?.toString() ?? null,
@@ -36,10 +43,10 @@ export function prescriptionDTO(p: PrescriptionRow) {
     patient_phone: p.patientPhone,
     uploaded_by: p.userId.toString(),
     uploaded_by_name: p.user.fullName || p.user.username,
-    image: p.image,
+    image: hasLegacyImage ? null : p.image,
     file: p.file,
-    image_available: hasImageData,
-    image_url: hasImageData
+    image_available: hasImage,
+    image_url: hasImage
       ? `/api/prescriptions/${p.id.toString()}/image?v=${p.updatedAt.getTime()}`
       : null,
     status: p.status,
@@ -93,6 +100,7 @@ export async function listPrescriptions(
       skip: pagination.skip,
       take: pagination.pageSize,
       include,
+      omit: { imageData: true },
     }),
   ]);
   return pageEnvelope(

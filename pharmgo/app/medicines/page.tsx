@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
-import { PillIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
+import { CameraIcon, PillIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
 import { MedicineImage } from "@/components/medicine-image";
 import { useToast } from "@/components/ui/toast";
 import { formatCount, formatMoney } from "@/lib/format";
@@ -87,11 +87,19 @@ function MedicineCard({
             />
             <button
               type="button"
+              aria-label={`${medicine.image_url ? "Change" : "Add"} photo for ${medicine.name}`}
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="cursor-pointer rounded-full bg-[#38383f] px-2 py-0.5 text-[9px] font-semibold text-white transition-colors hover:bg-[#4caf50] disabled:opacity-60 sm:px-2.5 sm:text-[10px]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#38383f] px-2.5 py-1 text-[10px] font-semibold text-white transition-colors hover:bg-[#4caf50] disabled:cursor-wait disabled:opacity-60 sm:px-3 sm:text-xs"
             >
-              {uploading ? "…" : medicine.image_url ? "Photo" : "+ Photo"}
+              {uploading ? (
+                "Uploading…"
+              ) : (
+                <>
+                  {!medicine.image_url ? <CameraIcon size={12} /> : null}
+                  {medicine.image_url ? "Change photo" : "Add photo"}
+                </>
+              )}
             </button>
           </>
         ) : null}

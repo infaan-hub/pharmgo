@@ -62,6 +62,7 @@ async function handlePOST(
         imageContentType: image.contentType,
       },
       include: { category: true, pharmacy: true },
+      omit: { imageData: true },
     });
     return json(medicineDTO(row));
   } catch (err) {
@@ -86,6 +87,7 @@ async function handleDELETE(
       where: { id: medicineId },
       data: { imageData: null, imageName: "", imageContentType: "" },
       include: { category: true, pharmacy: true },
+      omit: { imageData: true },
     });
     return json(medicineDTO(row));
   } catch (err) {

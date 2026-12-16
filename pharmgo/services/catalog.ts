@@ -21,12 +21,19 @@ export class CatalogError extends Error {
   }
 }
 
-type MedicineRow = Prisma.MedicineGetPayload<{
-  include: { category: true; pharmacy: true };
-}>;
+type MedicineRow = Omit<
+  Prisma.MedicineGetPayload<{
+    include: { category: true; pharmacy: true };
+  }>,
+  "imageData"
+> & { imageData?: Uint8Array | null };
 
 export function medicineDTO(m: MedicineRow) {
-  const hasImageBytes = Boolean(m.imageData && m.imageData.length > 0);
+  const hasImage = Boolean(
+    (m.imageData && m.imageData.length > 0) ||
+      m.imageName ||
+      m.imageContentType,
+  );
   return {
     id: m.id.toString(),
     name: m.name,
@@ -49,8 +56,8 @@ export function medicineDTO(m: MedicineRow) {
     barcode_label_size: m.barcodeLabelSize,
     requires_prescription: m.requiresPrescription,
     image: m.image,
-    image_available: hasImageBytes,
-    image_url: hasImageBytes
+    image_available: hasImage,
+    image_url: hasImage
       ? `/api/medicines/${m.id.toString()}/image?v=${m.updatedAt.getTime()}`
       : m.image,
     category_id: m.categoryId?.toString() ?? null,
@@ -158,6 +165,7 @@ export async function listMedicines(
       skip: pagination.skip,
       take: pagination.pageSize,
       include: { category: true, pharmacy: true },
+      omit: { imageData: true },
     }),
   ]);
 
@@ -174,6 +182,7 @@ export async function getMedicine(user: CurrentUser, id: bigint) {
   const row = await prisma.medicine.findUnique({
     where: { id },
     include: { category: true, pharmacy: true },
+    omit: { imageData: true },
   });
   if (!row || !canAccessMedicine(user, row.pharmacyId)) {
     throw new CatalogError("Medicine not found.", 404);
@@ -296,6 +305,7 @@ export async function requireAccessibleMedicine(
   const row = await prisma.medicine.findUnique({
     where: { id },
     include: { category: true, pharmacy: true },
+    omit: { imageData: true },
   });
   if (!row || !canAccessMedicine(user, row.pharmacyId)) {
     throw new CatalogError("Medicine not found.", 404);

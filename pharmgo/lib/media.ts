@@ -1,6 +1,6 @@
 /** Uploaded-image handling: validate type/size, keep bytes in Postgres. */
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 const ALLOWED_IMAGE_TYPES = new Set([
   "image/png",
@@ -25,6 +25,29 @@ export class MediaError extends Error {
   }
 }
 
+export async function parseUploadedImageFile(
+  value: FormDataEntryValue | null,
+  field = "file",
+): Promise<UploadedImage> {
+  if (!(value instanceof File)) {
+    throw new MediaError(`Missing "${field}" file in the upload.`);
+  }
+  if (value.size === 0) {
+    throw new MediaError("The selected image file is empty.");
+  }
+  if (!ALLOWED_IMAGE_TYPES.has(value.type)) {
+    throw new MediaError("Only PNG, JPEG, WEBP, or GIF images are supported.");
+  }
+  if (value.size > MAX_IMAGE_BYTES) {
+    throw new MediaError("Image is larger than 4 MB.");
+  }
+  return {
+    data: new Uint8Array(await value.arrayBuffer()),
+    name: value.name.slice(0, 255),
+    contentType: value.type,
+  };
+}
+
 /** Parse a multipart/form-data request carrying one image file field. */
 export async function parseUploadedImage(
   request: Request,
@@ -34,25 +57,7 @@ export async function parseUploadedImage(
   if (!form) {
     throw new MediaError("Expected a multipart form upload.");
   }
-  const file = form.get(field);
-  if (!(file instanceof File)) {
-    throw new MediaError(`Missing "${field}" file in the upload.`);
-  }
-  if (file.size === 0) {
-    throw new MediaError("The selected image file is empty.");
-  }
-  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-    throw new MediaError("Only PNG, JPEG, WEBP, or GIF images are supported.");
-  }
-  if (file.size > MAX_IMAGE_BYTES) {
-    throw new MediaError("Image is larger than 5 MB.");
-  }
-  const data = new Uint8Array(await file.arrayBuffer());
-  return {
-    data,
-    name: file.name.slice(0, 255),
-    contentType: file.type,
-  };
+  return parseUploadedImageFile(form.get(field), field);
 }
 
 /** Decode a base64 data-URL (or raw base64) image payload, when valid. */

@@ -514,7 +514,7 @@ export default function MedicineDetailPage() {
                     ) : (
                       <p className="text-sm font-semibold text-foreground">Medicine photo</p>
                     )}
-                    <p className="mt-1 text-[11px] text-faint">PNG, JPEG, WEBP or GIF up to 5 MB.</p>
+                    <p className="mt-1 text-[11px] text-faint">PNG, JPEG, WEBP or GIF up to 4 MB.</p>
                   </div>
                 </div>
 

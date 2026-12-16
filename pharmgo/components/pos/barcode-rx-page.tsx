@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMarketPosCart } from "@/hooks/useMarketPosCart";
 import { useAuth } from "@/components/auth/auth-provider";
 import { portalHref } from "@/lib/auth/roles";
-import { apiPost, errorMessage } from "@/lib/api";
+import { apiPost, apiUpload, errorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Field, Textarea } from "@/components/ui/input";
@@ -145,8 +145,8 @@ function RxCapturePanel({
       setError("Choose a PNG, JPEG, WEBP, or GIF image.");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image is larger than 5 MB.");
+    if (file.size > 4 * 1024 * 1024) {
+      setError("Image is larger than 4 MB.");
       return;
     }
     const reader = new FileReader();
@@ -165,10 +165,22 @@ function RxCapturePanel({
     setError(null);
     setSubmitting(true);
     try {
-      const dto = await apiPost<PrescriptionDTO>("/api/prescriptions/capture/", {
-        ...payload,
-        linked_medicine_ids: rxItems.map((item) => item.id),
-      });
+      const image = payload.image;
+      let dto: PrescriptionDTO;
+      if (typeof image === "string" && image) {
+        const blob = await (await fetch(image)).blob();
+        const form = new FormData();
+        form.append("file", blob, "prescription-image");
+        rxItems.forEach((item) =>
+          form.append("linked_medicine_ids", item.id),
+        );
+        dto = await apiUpload("/api/prescriptions/capture/", form);
+      } else {
+        dto = await apiPost<PrescriptionDTO>("/api/prescriptions/capture/", {
+          ...payload,
+          linked_medicine_ids: rxItems.map((item) => item.id),
+        });
+      }
       onCaptured(dto);
     } catch (err) {
       setError(errorMessage(err));

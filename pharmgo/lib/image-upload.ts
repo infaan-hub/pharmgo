@@ -2,7 +2,7 @@
 // request so the reason is shown immediately (the API enforces the same
 // rules).
 
-export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
 export const IMAGE_ACCEPT =
   "image/png,image/jpeg,image/webp,image/gif";
 
@@ -17,7 +17,7 @@ export function validateImageFile(file: File): string | null {
     return "The selected image file is empty.";
   }
   if (file.size > IMAGE_MAX_BYTES) {
-    return `Image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 5 MB.`;
+    return `Image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 4 MB.`;
   }
   return null;
 }

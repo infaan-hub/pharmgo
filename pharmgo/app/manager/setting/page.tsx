@@ -4,7 +4,7 @@
 // subscription window, staff roster, gateway card. Name is admin-only.
 
 import * as React from "react";
-import { apiGet, apiPatch, errorMessage } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiUpload, errorMessage } from "@/lib/api";
 import { subscriptionStatus } from "@/lib/subscription";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { roleLabel } from "@/lib/auth/roles";
 import { StoreGateway } from "@/components/store/store-gateway";
 import { useToast } from "@/components/ui/toast";
 import type { Pharmacy, StaffUser } from "@/types/api";
+import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 
 export default function ManagerSettingPage() {
   const toast = useToast();
@@ -73,39 +74,33 @@ export default function ManagerSettingPage() {
   const uploadImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    const input = event.currentTarget;
+    const problem = validateImageFile(file);
+    if (problem) {
+      toast(problem, "error");
+      input.value = "";
+      return;
+    }
     const fd = new FormData();
     fd.append("file", file);
     try {
-      const res = await fetch("/api/pharmacies/me/image/", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${sessionStorage.getItem("pharmgo_access_token") ?? ""}`,
-        },
-        body: fd,
-      });
-      if (!res.ok) throw new Error("Upload failed.");
+      await apiUpload("/api/pharmacies/me/image/", fd);
       toast("Pharmacy photo updated.");
       await load();
-    } catch {
-      toast("Photo upload failed. Please retry.", "error");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      input.value = "";
     }
   };
 
   const removeImage = async () => {
     try {
-      const res = await fetch("/api/pharmacies/me/image/", {
-        method: "DELETE",
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${sessionStorage.getItem("pharmgo_access_token") ?? ""}`,
-        },
-      });
-      if (!res.ok) throw new Error("Removal failed.");
+      await apiDelete("/api/pharmacies/me/image/");
       toast("Pharmacy photo removed.");
       await load();
-    } catch {
-      toast("Photo removal failed. Please retry.", "error");
+    } catch (err) {
+      toast(errorMessage(err), "error");
     }
   };
 
@@ -187,7 +182,7 @@ export default function ManagerSettingPage() {
                   </span>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void uploadImage(e)} />
+                  <input ref={imageInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={(e) => void uploadImage(e)} />
                   <Button variant="secondary" onClick={() => imageInputRef.current?.click()}>
                     Change photo
                   </Button>

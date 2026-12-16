@@ -19,12 +19,20 @@ import {
   effectiveSubscriptionEnd,
   subscriptionStatus,
 } from "@/lib/subscription";
-import { apiDelete, apiGet, apiPatch, apiPost, errorMessage } from "@/lib/api";
+import {
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiUpload,
+  errorMessage,
+} from "@/lib/api";
 import { formatBusinessDateTime } from "@/lib/format";
 import { roleLabel } from "@/lib/auth/roles";
 import { StoreGateway } from "@/components/store/store-gateway";
 import { useToast } from "@/components/ui/toast";
 import type { Paginated, Pharmacy, StaffUser } from "@/types/api";
+import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 
 function toDateInput(iso: string | null): string {
   return iso ? iso.slice(0, 10) : "";
@@ -148,22 +156,23 @@ export default function PharmacyManagePage() {
   const uploadImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    const input = event.currentTarget;
+    const problem = validateImageFile(file);
+    if (problem) {
+      toast(problem, "error");
+      input.value = "";
+      return;
+    }
     const fd = new FormData();
     fd.append("file", file);
     try {
-      const res = await fetch(`/api/admin/pharmacies/${params.id}/image/`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${sessionStorage.getItem("pharmgo_access_token") ?? ""}`,
-        },
-        body: fd,
-      });
-      if (!res.ok) throw new Error("Upload failed.");
+      await apiUpload(`/api/admin/pharmacies/${params.id}/image/`, fd);
       toast("Pharmacy photo updated.");
       await load();
-    } catch {
-      toast("Photo upload failed. Please retry.", "error");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      input.value = "";
     }
   };
 
@@ -343,7 +352,7 @@ export default function PharmacyManagePage() {
             <Input value={editLicence} onChange={(e) => setEditLicence(e.target.value)} aria-label="Licence number" placeholder="Licence number" />
             <Input type="date" value={editLicenceExpiry} onChange={(e) => setEditLicenceExpiry(e.target.value)} aria-label="Licence expiry" />
             <div className="flex items-center gap-3">
-              <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void uploadImage(e)} />
+              <input ref={imageInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={(e) => void uploadImage(e)} />
               <Button type="button" size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()}>
                 Change photo
               </Button>

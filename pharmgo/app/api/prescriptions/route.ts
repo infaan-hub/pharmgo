@@ -4,7 +4,11 @@ import { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { routeError } from "@/lib/route-error";
 import { requireProductManager } from "@/lib/auth/request";
-import { decodeBase64Image } from "@/lib/media";
+import {
+  decodeBase64Image,
+  MediaError,
+  parseUploadedImageFile,
+} from "@/lib/media";
 import {
   createPrescription,
   listPrescriptions,
@@ -38,28 +42,79 @@ async function handlePOST(request: NextRequest) {
   try {
     const guard = await requireProductManager(request);
     if (!guard.ok) return guard.response;
-    const body = (await request.json().catch(() => null)) as Record<
-      string,
-      unknown
-    > | null;
+    const isMultipart = request.headers
+      .get("content-type")
+      ?.includes("multipart/form-data");
+    let body: Record<string, unknown> | null;
+    let imageData: Uint8Array | null = null;
+    let imageName = "";
+    let imageContentType = "";
+    let linkedMedicineIds: string[] | undefined;
+
+    if (isMultipart) {
+      const form = await request.formData().catch(() => null);
+      if (!form) throw new MediaError("Expected a multipart form upload.");
+      const image = await parseUploadedImageFile(form.get("file"));
+      imageData = image.data;
+      imageName = image.name;
+      imageContentType = image.contentType;
+      body = {
+        file: image.name,
+        patient_name: form.get("patient_name"),
+        patient_phone: form.get("patient_phone"),
+      };
+      linkedMedicineIds = form
+        .getAll("linked_medicine_ids")
+        .filter((value): value is string => typeof value === "string");
+    } else {
+      body = (await request.json().catch(() => null)) as Record<
+        string,
+        unknown
+      > | null;
+    }
     if (!body || typeof body !== "object") {
       return json({ detail: "A JSON body is required." }, { status: 400 });
     }
-    const decoded = decodeBase64Image(body.image);
-    const linkedRaw = body.linked_medicine_ids ?? body.linkedMedicines ?? body.linked_medicines;
+    if (!isMultipart) {
+      const decoded = decodeBase64Image(body.image);
+      const imageWasProvided =
+        body.image !== undefined &&
+        body.image !== null &&
+        body.image !== "";
+      if (imageWasProvided && !decoded) {
+        return json(
+          { detail: "The prescription image is invalid or larger than 4 MB." },
+          { status: 400 },
+        );
+      }
+      imageData = decoded?.data ?? null;
+      imageName = decoded?.name ?? "";
+      imageContentType = decoded?.contentType ?? "";
+    }
+    if (!isMultipart) {
+      const linkedRaw =
+        body.linked_medicine_ids ??
+        body.linkedMedicines ??
+        body.linked_medicines;
+      linkedMedicineIds = Array.isArray(linkedRaw)
+        ? linkedRaw.map(String)
+        : undefined;
+    }
     const row = await createPrescription(guard.user, {
-      image: typeof body.image === "string" ? body.image : null,
+      image: imageData
+        ? null
+        : typeof body.image === "string"
+          ? body.image
+          : null,
       file: typeof body.file === "string" ? body.file : null,
-      imageData: decoded?.data ?? null,
-      imageName: decoded?.name ?? "",
-      imageContentType: decoded?.contentType ?? "",
+      imageData,
+      imageName,
+      imageContentType,
       patientName:
         typeof body.patient_name === "string" ? body.patient_name : undefined,
       patientPhone:
         typeof body.patient_phone === "string" ? body.patient_phone : undefined,
-      linkedMedicineIds: Array.isArray(linkedRaw)
-        ? linkedRaw.map(String)
-        : undefined,
+      linkedMedicineIds,
     });
     return json(row, { status: 201 });
   } catch (err) {

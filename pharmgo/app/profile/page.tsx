@@ -8,6 +8,7 @@ import { useNotifications } from "@/components/notifications/notifications-provi
 import {
   apiPatch,
   apiPost,
+  apiUpload,
   changePasswordRequest,
   errorMessage,
   fetchMe,
@@ -21,6 +22,7 @@ import { formatBusinessDate } from "@/lib/format";
 import { roleLabel } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
 import type { Pharmacy } from "@/types/api";
+import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 
 export default function ProfilePage() {
   const { user, refreshUser, logout } = useAuth();
@@ -116,23 +118,24 @@ export default function ProfilePage() {
   const uploadPhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    const input = event.currentTarget;
+    const problem = validateImageFile(file);
+    if (problem) {
+      toast(problem, "error");
+      input.value = "";
+      return;
+    }
     const fd = new FormData();
     fd.append("file", file);
     try {
-      const res = await fetch("/api/auth/me/image/", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${sessionStorage.getItem("pharmgo_access_token") ?? ""}`,
-        },
-        body: fd,
-      });
-      if (!res.ok) throw new Error("Upload failed.");
+      await apiUpload("/api/auth/me/image/", fd);
       await fetchMe().catch(() => undefined);
       await refreshUser();
       toast("Profile photo updated.");
-    } catch {
-      toast("Photo upload failed. Please retry.", "error");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      input.value = "";
     }
   };
 
@@ -219,7 +222,7 @@ export default function ProfilePage() {
               <input
                 ref={photoRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_ACCEPT}
                 className="sr-only"
                 onChange={(e) => void uploadPhoto(e)}
               />

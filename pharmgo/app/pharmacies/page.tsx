@@ -14,9 +14,10 @@ import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { BuildingIcon } from "@/components/ui/icons";
-import { apiDelete, apiGet, apiPost, errorMessage } from "@/lib/api";
+import { apiDelete, apiGet, apiPost, apiUpload, errorMessage } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import type { Pharmacy } from "@/types/api";
+import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 
 export default function PharmaciesPage() {
   const toast = useToast();
@@ -33,6 +34,7 @@ export default function PharmaciesPage() {
   const [imagePreview, setImagePreview] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const imageInputRef = React.useRef<HTMLInputElement>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -70,15 +72,7 @@ export default function PharmaciesPage() {
   async function uploadImage(pharmacyId: string, file: File) {
     const fd = new FormData();
     fd.append("file", file);
-    const res = await fetch(`/api/admin/pharmacies/${pharmacyId}/image/`, {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        Authorization: `Bearer ${sessionStorage.getItem("pharmgo_access_token") ?? ""}`,
-      },
-      body: fd,
-    });
-    if (!res.ok) throw new Error("Image upload failed.");
+    await apiUpload(`/api/admin/pharmacies/${pharmacyId}/image/`, fd);
   }
 
   async function handleRegister(event: React.FormEvent) {
@@ -93,12 +87,28 @@ export default function PharmaciesPage() {
         phone: phone.trim(),
       });
       if (imageFile) {
-        await uploadImage(created.id, imageFile);
+        try {
+          await uploadImage(created.id, imageFile);
+        } catch (err) {
+          setName("");
+          setLocation("");
+          setPhone("");
+          handleImageChange(null);
+          if (imageInputRef.current) imageInputRef.current.value = "";
+          setShowForm(false);
+          await load();
+          toast(
+            `Pharmacy registered, but image upload failed: ${errorMessage(err)}. You can retry from the pharmacy detail page.`,
+            "error",
+          );
+          return;
+        }
       }
       setName("");
       setLocation("");
       setPhone("");
       handleImageChange(null);
+      if (imageInputRef.current) imageInputRef.current.value = "";
       setShowForm(false);
       toast("Pharmacy registered. Set its subscription and staff from the detail page.");
       await load();
@@ -177,11 +187,21 @@ export default function PharmaciesPage() {
               <Field label="Pharmacy image (optional)" labelTone="muted">
                 <div className="flex flex-wrap items-center gap-3">
                   <Input
+                    ref={imageInputRef}
                     type="file"
-                    accept="image/*"
-                    onChange={(event) =>
-                      handleImageChange(event.target.files?.[0] ?? null)
-                    }
+                    accept={IMAGE_ACCEPT}
+                    onChange={(event) => {
+                      const selected = event.target.files?.[0] ?? null;
+                      if (selected) {
+                        const problem = validateImageFile(selected);
+                        if (problem) {
+                          toast(problem, "error");
+                          event.target.value = "";
+                          return;
+                        }
+                      }
+                      handleImageChange(selected);
+                    }}
                     className="max-w-xs"
                   />
                   {imagePreview ? (

@@ -481,7 +481,7 @@ export default function NewMedicinePage() {
                   {photoFile ? "Change photo" : "Add photo"}
                 </Button>
                 <p className="mt-1 text-[11px] text-faint">
-                  PNG, JPEG, WEBP or GIF up to 5 MB.
+                  PNG, JPEG, WEBP or GIF up to 4 MB.
                 </p>
               </div>
             </div>

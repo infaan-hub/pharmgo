@@ -6,7 +6,13 @@
 import * as React from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
-import { apiDelete, apiGet, apiPatch, apiPost, errorMessage } from "@/lib/api";
+import {
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiUpload,
+  errorMessage,
+} from "@/lib/api";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -20,15 +26,7 @@ import { normalizeRole } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
 import type { Paginated, PrescriptionDTO } from "@/types/api";
 import { cn } from "@/lib/utils";
-
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-    reader.readAsDataURL(file);
-  });
-}
+import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 
 export default function PrescriptionsPage() {
   const { user } = useAuth();
@@ -44,6 +42,8 @@ export default function PrescriptionsPage() {
   const [patientName, setPatientName] = React.useState("");
   const [patientPhone, setPatientPhone] = React.useState("");
   const [file, setFile] = React.useState<File | null>(null);
+  const [filePreview, setFilePreview] = React.useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = React.useState(false);
   const [linkSearch, setLinkSearch] = React.useState("");
   const [linkedIds, setLinkedIds] = React.useState<string[]>([]);
@@ -56,6 +56,16 @@ export default function PrescriptionsPage() {
   const [notesById, setNotesById] = React.useState<Record<string, string>>({});
   const [linkById, setLinkById] = React.useState<Record<string, string[]>>({});
   const [busyId, setBusyId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!file) {
+      setFilePreview(null);
+      return;
+    }
+    const preview = URL.createObjectURL(file);
+    setFilePreview(preview);
+    return () => URL.revokeObjectURL(preview);
+  }, [file]);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -81,21 +91,20 @@ export default function PrescriptionsPage() {
   const upload = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!file) {
-      toast("Choose a prescription photo or PDF scan first.", "error");
+      toast("Choose a prescription image first.", "error");
       return;
     }
     setUploading(true);
     try {
-      const dataUrl = await fileToDataUrl(file);
-      await apiPost("/api/prescriptions/", {
-        image: dataUrl,
-        file: file.name,
-        patient_name: patientName.trim() || undefined,
-        patient_phone: patientPhone.trim() || undefined,
-        linked_medicine_ids: linkedIds.length ? linkedIds : undefined,
-      });
+      const form = new FormData();
+      form.append("file", file);
+      if (patientName.trim()) form.append("patient_name", patientName.trim());
+      if (patientPhone.trim()) form.append("patient_phone", patientPhone.trim());
+      linkedIds.forEach((id) => form.append("linked_medicine_ids", id));
+      await apiUpload("/api/prescriptions/", form);
       toast("Prescription uploaded — awaiting pharmacist review.");
       setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       setPatientName("");
       setPatientPhone("");
       setLinkedIds([]);
@@ -178,14 +187,45 @@ export default function PrescriptionsPage() {
               <Field labelTone="muted" label="Patient phone">
                 <Input value={patientPhone} onChange={(e) => setPatientPhone(e.target.value)} placeholder="07XX XXX XXX" />
               </Field>
-              <Field labelTone="muted" label="Prescription file *">
+              <Field
+                labelTone="muted"
+                label="Prescription image *"
+                hint="PNG, JPEG, WEBP or GIF · up to 4 MB."
+              >
                 <Input
+                  ref={fileInputRef}
                   type="file"
-                  accept="image/*"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  accept={IMAGE_ACCEPT}
+                  onChange={(e) => {
+                    const selected = e.target.files?.[0] ?? null;
+                    if (selected) {
+                      const problem = validateImageFile(selected);
+                      if (problem) {
+                        toast(problem, "error");
+                        e.target.value = "";
+                        setFile(null);
+                        return;
+                      }
+                    }
+                    setFile(selected);
+                  }}
                   required
                 />
               </Field>
+              {file && filePreview ? (
+                <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={filePreview}
+                    alt="Selected prescription preview"
+                    className="h-16 w-16 shrink-0 rounded-lg object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
+                    <p className="text-xs text-faint">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
+                  </div>
+                </div>
+              ) : null}
               <Field labelTone="muted" label="Link medicines (optional)" hint="Search and tick the medicines this prescription covers.">
                 <Input
                   value={linkSearch}
