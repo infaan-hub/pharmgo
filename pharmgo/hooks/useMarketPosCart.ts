@@ -274,8 +274,32 @@ export function useMarketPosCart() {
       setError(null);
 
       const before = readScans();
-      if (before.some((s) => s.barcode === trimmed)) {
-        const message = `Barcode ${trimmed} was already scanned.`;
+      const existing = before.find((s) => s.barcode === trimmed);
+      if (existing) {
+        // A prior sale can leave a stale local entry behind (for example,
+        // when payment completed in another POS flow or another tab). Verify
+        // settled entries with the server before treating them as an active
+        // duplicate, then purge sold labels from this device's saved cart.
+        if (!existing.pending) {
+          let alreadySold = false;
+          try {
+            const found = await apiGet<BarcodeLookupResponse>(
+              `/api/barcodes/lookup/?barcode=${encodeURIComponent(trimmed)}`,
+              { bypassCache: true },
+            );
+            alreadySold = found.isSold;
+          } catch {
+            // Preserve the duplicate response if the lookup itself failed;
+            // never discard a potentially valid cart entry on network errors.
+          }
+          if (alreadySold) {
+            applyScans(readScans().filter((scan) => scan.barcode !== trimmed));
+            const message = `Barcode ${trimmed} was already sold. Its stale cart entry has been removed.`;
+            setError(message);
+            throw new Error(message);
+          }
+        }
+        const message = `Barcode ${trimmed} is already in this cart.`;
         setError(message);
         throw new Error(message);
       }
