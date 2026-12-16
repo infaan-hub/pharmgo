@@ -4,6 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useNotifications } from "@/components/notifications/notifications-provider";
+import { openNotificationsSheet } from "@/components/notifications/notifications-menu";
 import {
   BarcodeIcon,
   BellIcon,
@@ -39,6 +41,7 @@ type NavItem = {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   exact?: boolean;
   badge?: "cart";
+  action?: "notifications";
 };
 
 type NavSection = { title: string; items: NavItem[] };
@@ -75,6 +78,12 @@ const NAV_SECTIONS: NavSection[] = [
   {
     title: "System",
     items: [
+      {
+        href: "#notifications",
+        label: "Notifications",
+        icon: BellIcon,
+        action: "notifications",
+      },
       { href: "/reports", label: "Reports", icon: ChartIcon },
       { href: "/notification", label: "Notification Tests", icon: BellIcon },
       { href: "/manager/setting", label: "Pharmacy Settings", icon: SettingsIcon },
@@ -109,6 +118,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { unreadCount } = useNotifications();
   const [cartCount, setCartCount] = React.useState(0);
   const role = normalizeRole(user?.role);
   const isAdmin = isAdminRole(role);
@@ -129,10 +139,14 @@ export function Sidebar({
     ...section,
     items: section.items
       .filter((item) => {
+        if (item.action === "notifications") return Boolean(user);
         if (item.href === "/manager/setting") return role === "manager";
         return canAccessPath(role, item.href);
       })
-      .map((item) => ({ ...item, href: portalHref(role, item.href) })),
+      .map((item) => ({
+        ...item,
+        href: item.action ? item.href : portalHref(role, item.href),
+      })),
   })).filter((section) => section.items.length > 0);
 
   const portalSubtitle = isAdmin
@@ -197,16 +211,11 @@ export function Sidebar({
                   {section.title}
                 </p>
                 {section.items.map((item) => {
-                  const active = isActive(item, pathname);
+                  const active =
+                    item.action === "notifications" ? false : isActive(item, pathname);
                   const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={onNavigate}
-                      aria-current={active ? "page" : undefined}
-                      className="group relative flex items-center py-1.5 text-[13px] font-medium transition-colors"
-                    >
+                  const content = (
+                    <>
                       <span className="relative flex w-[60px] shrink-0 items-center justify-center">
                         <span
                           className={cn(
@@ -234,6 +243,11 @@ export function Sidebar({
                       >
                         {item.label}
                       </span>
+                      {item.action === "notifications" && unreadCount > 0 ? (
+                        <span className="mr-1 rounded-full bg-danger px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                          {unreadCount > 9 ? "9+" : unreadCount}
+                        </span>
+                      ) : null}
                       {item.badge === "cart" && cartCount > 0 ? (
                         <span
                           className={cn(
@@ -244,6 +258,33 @@ export function Sidebar({
                           {cartCount}
                         </span>
                       ) : null}
+                    </>
+                  );
+                  const itemClassName =
+                    "group relative flex w-full items-center py-1.5 text-left text-[13px] font-medium transition-colors";
+
+                  return item.action === "notifications" ? (
+                    <button
+                      key={item.href}
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        openNotificationsSheet();
+                        onNavigate?.();
+                      }}
+                      className={itemClassName}
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={itemClassName}
+                    >
+                      {content}
                     </Link>
                   );
                 })}
