@@ -17,6 +17,7 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { CameraIcon } from "@/components/ui/icons";
+import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { useToast } from "@/components/ui/toast";
 import {
   appendImageFile,
@@ -62,6 +63,7 @@ export default function NewMedicinePage() {
   });
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [scanBatchOpen, setScanBatchOpen] = React.useState(false);
   const [photoFile, setPhotoFile] = React.useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
   const photoInputRef = React.useRef<HTMLInputElement>(null);
@@ -92,6 +94,12 @@ export default function NewMedicinePage() {
 
   const set = (patch: Partial<typeof form>) =>
     setForm((prev) => ({ ...prev, ...patch }));
+
+  const useScannedBatchNumber = (code: string) => {
+    set({ batch_no: code });
+    setScanBatchOpen(false);
+    toast("Scanned barcode filled as the batch number.");
+  };
 
   const unitSelected = form.unit_of_measure !== "";
   const pieceUnit =
@@ -412,17 +420,23 @@ export default function NewMedicinePage() {
                   </Field>
                 </div>
                 <Button
+                  type="button"
                   size="sm"
                   variant="ghost"
-                  onClick={() =>
-                    router.push(
-                      portalHref(user?.role, "/medicines/new/sku"),
-                    )
-                  }
+                  onClick={() => setScanBatchOpen((open) => !open)}
                 >
-                  scan
+                  Scan barcode
                 </Button>
               </div>
+              {scanBatchOpen ? (
+                <div className="rounded-xl border border-white/10 bg-black/20 p-3 sm:col-span-2">
+                  <BarcodeCameraScanner
+                    title="Scan a batch barcode"
+                    onScan={useScannedBatchNumber}
+                    onClose={() => setScanBatchOpen(false)}
+                  />
+                </div>
+              ) : null}
 
               <Field labelTone="muted" label="Expiry date">
                 <Input

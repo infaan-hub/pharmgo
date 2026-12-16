@@ -49,6 +49,7 @@ export default function MedicineDetailPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [scanBatchOpen, setScanBatchOpen] = React.useState(false);
+  const [scanStockBatchOpen, setScanStockBatchOpen] = React.useState(false);
 
   const [form, setForm] = React.useState({
     name: "",
@@ -77,31 +78,16 @@ export default function MedicineDetailPage() {
 
   const imageInputRef = React.useRef<HTMLInputElement>(null);
 
-  const scanBatchSku = async (code: string) => {
-    try {
-      const found = await apiGet<{
-        medicine: { id: string };
-        batchNo: string | null;
-        expiryDate: string | null;
-      }>(`/api/barcodes/lookup/?barcode=${encodeURIComponent(code)}`, {
-        bypassCache: true,
-      });
-      if (found.medicine.id !== params.id) {
-        throw new Error("That SKU belongs to a different medicine.");
-      }
-      if (!found.batchNo?.trim() || !found.expiryDate) {
-        throw new Error("That SKU has no batch number and expiry date.");
-      }
-      set({
-        batch_no: found.batchNo,
-        expiry_date: found.expiryDate.slice(0, 10),
-      });
-      setScanBatchOpen(false);
-      toast("Batch number and expiry filled from SKU.");
-    } catch (err) {
-      toast(errorMessage(err), "error");
-      throw err;
-    }
+  const scanBatchNumber = (code: string) => {
+    set({ batch_no: code });
+    setScanBatchOpen(false);
+    toast("Scanned barcode filled as the batch number.");
+  };
+
+  const scanStockBatchNumber = (code: string) => {
+    setStockForm((prev) => ({ ...prev, batch_no: code }));
+    setScanStockBatchOpen(false);
+    toast("Scanned barcode filled as the batch number.");
   };
 
   const { data: categories } = useCategories();
@@ -221,8 +207,10 @@ export default function MedicineDetailPage() {
         ...p,
         total_packages: "0",
         add_stock: "0",
+        batch_no: "",
         expiry_date: "",
       }));
+      setScanStockBatchOpen(false);
       await load();
     } catch (err) {
       toast(errorMessage(err), "error");
@@ -450,14 +438,13 @@ export default function MedicineDetailPage() {
                       className="h-7 px-2 text-[11px]"
                       onClick={() => setScanBatchOpen((open) => !open)}
                     >
-                      <BarcodeIcon size={13} /> Scan SKU (optional)
+                      <BarcodeIcon size={13} /> Scan batch barcode
                     </Button>
                     {scanBatchOpen ? (
                       <div className="rounded-xl border border-white/10 bg-black/20 p-3">
                         <BarcodeCameraScanner
-                          title="Scan a SKU with batch details"
-                          continuous
-                          onScan={scanBatchSku}
+                          title="Scan a batch barcode"
+                          onScan={scanBatchNumber}
                           onClose={() => setScanBatchOpen(false)}
                         />
                       </div>
@@ -623,14 +610,21 @@ export default function MedicineDetailPage() {
                         size="sm"
                         variant="ghost"
                         onClick={() =>
-                          router.push(
-                            portalHref(user?.role, "/medicines/new/sku"),
-                          )
+                          setScanStockBatchOpen((open) => !open)
                         }
                       >
-                        scan
+                        Scan barcode
                       </Button>
                     </div>
+                    {scanStockBatchOpen ? (
+                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                        <BarcodeCameraScanner
+                          title="Scan a batch barcode for this stock"
+                          onScan={scanStockBatchNumber}
+                          onClose={() => setScanStockBatchOpen(false)}
+                        />
+                      </div>
+                    ) : null}
                     <Field labelTone="muted" label="Expiry date">
                       <Input
                         type="date"
