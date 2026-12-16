@@ -77,7 +77,7 @@ export default function ReportsPage() {
   const z = report?.z_report;
 
   return (
-    <div className="mx-auto w-full max-w-[1360px] space-y-5 print:text-black">
+    <div className="report-zoom-panel mobile-zoom-panel mx-auto w-full max-w-[1360px] space-y-5 print:text-black">
       <PageHeader
         eyebrow="Reports"
         title="Z-Report & profit"
