@@ -22,17 +22,20 @@ export class CatalogError extends Error {
 }
 
 type MedicineRow = Omit<
-  Prisma.MedicineGetPayload<{
-    include: { category: true; pharmacy: true };
-  }>,
+  Prisma.MedicineGetPayload<Prisma.MedicineDefaultArgs>,
   "imageData"
-> & { imageData?: Uint8Array | null };
+> & {
+  imageData?: Uint8Array | null;
+  category?: { id: bigint; name: string } | null;
+  pharmacy?: { name: string } | null;
+};
 
 export function medicineDTO(m: MedicineRow) {
   const hasImage = Boolean(
     (m.imageData && m.imageData.length > 0) ||
       m.imageName ||
-      m.imageContentType,
+      m.imageContentType ||
+      m.image,
   );
   return {
     id: m.id.toString(),

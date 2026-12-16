@@ -6,6 +6,12 @@ import { routeError } from "@/lib/route-error";
 import { requireExplorerForMedia, requireProductManager } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
 import { imageResponse, parseUploadedImage } from "@/lib/media";
+import {
+  createImageETag,
+  imageNotModifiedResponse,
+  PRIVATE_IMAGE_CACHE_CONTROL,
+} from "@/lib/image-cache";
+import { recordAuditLog } from "@/lib/audit";
 import { CatalogError, medicineDTO, requireAccessibleMedicine } from "@/services/catalog";
 import { withRls } from "@/lib/rls";
 
@@ -23,18 +29,35 @@ async function handleGET(
     const { id } = await params;
     const medicineId = parseId(id);
     if (!medicineId) return json({ detail: "Medicine not found." }, { status: 404 });
-    await requireAccessibleMedicine(guard.user, medicineId);
-    const row = await prisma.medicine.findUnique({
-      where: { id: medicineId },
-      select: { imageData: true, imageContentType: true, pharmacyId: true },
-    });
-    if (!row?.imageData)
+    const medicine = await requireAccessibleMedicine(guard.user, medicineId);
+    if (!medicine.imageName && !medicine.imageContentType)
       return json({ detail: "No medicine image." }, { status: 404 });
-    return imageResponse(
-      row.imageData,
-      row.imageContentType,
-      "private, no-store, max-age=0",
+    const contentType = medicine.imageContentType || "application/octet-stream";
+    const etag = createImageETag(
+      medicine.id.toString(),
+      medicine.updatedAt,
+      contentType,
     );
+    const notModified = imageNotModifiedResponse(
+      request,
+      etag,
+      PRIVATE_IMAGE_CACHE_CONTROL,
+    );
+    if (notModified) return notModified;
+
+    const image = await prisma.medicine.findUnique({
+      where: { id: medicineId },
+      select: { imageData: true },
+    });
+    if (!image?.imageData)
+      return json({ detail: "No medicine image." }, { status: 404 });
+    const response = imageResponse(
+      image.imageData,
+      contentType,
+      PRIVATE_IMAGE_CACHE_CONTROL,
+    );
+    response.headers.set("ETag", etag);
+    return response;
   } catch (err) {
     if (err instanceof CatalogError)
       return json({ detail: err.message }, { status: err.status });
@@ -62,7 +85,14 @@ async function handlePOST(
         imageContentType: image.contentType,
       },
       include: { category: true, pharmacy: true },
-      omit: { imageData: true },
+    });
+    await recordAuditLog({
+      actorId: guard.user.id,
+      action: "MEDICINE_IMAGE_UPDATED",
+      entityType: "MEDICINE",
+      entityId: medicineId.toString(),
+      summary: `Photo updated for medicine "${row.name}" by ${guard.user.fullName || guard.user.username}.`,
+      metadata: { image_name: image.name, content_type: image.contentType },
     });
     return json(medicineDTO(row));
   } catch (err) {
@@ -87,7 +117,13 @@ async function handleDELETE(
       where: { id: medicineId },
       data: { imageData: null, imageName: "", imageContentType: "" },
       include: { category: true, pharmacy: true },
-      omit: { imageData: true },
+    });
+    await recordAuditLog({
+      actorId: guard.user.id,
+      action: "MEDICINE_IMAGE_REMOVED",
+      entityType: "MEDICINE",
+      entityId: medicineId.toString(),
+      summary: `Photo removed from medicine "${row.name}" by ${guard.user.fullName || guard.user.username}.`,
     });
     return json(medicineDTO(row));
   } catch (err) {

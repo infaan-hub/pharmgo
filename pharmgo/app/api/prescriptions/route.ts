@@ -83,7 +83,7 @@ async function handlePOST(request: NextRequest) {
         body.image !== "";
       if (imageWasProvided && !decoded) {
         return json(
-          { detail: "The prescription image is invalid or larger than 4 MB." },
+          { detail: "The prescription image is invalid or larger than 5 MB." },
           { status: 400 },
         );
       }
@@ -101,11 +101,6 @@ async function handlePOST(request: NextRequest) {
         : undefined;
     }
     const row = await createPrescription(guard.user, {
-      image: imageData
-        ? null
-        : typeof body.image === "string"
-          ? body.image
-          : null,
       file: typeof body.file === "string" ? body.file : null,
       imageData,
       imageName,

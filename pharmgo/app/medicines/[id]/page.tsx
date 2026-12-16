@@ -22,7 +22,11 @@ import { BarcodeIcon, PrinterIcon } from "@/components/ui/icons";
 import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
-import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
+import {
+  appendImageFile,
+  IMAGE_ACCEPT,
+  validateImageFile,
+} from "@/lib/image-upload";
 import type { Medicine, MedicineBarcodeLabel } from "@/types/api";
 
 const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
@@ -247,9 +251,9 @@ export default function MedicineDetailPage() {
       event.target.value = "";
       return;
     }
-    const fd = new FormData();
-    fd.append("file", file);
     try {
+      const fd = new FormData();
+      await appendImageFile(fd, file);
       await apiUpload(`/api/medicines/${params.id}/image/`, fd);
       toast("Photo updated.");
       await load();
@@ -514,7 +518,7 @@ export default function MedicineDetailPage() {
                     ) : (
                       <p className="text-sm font-semibold text-foreground">Medicine photo</p>
                     )}
-                    <p className="mt-1 text-[11px] text-faint">PNG, JPEG, WEBP or GIF up to 4 MB.</p>
+                    <p className="mt-1 text-[11px] text-faint">PNG, JPEG, WEBP or GIF up to 5 MB.</p>
                   </div>
                 </div>
 

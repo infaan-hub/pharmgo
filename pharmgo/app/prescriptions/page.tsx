@@ -26,7 +26,11 @@ import { normalizeRole } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
 import type { Paginated, PrescriptionDTO } from "@/types/api";
 import { cn } from "@/lib/utils";
-import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
+import {
+  appendImageFile,
+  IMAGE_ACCEPT,
+  validateImageFile,
+} from "@/lib/image-upload";
 
 export default function PrescriptionsPage() {
   const { user } = useAuth();
@@ -42,8 +46,6 @@ export default function PrescriptionsPage() {
   const [patientName, setPatientName] = React.useState("");
   const [patientPhone, setPatientPhone] = React.useState("");
   const [file, setFile] = React.useState<File | null>(null);
-  const [filePreview, setFilePreview] = React.useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = React.useState(false);
   const [linkSearch, setLinkSearch] = React.useState("");
   const [linkedIds, setLinkedIds] = React.useState<string[]>([]);
@@ -56,16 +58,6 @@ export default function PrescriptionsPage() {
   const [notesById, setNotesById] = React.useState<Record<string, string>>({});
   const [linkById, setLinkById] = React.useState<Record<string, string[]>>({});
   const [busyId, setBusyId] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!file) {
-      setFilePreview(null);
-      return;
-    }
-    const preview = URL.createObjectURL(file);
-    setFilePreview(preview);
-    return () => URL.revokeObjectURL(preview);
-  }, [file]);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -91,20 +83,19 @@ export default function PrescriptionsPage() {
   const upload = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!file) {
-      toast("Choose a prescription image first.", "error");
+      toast("Choose a prescription photo first.", "error");
       return;
     }
     setUploading(true);
     try {
       const form = new FormData();
-      form.append("file", file);
+      await appendImageFile(form, file);
       if (patientName.trim()) form.append("patient_name", patientName.trim());
       if (patientPhone.trim()) form.append("patient_phone", patientPhone.trim());
       linkedIds.forEach((id) => form.append("linked_medicine_ids", id));
       await apiUpload("/api/prescriptions/", form);
       toast("Prescription uploaded — awaiting pharmacist review.");
       setFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
       setPatientName("");
       setPatientPhone("");
       setLinkedIds([]);
@@ -190,10 +181,9 @@ export default function PrescriptionsPage() {
               <Field
                 labelTone="muted"
                 label="Prescription image *"
-                hint="PNG, JPEG, WEBP or GIF · up to 4 MB."
+                hint="PNG, JPEG, WEBP or GIF · up to 5 MB."
               >
                 <Input
-                  ref={fileInputRef}
                   type="file"
                   accept={IMAGE_ACCEPT}
                   onChange={(e) => {
@@ -212,20 +202,6 @@ export default function PrescriptionsPage() {
                   required
                 />
               </Field>
-              {file && filePreview ? (
-                <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={filePreview}
-                    alt="Selected prescription preview"
-                    className="h-16 w-16 shrink-0 rounded-lg object-cover"
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
-                    <p className="text-xs text-faint">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
-                  </div>
-                </div>
-              ) : null}
               <Field labelTone="muted" label="Link medicines (optional)" hint="Search and tick the medicines this prescription covers.">
                 <Input
                   value={linkSearch}
@@ -324,8 +300,6 @@ export default function PrescriptionsPage() {
                       <a href={p.image_url} target="_blank" rel="noreferrer">
                         <Button size="sm" variant="secondary">View scan</Button>
                       </a>
-                    ) : p.image ? (
-                      <span className="text-xs text-faint">Scan on file ({p.file ?? "upload"})</span>
                     ) : null}
                     <button
                       type="button"

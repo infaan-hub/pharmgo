@@ -31,8 +31,11 @@ import { formatBusinessDateTime } from "@/lib/format";
 import { roleLabel } from "@/lib/auth/roles";
 import { StoreGateway } from "@/components/store/store-gateway";
 import { useToast } from "@/components/ui/toast";
+import {
+  appendImageFile,
+  IMAGE_ACCEPT,
+} from "@/lib/image-upload";
 import type { Paginated, Pharmacy, StaffUser } from "@/types/api";
-import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 
 function toDateInput(iso: string | null): string {
   return iso ? iso.slice(0, 10) : "";
@@ -157,15 +160,9 @@ export default function PharmacyManagePage() {
     const file = event.target.files?.[0];
     if (!file) return;
     const input = event.currentTarget;
-    const problem = validateImageFile(file);
-    if (problem) {
-      toast(problem, "error");
-      input.value = "";
-      return;
-    }
-    const fd = new FormData();
-    fd.append("file", file);
     try {
+      const fd = new FormData();
+      await appendImageFile(fd, file);
       await apiUpload(`/api/admin/pharmacies/${params.id}/image/`, fd);
       toast("Pharmacy photo updated.");
       await load();

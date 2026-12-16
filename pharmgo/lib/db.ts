@@ -34,6 +34,12 @@ export const basePrisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    omit: {
+      user: { profileImageData: true },
+      pharmacy: { imageData: true },
+      medicine: { imageData: true },
+      prescription: { imageData: true, image: true },
+    },
   });
 
 export const rlsStorage =

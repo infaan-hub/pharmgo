@@ -18,7 +18,11 @@ import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { CameraIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
-import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
+import {
+  appendImageFile,
+  IMAGE_ACCEPT,
+  validateImageFile,
+} from "@/lib/image-upload";
 import type { Pharmacy } from "@/types/api";
 
 const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
@@ -129,7 +133,7 @@ export default function NewMedicinePage() {
       const created = await apiPost<{ id: string }>("/api/medicines/", payload);
       if (photoFile) {
         const fd = new FormData();
-        fd.append("file", photoFile);
+        await appendImageFile(fd, photoFile);
         let imageError: string | null = null;
         try {
           await apiUpload(`/api/medicines/${created.id}/image/`, fd);
@@ -481,7 +485,7 @@ export default function NewMedicinePage() {
                   {photoFile ? "Change photo" : "Add photo"}
                 </Button>
                 <p className="mt-1 text-[11px] text-faint">
-                  PNG, JPEG, WEBP or GIF up to 4 MB.
+                  PNG, JPEG, WEBP or GIF up to 5 MB.
                 </p>
               </div>
             </div>

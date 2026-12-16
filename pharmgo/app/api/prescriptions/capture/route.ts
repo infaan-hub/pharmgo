@@ -39,7 +39,10 @@ async function handlePOST(request: NextRequest) {
       linkedMedicineIds = form
         .getAll("linked_medicine_ids")
         .filter((value): value is string => typeof value === "string");
-      body = {};
+      body = {
+        statement: form.get("statement"),
+        agreed: form.get("agreed") === "true",
+      };
     } else {
       body = (await request.json().catch(() => null)) as Record<
         string,
@@ -58,12 +61,11 @@ async function handlePOST(request: NextRequest) {
       linkedMedicineIds = Array.isArray(linkedRaw)
         ? linkedRaw.map(String)
         : [];
-
       const imageRaw = typeof body.image === "string" ? body.image.trim() : "";
       const decoded = imageRaw ? decodeBase64Image(imageRaw) : null;
       if (imageRaw && !decoded) {
         return json(
-          { detail: "The prescription image is invalid or larger than 4 MB." },
+          { detail: "The prescription image is invalid or larger than 5 MB." },
           { status: 400 },
         );
       }

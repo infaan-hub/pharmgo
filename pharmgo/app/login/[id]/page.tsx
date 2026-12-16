@@ -17,7 +17,6 @@ async function loadPharmacy(id: string) {
         phone: true,
         imageName: true,
         imageContentType: true,
-        imageData: true,
         updatedAt: true,
       },
     });
@@ -39,7 +38,8 @@ export async function generateMetadata({
   const description = [pharmacy.location, pharmacy.phone]
     .filter(Boolean)
     .join(" · ");
-  const imageUrl = pharmacy.imageData
+  const hasImage = Boolean(pharmacy.imageName || pharmacy.imageContentType);
+  const imageUrl = hasImage
     ? `${env.publicUrl}/api/pharmacies/${pharmacy.id.toString()}/image`
     : `${env.publicUrl}/icon-512.png`;
   const url = `${env.publicUrl}/login/${pharmacy.id.toString()}`;
@@ -82,7 +82,7 @@ export default async function PharmacyLoginPage({
               name: pharmacy.name,
               location: pharmacy.location,
               phone: pharmacy.phone,
-              image_url: pharmacy.imageData
+              image_url: pharmacy.imageName || pharmacy.imageContentType
                 ? `/api/pharmacies/${pharmacy.id.toString()}/image?v=${pharmacy.updatedAt.getTime()}`
                 : null,
             }

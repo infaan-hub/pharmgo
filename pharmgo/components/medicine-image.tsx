@@ -20,7 +20,6 @@ async function fetchProtectedImage(src: string): Promise<Blob> {
     fetch(src, {
       headers: { Authorization: `Bearer ${accessToken}` },
       credentials: "include",
-      cache: "no-store",
     });
 
   let response = await request(token);

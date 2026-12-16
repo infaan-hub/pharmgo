@@ -6,6 +6,12 @@ import { routeError } from "@/lib/route-error";
 import { requireProductManagerForMedia } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
 import { imageResponse } from "@/lib/media";
+import {
+  createImageETag,
+  imageNotModifiedResponse,
+  SENSITIVE_IMAGE_CACHE_CONTROL,
+} from "@/lib/image-cache";
+import { normalizeRole } from "@/lib/auth/roles";
 import { withRls } from "@/lib/rls";
 
 async function handleGET(
@@ -20,22 +26,54 @@ async function handleGET(
       return json({ detail: "Prescription not found." }, { status: 404 });
     const row = await prisma.prescription.findUnique({
       where: { id: BigInt(id) },
-      select: { imageData: true, imageContentType: true, pharmacyId: true, image: true },
+      select: {
+        id: true,
+        updatedAt: true,
+        imageName: true,
+        imageContentType: true,
+        pharmacyId: true,
+        userId: true,
+      },
     });
     if (!row) return json({ detail: "Prescription not found." }, { status: 404 });
-    if (!guard.user.pharmacyId && guard.user.role !== "admin") {
-      // staff without pharmacy: only own uploads
+    if (
+      normalizeRole(guard.user.role) !== "admin" &&
+      (guard.user.pharmacyId
+        ? row.pharmacyId !== guard.user.pharmacyId
+        : row.userId !== guard.user.id)
+    ) {
+      return json({ detail: "Prescription not found." }, { status: 404 });
     }
-    if (row.imageData) {
-      return imageResponse(row.imageData, row.imageContentType);
+    if (!row.imageName && !row.imageContentType) {
+      return json({ detail: "No prescription image." }, { status: 404 });
     }
-    if (row.image && row.image.startsWith("data:")) {
-      const comma = row.image.indexOf(",");
-      const b64 = comma >= 0 ? row.image.slice(comma + 1) : row.image;
-      const ct = /^data:([^;]+);/.exec(row.image)?.[1] ?? "image/png";
-      return imageResponse(Buffer.from(b64, "base64"), ct);
+    const contentType = row.imageContentType || "application/octet-stream";
+    const etag = createImageETag(
+      row.id.toString(),
+      row.updatedAt,
+      contentType,
+    );
+    const notModified = imageNotModifiedResponse(
+      request,
+      etag,
+      SENSITIVE_IMAGE_CACHE_CONTROL,
+    );
+    if (notModified) return notModified;
+
+    const image = await prisma.prescription.findUnique({
+      where: { id: row.id },
+      select: { imageData: true },
+    });
+    if (!image?.imageData) {
+      return json({ detail: "No prescription image." }, { status: 404 });
     }
-    return json({ detail: "No prescription image." }, { status: 404 });
+    const response = imageResponse(
+      image.imageData,
+      contentType,
+      SENSITIVE_IMAGE_CACHE_CONTROL,
+    );
+    response.headers.set("ETag", etag);
+    return response;
   } catch (err) {
     return routeError(err);
   }

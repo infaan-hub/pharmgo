@@ -5,6 +5,7 @@ import { json } from "@/lib/http";
 import { routeError } from "@/lib/route-error";
 import { requireAdmin } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
+import { recordAuditLog } from "@/lib/audit";
 import { parseUploadedImage } from "@/lib/media";
 import { serializePharmacy } from "@/services/pharmacy.service";
 import { withRls } from "@/lib/rls";
@@ -32,6 +33,14 @@ async function handlePOST(
         imageContentType: image.contentType,
       },
     });
+    await recordAuditLog({
+      actorId: guard.user.id,
+      action: "PHARMACY_IMAGE_UPDATED",
+      entityType: "PHARMACY",
+      entityId: row.id.toString(),
+      summary: `Photo updated for pharmacy "${row.name}" by ${guard.user.fullName || guard.user.username}.`,
+      metadata: { image_name: image.name, content_type: image.contentType },
+    });
     return json(serializePharmacy(row));
   } catch (err) {
     return routeError(err);
@@ -51,6 +60,13 @@ async function handleDELETE(
     const row = await prisma.pharmacy.update({
       where: { id: pharmacyId },
       data: { imageData: null, imageName: "", imageContentType: "" },
+    });
+    await recordAuditLog({
+      actorId: guard.user.id,
+      action: "PHARMACY_IMAGE_REMOVED",
+      entityType: "PHARMACY",
+      entityId: row.id.toString(),
+      summary: `Photo removed from pharmacy "${row.name}" by ${guard.user.fullName || guard.user.username}.`,
     });
     return json(serializePharmacy(row));
   } catch (err) {

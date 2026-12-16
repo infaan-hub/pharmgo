@@ -19,6 +19,7 @@ import {
   ClipboardIcon,
 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { appendImageFile } from "@/lib/image-upload";
 import type { PrescriptionDTO } from "@/types/api";
 
 type CaptureMode = "camera" | "statement";
@@ -145,8 +146,8 @@ function RxCapturePanel({
       setError("Choose a PNG, JPEG, WEBP, or GIF image.");
       return;
     }
-    if (file.size > 4 * 1024 * 1024) {
-      setError("Image is larger than 4 MB.");
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image is larger than 5 MB.");
       return;
     }
     const reader = new FileReader();
@@ -170,11 +171,17 @@ function RxCapturePanel({
       if (typeof image === "string" && image) {
         const blob = await (await fetch(image)).blob();
         const form = new FormData();
-        form.append("file", blob, "prescription-image");
+        await appendImageFile(
+          form,
+          new File([blob], "prescription-capture.jpg", { type: blob.type }),
+        );
         rxItems.forEach((item) =>
           form.append("linked_medicine_ids", item.id),
         );
-        dto = await apiUpload("/api/prescriptions/capture/", form);
+        dto = await apiUpload<PrescriptionDTO>(
+          "/api/prescriptions/capture/",
+          form,
+        );
       } else {
         dto = await apiPost<PrescriptionDTO>("/api/prescriptions/capture/", {
           ...payload,

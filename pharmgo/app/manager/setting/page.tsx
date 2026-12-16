@@ -4,7 +4,7 @@
 // subscription window, staff roster, gateway card. Name is admin-only.
 
 import * as React from "react";
-import { apiDelete, apiGet, apiPatch, apiUpload, errorMessage } from "@/lib/api";
+import { apiGet, apiPatch, apiUpload, errorMessage } from "@/lib/api";
 import { subscriptionStatus } from "@/lib/subscription";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,8 +17,11 @@ import { formatBusinessDate } from "@/lib/format";
 import { roleLabel } from "@/lib/auth/roles";
 import { StoreGateway } from "@/components/store/store-gateway";
 import { useToast } from "@/components/ui/toast";
+import {
+  appendImageFile,
+  IMAGE_ACCEPT,
+} from "@/lib/image-upload";
 import type { Pharmacy, StaffUser } from "@/types/api";
-import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 
 export default function ManagerSettingPage() {
   const toast = useToast();
@@ -75,15 +78,9 @@ export default function ManagerSettingPage() {
     const file = event.target.files?.[0];
     if (!file) return;
     const input = event.currentTarget;
-    const problem = validateImageFile(file);
-    if (problem) {
-      toast(problem, "error");
-      input.value = "";
-      return;
-    }
-    const fd = new FormData();
-    fd.append("file", file);
     try {
+      const fd = new FormData();
+      await appendImageFile(fd, file);
       await apiUpload("/api/pharmacies/me/image/", fd);
       toast("Pharmacy photo updated.");
       await load();
@@ -96,11 +93,18 @@ export default function ManagerSettingPage() {
 
   const removeImage = async () => {
     try {
-      await apiDelete("/api/pharmacies/me/image/");
+      const res = await fetch("/api/pharmacies/me/image/", {
+        method: "DELETE",
+        credentials: "include",
+        headers: {
+          Authorization: `Bearer ${sessionStorage.getItem("pharmgo_access_token") ?? ""}`,
+        },
+      });
+      if (!res.ok) throw new Error("Removal failed.");
       toast("Pharmacy photo removed.");
       await load();
-    } catch (err) {
-      toast(errorMessage(err), "error");
+    } catch {
+      toast("Photo removal failed. Please retry.", "error");
     }
   };
 

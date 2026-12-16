@@ -20,22 +20,22 @@ export class PrescriptionError extends Error {
   }
 }
 
-type PrescriptionRow = Prisma.PrescriptionGetPayload<{
-  include: {
-    linkedMedicines: { select: { id: true; name: true } };
-    user: { select: { fullName: true; username: true } };
-  };
-}>;
+type PrescriptionRow = Omit<
+  Prisma.PrescriptionGetPayload<{
+    include: {
+      linkedMedicines: { select: { id: true; name: true } };
+      user: { select: { fullName: true; username: true } };
+    };
+  }>,
+  "imageData" | "image"
+> & { imageData?: Uint8Array | null };
 
-type PrescriptionDTOInput = Omit<PrescriptionRow, "imageData"> & {
-  imageData?: PrescriptionRow["imageData"];
-};
-
-export function prescriptionDTO(p: PrescriptionDTOInput) {
-  const hasLegacyImage = typeof p.image === "string" && p.image.startsWith("data:");
-  const hasImageData = Boolean(p.imageData && p.imageData.length > 0);
-  const hasImage =
-    hasImageData || Boolean(p.imageName || p.imageContentType) || hasLegacyImage;
+export function prescriptionDTO(p: PrescriptionRow) {
+  const hasImage = Boolean(
+    p.imageName ||
+      p.imageContentType ||
+      (p.imageData && p.imageData.length > 0),
+  );
   return {
     id: p.id.toString(),
     pharmacy_id: p.pharmacyId?.toString() ?? null,
@@ -43,7 +43,7 @@ export function prescriptionDTO(p: PrescriptionDTOInput) {
     patient_phone: p.patientPhone,
     uploaded_by: p.userId.toString(),
     uploaded_by_name: p.user.fullName || p.user.username,
-    image: hasLegacyImage ? null : p.image,
+    image: null,
     file: p.file,
     image_available: hasImage,
     image_url: hasImage
@@ -100,7 +100,7 @@ export async function listPrescriptions(
       skip: pagination.skip,
       take: pagination.pageSize,
       include,
-      omit: { imageData: true },
+      omit: { imageData: true, image: true },
     }),
   ]);
   return pageEnvelope(
@@ -113,7 +113,6 @@ export async function listPrescriptions(
 }
 
 export interface CreatePrescriptionInput {
-  image?: string | null;
   file?: string | null;
   imageData?: Uint8Array | null;
   imageName?: string;
@@ -137,7 +136,7 @@ export async function createPrescription(
       pharmacyId: user.pharmacyId,
       patientName: input.patientName?.trim() ?? "",
       patientPhone: input.patientPhone?.trim() ?? "",
-      image: input.image ?? null,
+      image: null,
       file: input.file ?? null,
       imageData: input.imageData ? Uint8Array.from(input.imageData) : null,
       imageName: input.imageName ?? "",

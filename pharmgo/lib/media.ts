@@ -1,10 +1,11 @@
 /** Uploaded-image handling: validate type/size, keep bytes in Postgres. */
 
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const ALLOWED_IMAGE_TYPES = new Set([
   "image/png",
   "image/jpeg",
+  "image/jpg",
   "image/webp",
   "image/gif",
 ]);
@@ -25,29 +26,6 @@ export class MediaError extends Error {
   }
 }
 
-export async function parseUploadedImageFile(
-  value: FormDataEntryValue | null,
-  field = "file",
-): Promise<UploadedImage> {
-  if (!(value instanceof File)) {
-    throw new MediaError(`Missing "${field}" file in the upload.`);
-  }
-  if (value.size === 0) {
-    throw new MediaError("The selected image file is empty.");
-  }
-  if (!ALLOWED_IMAGE_TYPES.has(value.type)) {
-    throw new MediaError("Only PNG, JPEG, WEBP, or GIF images are supported.");
-  }
-  if (value.size > MAX_IMAGE_BYTES) {
-    throw new MediaError("Image is larger than 4 MB.");
-  }
-  return {
-    data: new Uint8Array(await value.arrayBuffer()),
-    name: value.name.slice(0, 255),
-    contentType: value.type,
-  };
-}
-
 /** Parse a multipart/form-data request carrying one image file field. */
 export async function parseUploadedImage(
   request: Request,
@@ -58,6 +36,32 @@ export async function parseUploadedImage(
     throw new MediaError("Expected a multipart form upload.");
   }
   return parseUploadedImageFile(form.get(field), field);
+}
+
+export async function parseUploadedImageFile(
+  value: FormDataEntryValue | null,
+  field = "file",
+): Promise<UploadedImage> {
+  if (!(value instanceof File)) {
+    throw new MediaError(`Missing "${field}" file in the upload.`);
+  }
+  const file = value;
+  if (file.size === 0) {
+    throw new MediaError("The selected image file is empty.");
+  }
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    throw new MediaError("Only PNG, JPEG, WEBP, or GIF images are supported.");
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new MediaError("Image is larger than 5 MB.");
+  }
+  const data = new Uint8Array(await file.arrayBuffer());
+  const contentType = file.type === "image/jpg" ? "image/jpeg" : file.type;
+  return {
+    data,
+    name: file.name.replace(/[\\/\u0000-\u001f\u007f]/g, "_").slice(0, 255) || "image",
+    contentType,
+  };
 }
 
 /** Decode a base64 data-URL (or raw base64) image payload, when valid. */
@@ -71,10 +75,15 @@ export function decodeBase64Image(value: unknown): UploadedImage | null {
   if (!ALLOWED_IMAGE_TYPES.has(contentType)) return null;
   try {
     const bytes = Buffer.from(base64, "base64");
-    const data = new Uint8Array(new ArrayBuffer(bytes.length));
-    data.set(bytes);
-    if (data.length === 0 || data.length > MAX_IMAGE_BYTES) return null;
-    return { data, name: "image", contentType };
+    if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return null;
+    const data = new Uint8Array(bytes);
+    const normalizedContentType =
+      contentType === "image/jpg" ? "image/jpeg" : contentType;
+    return {
+      data,
+      name: "image",
+      contentType: normalizedContentType,
+    };
   } catch {
     return null;
   }
@@ -90,6 +99,7 @@ export function imageResponse(
     headers: {
       "Content-Type": contentType || "application/octet-stream",
       "Cache-Control": cacheControl,
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

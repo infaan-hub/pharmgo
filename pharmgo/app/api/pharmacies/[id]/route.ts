@@ -24,7 +24,6 @@ export async function GET(
         phone: true,
         imageName: true,
         imageContentType: true,
-        imageData: true,
         updatedAt: true,
       },
     });

@@ -111,7 +111,7 @@ export function toAuthUserDTO(user: {
   const hasProfileImage = Boolean(
     user.profileImageName ||
       user.profileImageContentType ||
-      user.profileImageData,
+      (user.profileImageData && user.profileImageData.length > 0),
   );
   const versionTs = user.updatedAt
     ? user.updatedAt.getTime()

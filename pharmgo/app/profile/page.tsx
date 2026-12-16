@@ -21,8 +21,11 @@ import { Input } from "@/components/ui/input";
 import { formatBusinessDate } from "@/lib/format";
 import { roleLabel } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
+import {
+  appendImageFile,
+  IMAGE_ACCEPT,
+} from "@/lib/image-upload";
 import type { Pharmacy } from "@/types/api";
-import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 
 export default function ProfilePage() {
   const { user, refreshUser, logout } = useAuth();
@@ -119,15 +122,9 @@ export default function ProfilePage() {
     const file = event.target.files?.[0];
     if (!file) return;
     const input = event.currentTarget;
-    const problem = validateImageFile(file);
-    if (problem) {
-      toast(problem, "error");
-      input.value = "";
-      return;
-    }
-    const fd = new FormData();
-    fd.append("file", file);
     try {
+      const fd = new FormData();
+      await appendImageFile(fd, file);
       await apiUpload("/api/auth/me/image/", fd);
       await fetchMe().catch(() => undefined);
       await refreshUser();

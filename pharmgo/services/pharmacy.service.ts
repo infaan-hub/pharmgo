@@ -111,7 +111,7 @@ export function serializePharmacy(
     licenceExpiryDate: Date | null;
     imageName: string;
     imageContentType: string;
-    imageData: Uint8Array | Buffer | null;
+    imageData?: Uint8Array | Buffer | null;
     subscriptionStartAt: Date | null;
     subscriptionEndAt: Date | null;
     subscriptionBonusDays: number;
@@ -121,7 +121,9 @@ export function serializePharmacy(
   seats?: PharmacySeatCounts,
 ): PharmacyDTO {
   const hasImage = Boolean(
-    pharmacy.imageName || pharmacy.imageContentType || pharmacy.imageData,
+    pharmacy.imageName ||
+      pharmacy.imageContentType ||
+      (pharmacy.imageData && pharmacy.imageData.length > 0),
   );
   return {
     id: pharmacy.id.toString(),
@@ -161,7 +163,6 @@ export function serializePublicPharmacy(pharmacy: {
   phone: string;
   imageName: string;
   imageContentType: string;
-  imageData: Uint8Array | Buffer | null;
   updatedAt: Date;
 }): {
   id: string;
@@ -171,9 +172,7 @@ export function serializePublicPharmacy(pharmacy: {
   image_available: boolean;
   image_url: string | null;
 } {
-  const hasImage = Boolean(
-    pharmacy.imageName || pharmacy.imageContentType || pharmacy.imageData,
-  );
+  const hasImage = Boolean(pharmacy.imageName || pharmacy.imageContentType);
   return {
     id: pharmacy.id.toString(),
     name: pharmacy.name,
