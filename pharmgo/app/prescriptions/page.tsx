@@ -40,7 +40,8 @@ export default function PrescriptionsPage() {
   const role = normalizeRole(user?.role);
   const canDecide = role === "manager" || role === "admin";
   const isManagerPage = pathname.startsWith("/manager/prescriptions");
-  const canUpload = role !== "manager" && !isManagerPage;
+  const isDispenserPage = pathname.startsWith("/dispenser/prescriptions");
+  const canUpload = role !== "manager" && !isManagerPage && !isDispenserPage;
 
   const [prescriptions, setPrescriptions] = React.useState<PrescriptionDTO[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -158,7 +159,9 @@ export default function PrescriptionsPage() {
         title="Prescriptions"
         description={
           !canDecide
-            ? "Upload prescription scans for pharmacist review."
+            ? isDispenserPage
+              ? "Review prescriptions submitted for pharmacist approval."
+              : "Upload prescription scans for pharmacist review."
             : canUpload
               ? "Upload prescription scans, review them as the pharmacist-in-charge, and link medicines so the POS can sell Rx items."
               : "Review prescription scans, make pharmacist decisions, and link medicines so the POS can sell Rx items."

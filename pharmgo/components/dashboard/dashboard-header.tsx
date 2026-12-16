@@ -32,7 +32,7 @@ export function DashboardHeader({
   onRefresh,
   userName,
   hideIntro = false,
-  managerView,
+  alertButtonView,
 }: {
   data: DashboardOverview;
   lastUpdated: Date | null;
@@ -42,7 +42,7 @@ export function DashboardHeader({
   onRefresh: () => void;
   userName: string | null;
   hideIntro?: boolean;
-  managerView: boolean;
+  alertButtonView: boolean;
 }) {
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => {
@@ -128,7 +128,7 @@ export function DashboardHeader({
             lowStock={data.inventory.low_stock}
             outOfStock={data.inventory.out_of_stock}
             threshold={LOW_STOCK_THRESHOLD}
-            managerView={managerView}
+            alertButtonView={alertButtonView}
           />
 
           <button

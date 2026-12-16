@@ -14,19 +14,19 @@ export function AlertsMenu({
   lowStock,
   outOfStock,
   threshold = LOW_STOCK_THRESHOLD,
-  managerView = false,
+  alertButtonView = false,
 }: {
   lowStock: number;
   outOfStock: number;
   threshold?: number;
-  managerView?: boolean;
+  alertButtonView?: boolean;
 }) {
   const { user } = useAuth();
   const [open, setOpen] = React.useState(false);
   const [mobile, setMobile] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
   const total = lowStock + outOfStock;
-  const useSheet = managerView && mobile;
+  const useSheet = alertButtonView && mobile;
 
   React.useEffect(() => {
     const query = window.matchMedia("(max-width: 639px)");
@@ -127,18 +127,18 @@ export function AlertsMenu({
         onClick={() => setOpen((v) => !v)}
         className={cn(
           "relative inline-flex h-8 items-center border border-border bg-white/[0.04] transition-colors hover:border-border-hover cursor-pointer",
-          managerView
+          alertButtonView
             ? "justify-center gap-1.5 rounded-md px-3 text-xs font-medium text-foreground hover:bg-surface-subtle"
             : "w-8 justify-center rounded-full text-muted hover:text-white",
         )}
       >
-        {managerView ? "Alert" : null}
-        {!managerView ? <BellIcon size={16} /> : null}
+        {alertButtonView ? "Alert" : null}
+        {!alertButtonView ? <BellIcon size={16} /> : null}
         {total > 0 ? (
           <span
             className={cn(
               "flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold text-white tabular-nums",
-              !managerView && "absolute -right-0.5 -top-0.5",
+              !alertButtonView && "absolute -right-0.5 -top-0.5",
             )}
           >
             {total > 99 ? "99+" : total}
