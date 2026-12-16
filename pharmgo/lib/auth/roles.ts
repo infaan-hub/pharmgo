@@ -222,7 +222,7 @@ function isPortalPath(pathname: string): boolean {
 /**
  * Rewrite an operational route path into the active role's portal namespace.
  * - `admin`: `/dashboard` -> `/admin`, `/pos` -> `/admin/pos`, `/users` -> `/admin/users`
- * - `manager`: `/dashboard` -> `/manager`, `/stock` -> `/manager/stock`, `/medicines` -> `/manager/medicines`
+ * - `manager`: `/dashboard` -> `/manager`, `/stock` -> `/manager/stock/movements`, `/medicines` -> `/manager/medicines`
  * - `dispenser`: `/dashboard` -> `/dispenser`, `/medicines` -> `/dispenser/medicines`, `/pos` -> `/dispenser/pos`
  * - other roles: keep root operational routes as-is (e.g. `/dashboard`, `/pos`)
  */
@@ -255,6 +255,7 @@ export function portalHref(
     if (path.startsWith("/dashboard?")) {
       return `/manager${path.slice("/dashboard".length)}`;
     }
+    if (path === "/stock") return "/manager/stock/movements";
     return `/manager${path}`;
   }
 
@@ -299,6 +300,9 @@ export function managerCanonicalRedirect(pathname: string): string | null {
   if (!canAccessPath("manager", pathname)) return null;
   if (pathname === "/dashboard" || pathname === "/dashboard/") {
     return "/manager";
+  }
+  if (pathname === "/stock" || pathname === "/stock/") {
+    return "/manager/stock/movements";
   }
   return `/manager${pathname}`;
 }

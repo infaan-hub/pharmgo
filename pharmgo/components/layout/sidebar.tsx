@@ -60,7 +60,6 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/medicines", label: "Medicines", icon: PillIcon },
       { href: "/categories", label: "Categories", icon: BoxIcon },
-      { href: "/stock", label: "Stock Control", icon: ClipboardIcon, exact: true },
       { href: "/stock/movements", label: "Stock Movements", icon: ClipboardIcon },
       { href: "/barcodes", label: "Print Labels", icon: BarcodeIcon },
       { href: "/prescriptions", label: "Prescriptions", icon: ClipboardIcon },
@@ -130,7 +129,6 @@ export function Sidebar({
     ...section,
     items: section.items
       .filter((item) => {
-        if (isAdmin && item.href === "/stock") return false;
         if (item.href === "/manager/setting") return role === "manager";
         return canAccessPath(role, item.href);
       })

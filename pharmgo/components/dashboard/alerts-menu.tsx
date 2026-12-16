@@ -42,7 +42,7 @@ export function AlertsMenu({
           ? `${outOfStock} medicine(s) at zero stock`
           : "Nothing is out of stock",
       tone: outOfStock > 0 ? "text-danger" : "text-muted",
-      href: portalHref(user?.role, "/stock"),
+      href: portalHref(user?.role, "/stock/movements"),
     },
     {
       label: "Low stock",
@@ -51,7 +51,7 @@ export function AlertsMenu({
           ? `${lowStock} medicine(s) at or below ${threshold} units`
           : `All stock above ${threshold} units`,
       tone: lowStock > 0 ? "text-warning" : "text-muted",
-      href: portalHref(user?.role, "/stock"),
+      href: portalHref(user?.role, "/stock/movements"),
     },
   ];
 

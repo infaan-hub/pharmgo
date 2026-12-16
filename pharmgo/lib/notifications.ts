@@ -412,7 +412,7 @@ export async function sweepDailyLowStockDigest(user: {
     severity: "warning",
     title: `${lowCount} medicine(s) at or below ${LOW_STOCK_THRESHOLD} units`,
     body: `${lowCount} active medicine(s) at your pharmacy are at or below the low-stock threshold. Review stock today.`,
-    linkPath: "/stock",
+    linkPath: "/stock/movements",
     dedupeKey: `LOW_STOCK_DIGEST:${user.id.toString()}:${businessDateKey(new Date())}`,
     dedupeOnce: true,
   }).catch(() => undefined);

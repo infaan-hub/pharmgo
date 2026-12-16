@@ -22,7 +22,8 @@ describe("portal routing", () => {
   it("rewrites operational paths into the role portal", () => {
     expect(portalHref("admin", "/pos")).toBe("/admin/pos");
     expect(portalHref("admin", "/dashboard")).toBe("/admin");
-    expect(portalHref("manager", "/stock")).toBe("/manager/stock");
+    expect(portalHref("manager", "/stock")).toBe("/manager/stock/movements");
+    expect(portalHref("manager", "/stock/movements")).toBe("/manager/stock/movements");
     expect(portalHref("dispenser", "/medicines")).toBe("/dispenser/medicines");
     expect(portalHref("viewer", "/medicines")).toBe("/medicines");
   });
@@ -32,7 +33,7 @@ describe("portal routing", () => {
     expect(adminCanonicalRedirect("/dashboard")).toBe("/admin");
     expect(adminCanonicalRedirect("/stock")).toBe("/admin/stock/movements");
     expect(managerCanonicalRedirect("/medicines")).toBe("/manager/medicines");
-    expect(managerCanonicalRedirect("/stock")).toBe("/manager/stock");
+    expect(managerCanonicalRedirect("/stock")).toBe("/manager/stock/movements");
     expect(dispenserCanonicalRedirect("/pos")).toBe("/dispenser/pos");
     expect(dispenserCanonicalRedirect("/stock")).toBeNull(); // dispenser has no stock page
     expect(adminCanonicalRedirect("/admin/pos")).toBeNull();
