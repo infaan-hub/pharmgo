@@ -252,7 +252,7 @@ export default function MedicinesPage() {
         description="Your pharmacy's catalogue with cost, price, stock, and barcodes."
         actions={
           <Link href={`${portalHref(user?.role, "/medicines")}/new`}>
-            <Button>
+            <Button size="sm">
               <PlusIcon size={16} /> Add medicine
             </Button>
           </Link>
@@ -327,7 +327,7 @@ export default function MedicinesPage() {
           subtitle="Add your first medicine — stock-in will mint its unit barcode labels."
           action={
             <Link href={`${portalHref(user?.role, "/medicines")}/new`}>
-              <Button>Add medicine</Button>
+              <Button size="sm">Add medicine</Button>
             </Link>
           }
         />
