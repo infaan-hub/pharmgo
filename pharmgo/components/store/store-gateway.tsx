@@ -16,7 +16,13 @@ interface LoginQr {
 }
 
 /** Gateway card: "Scan Here" QR to the pharmacy sign-in link + share tools. */
-export function StoreGateway({ pharmacyId }: { pharmacyId: string }) {
+export function StoreGateway({
+  pharmacyId,
+  compact = false,
+}: {
+  pharmacyId: string;
+  compact?: boolean;
+}) {
   const toast = useToast();
   const [qr, setQr] = React.useState<LoginQr | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -66,13 +72,17 @@ export function StoreGateway({ pharmacyId }: { pharmacyId: string }) {
       <CardHeader
         title="Gateway sign-in"
         subtitle="Print this QR for the pharmacy counter — staff scan to open your sign-in page."
+        compact={compact}
       />
-      <CardContent className="space-y-4 py-4">
+      <CardContent
+        compact={compact}
+        className={compact ? "space-y-3" : "space-y-4 py-4"}
+      >
         {error ? (
           <p className="text-sm text-warning">{error}</p>
         ) : qr?.qr_svg ? (
           <div
-            className="barcode-paper mx-auto w-52 rounded-2xl bg-white p-3 [&>svg]:h-auto [&>svg]:w-full"
+            className={`barcode-paper mx-auto ${compact ? "w-44" : "w-52"} rounded-2xl bg-white p-3 [&>svg]:h-auto [&>svg]:w-full`}
             dangerouslySetInnerHTML={{ __html: qr.qr_svg }}
           />
         ) : (

@@ -110,18 +110,18 @@ export default function ManagerSettingPage() {
 
   if (loading) {
     return (
-      <div className="mobile-zoom-panel space-y-4">
+      <div className="mobile-zoom-panel mx-auto w-full max-w-[1200px] space-y-3 sm:space-y-4">
         <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-48 w-full" />
       </div>
     );
   }
 
   if (!pharmacy) {
     return (
-      <div className="mobile-zoom-panel">
+      <div className="mobile-zoom-panel mx-auto w-full max-w-[1200px]">
         <Card className="border-danger/30">
-          <CardContent className="py-10 text-center text-sm text-red-100">
+          <CardContent compact className="text-center text-sm text-red-100">
             {error ?? "No pharmacy assigned to this account."}
           </CardContent>
         </Card>
@@ -140,7 +140,7 @@ export default function ManagerSettingPage() {
   });
 
   return (
-    <div className="mobile-zoom-panel">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[1200px] space-y-3 sm:space-y-4">
       <PageHeader
         eyebrow="Pharmacy Manager"
         title="Pharmacy settings"
@@ -151,21 +151,22 @@ export default function ManagerSettingPage() {
         <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
       ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px] sm:gap-4">
+        <div className="min-w-0 space-y-3 sm:space-y-4">
           <Card>
             <CardHeader
               title={pharmacy.name}
               subtitle="Name changes are administrator-only."
+              compact
               action={
                 <Badge tone={status === "active" ? "success" : status === "ended" ? "danger" : "warning"}>
                   {status === "active" ? "Subscribed" : status === "ended" ? "Subscription ended" : status === "scheduled" ? "Scheduled" : "No subscription"}
                 </Badge>
               }
             />
-            <CardContent className="py-4">
-              <form onSubmit={save} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+            <CardContent compact>
+              <form onSubmit={save} className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Phone">
                     <Input value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} />
                   </Field>
@@ -176,7 +177,7 @@ export default function ManagerSettingPage() {
                 <Button type="submit" loading={saving}>Save details</Button>
               </form>
 
-              <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-white/[0.07] pt-5">
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/[0.07] pt-4">
                 {pharmacy.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={pharmacy.image_url} alt={pharmacy.name} className="h-24 w-24 rounded-2xl object-cover" />
@@ -201,8 +202,8 @@ export default function ManagerSettingPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Subscription" subtitle="Admin-managed access window for this pharmacy's staff." />
-            <CardContent className="grid gap-3 py-4 text-sm sm:grid-cols-3">
+            <CardHeader title="Subscription" subtitle="Admin-managed access window for this pharmacy's staff." compact />
+            <CardContent compact className="grid gap-2.5 text-sm sm:grid-cols-3">
               <div>
                 <p className="text-faint">Status</p>
                 <p className="mt-1 font-semibold capitalize text-foreground">{status}</p>
@@ -230,9 +231,9 @@ export default function ManagerSettingPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Pharmacy staff" subtitle="Read-only — administrators manage accounts." />
+            <CardHeader title="Pharmacy staff" subtitle="Read-only — administrators manage accounts." compact />
             {roster.length === 0 ? (
-              <CardContent className="py-6 text-center text-sm text-muted">No staff accounts yet.</CardContent>
+              <CardContent compact className="text-center text-sm text-muted">No staff accounts yet.</CardContent>
             ) : (
               <Table>
                 <TableHead>
@@ -264,7 +265,7 @@ export default function ManagerSettingPage() {
           </Card>
         </div>
 
-        <StoreGateway pharmacyId={pharmacy.id} />
+        <StoreGateway pharmacyId={pharmacy.id} compact />
       </div>
     </div>
   );
