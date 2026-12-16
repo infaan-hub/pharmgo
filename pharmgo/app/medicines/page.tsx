@@ -9,7 +9,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
 import { usePharmacyScope } from "@/hooks/usePharmacyScope";
-import { apiGet } from "@/lib/api";
+import { apiGet, apiUpload, errorMessage } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,6 +18,8 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { PillIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
+import { MedicineImage } from "@/components/medicine-image";
+import { useToast } from "@/components/ui/toast";
 import { formatCount, formatMoney } from "@/lib/format";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
@@ -39,8 +41,6 @@ function MedicineCard({
   uploading: boolean;
 }) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(null);
-  const showImage = Boolean(medicine.image_url) && failedImageUrl !== medicine.image_url;
   const isOut = medicine.stock <= 0;
   const isLow = medicine.stock <= 10;
 
@@ -50,26 +50,21 @@ function MedicineCard({
         href={detailHref}
         className="relative mx-auto mb-2.5 flex h-20 w-20 items-center justify-center sm:absolute sm:-top-11 sm:left-1/2 sm:mb-0 sm:h-28 sm:w-28 sm:-translate-x-1/2"
       >
-        {showImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={medicine.image_url ?? undefined}
-            alt={medicine.name}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailedImageUrl(medicine.image_url ?? null)}
-            className="max-h-20 max-w-20 rounded-2xl object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.68)] transition-transform duration-300 group-hover:scale-110 sm:max-h-28 sm:max-w-28"
-          />
-        ) : (
-          <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-[0_14px_24px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover:scale-105 sm:h-24 sm:w-24">
-            <span className="text-[#4caf50]">
-              <PillIcon size={24} />
-            </span>
-            <span className="mt-0.5 text-[9px] font-semibold text-[#d4d4d8]">
-              {medicine.name.slice(0, 2).toUpperCase()}
-            </span>
-          </div>
-        )}
+        <MedicineImage
+          src={medicine.image_url}
+          alt={medicine.name}
+          className="h-16 w-16 rounded-2xl object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.68)] transition-transform duration-300 group-hover:scale-110 sm:h-24 sm:w-24"
+          fallback={
+            <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-[0_14px_24px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover:scale-105 sm:h-24 sm:w-24">
+              <span className="text-[#4caf50]">
+                <PillIcon size={24} />
+              </span>
+              <span className="mt-0.5 text-[9px] font-semibold text-[#d4d4d8]">
+                {medicine.name.slice(0, 2).toUpperCase()}
+              </span>
+            </div>
+          }
+        />
       </Link>
 
       <div className="relative mb-2.5 flex items-center justify-between gap-1 sm:absolute sm:top-3 sm:right-3 sm:left-3 sm:mb-0">
@@ -95,7 +90,7 @@ function MedicineCard({
               onClick={() => fileInputRef.current?.click()}
               className="cursor-pointer rounded-full bg-[#38383f] px-2 py-0.5 text-[9px] font-semibold text-white transition-colors hover:bg-[#4caf50] disabled:opacity-60 sm:px-2.5 sm:text-[10px]"
             >
-              {uploading ? "…" : showImage ? "Photo" : "+ Photo"}
+              {uploading ? "…" : medicine.image_url ? "Photo" : "+ Photo"}
             </button>
           </>
         ) : null}
@@ -168,6 +163,7 @@ function MedicineCard({
 
 export default function MedicinesPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const [search, setSearch] = React.useState("");
   const [debounced, setDebounced] = React.useState("");
   const [category, setCategory] = React.useState("");
@@ -224,18 +220,11 @@ export default function MedicinesPage() {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch(`/api/medicines/${medicineId}/image/`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${sessionStorage.getItem("pharmgo_access_token") ?? ""}`,
-        },
-        body: fd,
-      });
-      if (!res.ok) throw new Error("Upload failed.");
+      await apiUpload(`/api/medicines/${medicineId}/image/`, fd);
       refresh();
-    } catch {
-      // surfaced by reloading state; keep quiet like marketplace card upload
+      toast("Medicine photo uploaded.");
+    } catch (err) {
+      toast(errorMessage(err), "error");
     } finally {
       setUploadingId(null);
     }

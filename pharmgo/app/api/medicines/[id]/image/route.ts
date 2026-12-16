@@ -23,14 +23,21 @@ async function handleGET(
     const { id } = await params;
     const medicineId = parseId(id);
     if (!medicineId) return json({ detail: "Medicine not found." }, { status: 404 });
+    await requireAccessibleMedicine(guard.user, medicineId);
     const row = await prisma.medicine.findUnique({
       where: { id: medicineId },
       select: { imageData: true, imageContentType: true, pharmacyId: true },
     });
     if (!row?.imageData)
       return json({ detail: "No medicine image." }, { status: 404 });
-    return imageResponse(row.imageData, row.imageContentType);
+    return imageResponse(
+      row.imageData,
+      row.imageContentType,
+      "private, no-store, max-age=0",
+    );
   } catch (err) {
+    if (err instanceof CatalogError)
+      return json({ detail: err.message }, { status: err.status });
     return routeError(err);
   }
 }

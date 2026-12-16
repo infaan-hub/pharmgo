@@ -26,7 +26,7 @@ type MedicineRow = Prisma.MedicineGetPayload<{
 }>;
 
 export function medicineDTO(m: MedicineRow) {
-  const hasImageBytes = Boolean(m.imageData);
+  const hasImageBytes = Boolean(m.imageData && m.imageData.length > 0);
   return {
     id: m.id.toString(),
     name: m.name,

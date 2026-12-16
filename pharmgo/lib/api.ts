@@ -129,7 +129,7 @@ async function performRequest<T>(
 ): Promise<T> {
   const headers = new Headers(init.headers ?? {});
   if (!headers.has("Accept")) headers.set("Accept", "application/json");
-  if (init.body && !headers.has("Content-Type")) {
+  if (typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -231,6 +231,15 @@ export function apiPost<T>(
     method: "POST",
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+}
+
+/** POST a multipart form through the shared auth, refresh, and cache flow. */
+export function apiUpload<T>(
+  path: string,
+  body: FormData,
+  init?: RequestConfig,
+): Promise<T> {
+  return request<T>(path, { ...init, method: "POST", body });
 }
 
 export function apiPut<T>(

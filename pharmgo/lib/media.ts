@@ -38,6 +38,9 @@ export async function parseUploadedImage(
   if (!(file instanceof File)) {
     throw new MediaError(`Missing "${field}" file in the upload.`);
   }
+  if (file.size === 0) {
+    throw new MediaError("The selected image file is empty.");
+  }
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
     throw new MediaError("Only PNG, JPEG, WEBP, or GIF images are supported.");
   }
@@ -75,12 +78,13 @@ export function decodeBase64Image(value: unknown): UploadedImage | null {
 export function imageResponse(
   data: Uint8Array | Buffer | null,
   contentType: string | null | undefined,
+  cacheControl = "public, max-age=86400",
 ): Response {
   if (!data) return new Response("Not found.", { status: 404 });
   return new Response(Buffer.from(data), {
     headers: {
       "Content-Type": contentType || "application/octet-stream",
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": cacheControl,
     },
   });
 }

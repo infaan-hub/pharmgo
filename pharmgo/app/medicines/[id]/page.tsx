@@ -9,7 +9,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
 import { fetchMedicine } from "@/hooks/useProducts";
-import { apiDelete, apiGet, apiPatch, apiPost, errorMessage } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiUpload, errorMessage } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -17,9 +17,9 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MedicineImage } from "@/components/medicine-image";
 import { BarcodeIcon, PrinterIcon } from "@/components/ui/icons";
 import { normalizeRole, portalHref } from "@/lib/auth/roles";
-import { getAccessToken } from "@/lib/auth/client";
 import { useToast } from "@/components/ui/toast";
 import type { Medicine, MedicineBarcodeLabel } from "@/types/api";
 
@@ -214,20 +214,7 @@ export default function MedicineDetailPage() {
     const fd = new FormData();
     fd.append("file", file);
     try {
-      const res = await fetch(`/api/medicines/${params.id}/image/`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          Authorization: `Bearer ${getAccessToken() ?? ""}`,
-        },
-        body: fd,
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as
-          | { detail?: string }
-          | null;
-        throw new Error(body?.detail ?? "Upload failed.");
-      }
+      await apiUpload(`/api/medicines/${params.id}/image/`, fd);
       toast("Photo updated.");
       await load();
     } catch (err) {
@@ -448,14 +435,16 @@ export default function MedicineDetailPage() {
                 </Field>
 
                 <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                  {medicine.image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={medicine.image_url} alt={medicine.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-                  ) : (
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-display text-xl font-bold text-primary">
-                      {medicine.name.charAt(0)}
-                    </span>
-                  )}
+                  <MedicineImage
+                    src={medicine.image_url}
+                    alt={medicine.name}
+                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                    fallback={
+                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-display text-xl font-bold text-primary">
+                        {medicine.name.charAt(0)}
+                      </span>
+                    }
+                  />
                   <div className="min-w-0">
                     {canEdit ? (
                       <>

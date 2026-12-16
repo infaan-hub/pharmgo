@@ -9,8 +9,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
-import { apiGet, apiPost, errorMessage } from "@/lib/api";
-import { getAccessToken } from "@/lib/auth/client";
+import { apiGet, apiPost, apiUpload, errorMessage } from "@/lib/api";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -122,20 +121,15 @@ export default function NewMedicinePage() {
       if (photoFile) {
         const fd = new FormData();
         fd.append("file", photoFile);
-        const imageResponse = await fetch(`/api/medicines/${created.id}/image/`, {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            Authorization: `Bearer ${getAccessToken() ?? ""}`,
-          },
-          body: fd,
-        }).catch(() => null);
-        if (!imageResponse?.ok) {
-          const body = (await imageResponse?.json().catch(() => null)) as
-            | { detail?: string }
-            | null;
+        let imageError: string | null = null;
+        try {
+          await apiUpload(`/api/medicines/${created.id}/image/`, fd);
+        } catch (err) {
+          imageError = errorMessage(err);
+        }
+        if (imageError) {
           toast(
-            `Medicine created, but photo upload failed${body?.detail ? `: ${body.detail}` : ". You can retry from the medicine page."}`,
+            `Medicine created, but photo upload failed: ${imageError}. You can retry from the medicine page.`,
             "error",
           );
           router.push(portalHref(user?.role, `/medicines/${created.id}`));
