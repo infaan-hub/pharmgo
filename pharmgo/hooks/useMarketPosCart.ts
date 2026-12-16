@@ -421,7 +421,10 @@ export function useMarketPosCart() {
         prescriptionId = prescription.id;
       }
       const data = await apiPost<CheckoutResponse>("/api/checkout/", {
-        barcodes: ready.map((s) => s.barcode),
+        barcodes: ready.map((s) => ({
+          barcode: s.barcode,
+          quantity: s.quantityMultiplier,
+        })),
         paymentMethod,
         discount: effectiveDiscount,
         prescriptionId,

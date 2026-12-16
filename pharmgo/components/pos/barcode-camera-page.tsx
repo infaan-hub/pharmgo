@@ -45,6 +45,7 @@ export function BarcodeCameraPage() {
         found &&
         ["each", "tablet", "capsule"].includes(found.medicine.unitOfMeasure)
       ) {
+        handlingRef.current = false;
         router.push(
           portalHref(
             user?.role,

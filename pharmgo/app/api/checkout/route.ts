@@ -35,9 +35,30 @@ async function handlePOST(request: NextRequest) {
         }))
       : undefined;
     const barcodes = Array.isArray(body.barcodes)
-      ? (body.barcodes as unknown[]).filter(
-          (v): v is string => typeof v === "string",
-        )
+      ? (body.barcodes as unknown[])
+          .map((v) => {
+            if (typeof v === "string") return { barcode: v };
+            if (v && typeof v === "object") {
+              const row = v as Record<string, unknown>;
+              const code =
+                typeof row.barcode === "string"
+                  ? row.barcode
+                  : typeof row.code === "string"
+                    ? row.code
+                    : "";
+              if (!code) return null;
+              const qty = Number(row.quantity ?? row.quantityMultiplier);
+              return {
+                barcode: code,
+                quantity:
+                  Number.isFinite(qty) && qty > 0 ? qty : undefined,
+              };
+            }
+            return null;
+          })
+          .filter(
+            (v): v is { barcode: string; quantity?: number } => v !== null,
+          )
       : undefined;
 
     const result = await checkoutSale(guard.user, {

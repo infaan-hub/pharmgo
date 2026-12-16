@@ -200,9 +200,16 @@ export interface CheckoutBodyItem {
   quantity: number;
 }
 
+export interface CheckoutBodyBarcode {
+  barcode: string;
+  /** Units to take for this scan (set-quantity flow); defaults to the
+   *  label's own multiplier. */
+  quantity?: number;
+}
+
 export interface CheckoutInput {
   items?: CheckoutBodyItem[];
-  barcodes?: string[];
+  barcodes?: Array<string | CheckoutBodyBarcode>;
   idempotencyKey?: string | null;
   customerFullName?: string;
   customerEmail?: string;
@@ -266,8 +273,16 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
   }
 
   const barcodes = (input.barcodes ?? [])
-    .map((v) => (typeof v === "string" ? v.trim() : ""))
-    .filter(Boolean)
+    .map((v) => {
+      if (typeof v === "string") return { barcode: v.trim() };
+      const quantity = Number(v.quantity);
+      return {
+        barcode: typeof v.barcode === "string" ? v.barcode.trim() : "",
+        quantity:
+          Number.isFinite(quantity) && quantity > 0 ? quantity : undefined,
+      };
+    })
+    .filter((v) => Boolean(v.barcode))
     .slice(0, 500);
   const items = input.items ?? [];
   if (barcodes.length === 0 && items.length === 0) {

@@ -110,7 +110,7 @@ export default function SetPage() {
             Available: <strong className="text-foreground">{max}</strong>
           </p>
           <label className="block text-sm font-semibold text-foreground" htmlFor="set-quantity">
-            Quantity (default 1, max {max})
+            Quantity in units/pieces (default 1, max {max})
           </label>
           <Input
             id="set-quantity"
