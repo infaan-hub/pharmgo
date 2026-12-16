@@ -2,7 +2,7 @@
 
 import type { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { verifyAccessToken } from "@/lib/auth/jwt";
+import { verifyAccessToken, verifyRefreshToken } from "@/lib/auth/jwt";
 import {
   ADMIN_ROLES,
   EXPLORE_ROLES,
@@ -147,6 +147,137 @@ export async function requireAuth(
   return { ok: true, user: auth.user };
 }
 
+/**
+ * Media URLs rendered by <img> tags cannot send the Bearer header, so the
+ * browser's HttpOnly refresh cookie is accepted as a fallback for GET image
+ * routes. The token is verified read-only (no rotation).
+ */
+async function authenticateRefreshCookie(
+  req: NextRequest,
+): Promise<AuthResult> {
+  const token = req.cookies?.get("refresh_token")?.value;
+  if (!token) {
+    return {
+      ok: false,
+      error: "Authentication credentials were not provided.",
+      expired: false,
+    };
+  }
+  let claims;
+  try {
+    claims = await verifyRefreshToken(token);
+  } catch {
+    return { ok: false, error: "Invalid session.", expired: true };
+  }
+  let userId: bigint;
+  try {
+    userId = BigInt(claims.sub);
+  } catch {
+    return { ok: false, error: "Invalid session.", expired: true };
+  }
+  try {
+    const record = await prisma.refreshToken.findUnique({
+      where: { jti: claims.jti },
+    });
+    if (record) {
+      if (
+        record.revokedAt ||
+        record.replacedBy ||
+        record.expiresAt.getTime() <= Date.now()
+      ) {
+        return {
+          ok: false,
+          error: "Session expired. Please sign in again.",
+          expired: true,
+        };
+      }
+      userId = record.userId;
+    }
+  } catch {
+    // Refresh table unavailable: the signed token alone is enough.
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: {
+      pharmacy: {
+        select: {
+          subscriptionStartAt: true,
+          subscriptionEndAt: true,
+          subscriptionBonusDays: true,
+        },
+      },
+    },
+  });
+  if (!user || !user.isActive) {
+    return { ok: false, error: "User not found or inactive.", expired: false };
+  }
+  if (user.loginLockedAt) {
+    return {
+      ok: false,
+      error:
+        "This account is locked after too many failed sign-in attempts. Ask an administrator to unblock it.",
+      expired: true,
+    };
+  }
+  if (normalizeRole(claims.role) !== normalizeRole(user.role)) {
+    return {
+      ok: false,
+      error: "Your account role has changed. Please sign in again.",
+      expired: true,
+    };
+  }
+  const activeRole = normalizeRole(user.role);
+  if (
+    (activeRole === "manager" || activeRole === "dispenser") &&
+    user.pharmacyId
+  ) {
+    const allowed = isSubscriptionLoginAllowed({
+      startAt: user.pharmacy?.subscriptionStartAt ?? null,
+      endAt: user.pharmacy?.subscriptionEndAt ?? null,
+      bonusDays: user.pharmacy?.subscriptionBonusDays ?? 0,
+    });
+    if (!allowed) {
+      return {
+        ok: false,
+        error:
+          "Your pharmacy subscription is not active. Please sign in again after your administrator renews it.",
+        expired: true,
+      };
+    }
+  }
+  return { ok: true, user: toCurrentUser(user) };
+}
+
+/** Signed-in user for a GET media route: Bearer token or session cookie. */
+export async function requireAuthForMedia(
+  req: NextRequest,
+): Promise<GuardResult> {
+  const auth = await authenticate(req);
+  const effective = auth.ok ? auth : await authenticateRefreshCookie(req);
+  if (!effective.ok) {
+    return { ok: false, response: unauthorized(effective.error) };
+  }
+  return { ok: true, user: effective.user };
+}
+
+/** Role check for a GET media route: Bearer token or session cookie. */
+export async function requireRolesForMedia(
+  req: NextRequest,
+  roles: readonly string[],
+  forbiddenDetail = "You do not have permission to perform this action.",
+): Promise<GuardResult> {
+  const auth = await authenticate(req);
+  const effective = auth.ok ? auth : await authenticateRefreshCookie(req);
+  if (!effective.ok) {
+    return { ok: false, response: unauthorized(effective.error) };
+  }
+  if (!roles.includes(normalizeRole(effective.user.role))) {
+    return { ok: false, response: forbidden(forbiddenDetail) };
+  }
+  return { ok: true, user: effective.user };
+}
+
 export async function requireRoles(
   req: Request | NextRequest,
   roles: readonly string[],
@@ -168,6 +299,28 @@ export function requireExplorer(
     req,
     EXPLORE_ROLES,
     "Authorized pharmacy viewer or staff access is required.",
+  );
+}
+
+/** `requireExplorer` for GET media routes (Bearer or session cookie). */
+export function requireExplorerForMedia(
+  req: NextRequest,
+): Promise<GuardResult> {
+  return requireRolesForMedia(
+    req,
+    EXPLORE_ROLES,
+    "Authorized pharmacy viewer or staff access is required.",
+  );
+}
+
+/** `requireProductManager` for GET media routes (Bearer or session cookie). */
+export function requireProductManagerForMedia(
+  req: NextRequest,
+): Promise<GuardResult> {
+  return requireRolesForMedia(
+    req,
+    PRODUCT_ROLES,
+    "Dispenser, pharmacy manager, or administrator permission is required to manage medicines.",
   );
 }
 

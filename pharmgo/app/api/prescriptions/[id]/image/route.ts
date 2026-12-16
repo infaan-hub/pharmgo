@@ -3,7 +3,7 @@
 import { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { routeError } from "@/lib/route-error";
-import { requireProductManager } from "@/lib/auth/request";
+import { requireProductManagerForMedia } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
 import { imageResponse } from "@/lib/media";
 import { withRls } from "@/lib/rls";
@@ -13,7 +13,7 @@ async function handleGET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const guard = await requireProductManager(request);
+    const guard = await requireProductManagerForMedia(request);
     if (!guard.ok) return guard.response;
     const { id } = await params;
     if (!/^\d+$/.test(id))

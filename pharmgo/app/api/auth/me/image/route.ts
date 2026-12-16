@@ -3,7 +3,7 @@
 import { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { routeError } from "@/lib/route-error";
-import { requireAuth } from "@/lib/auth/request";
+import { requireAuth, requireAuthForMedia } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
 import { imageResponse, parseUploadedImage } from "@/lib/media";
 import { toAuthUserDTO } from "@/services/auth.service";
@@ -11,7 +11,7 @@ import { withRls } from "@/lib/rls";
 
 async function handleGET(request: NextRequest) {
   try {
-    const guard = await requireAuth(request);
+    const guard = await requireAuthForMedia(request);
     if (!guard.ok) return guard.response;
     const user = await prisma.user.findUnique({
       where: { id: guard.user.id },

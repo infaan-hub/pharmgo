@@ -78,7 +78,7 @@ export function decodeBase64Image(value: unknown): UploadedImage | null {
 export function imageResponse(
   data: Uint8Array | Buffer | null,
   contentType: string | null | undefined,
-  cacheControl = "public, max-age=86400",
+  cacheControl = "private, max-age=3600",
 ): Response {
   if (!data) return new Response("Not found.", { status: 404 });
   return new Response(Buffer.from(data), {

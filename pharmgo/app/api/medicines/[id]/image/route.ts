@@ -3,7 +3,7 @@
 import { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { routeError } from "@/lib/route-error";
-import { requireExplorer, requireProductManager } from "@/lib/auth/request";
+import { requireExplorerForMedia, requireProductManager } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
 import { imageResponse, parseUploadedImage } from "@/lib/media";
 import { CatalogError, medicineDTO, requireAccessibleMedicine } from "@/services/catalog";
@@ -18,7 +18,7 @@ async function handleGET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const guard = await requireExplorer(request);
+    const guard = await requireExplorerForMedia(request);
     if (!guard.ok) return guard.response;
     const { id } = await params;
     const medicineId = parseId(id);

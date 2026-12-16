@@ -20,5 +20,5 @@ export async function GET(
   if (!row?.imageData) {
     return json({ detail: "No pharmacy image." }, { status: 404 });
   }
-  return imageResponse(row.imageData, row.imageContentType);
+  return imageResponse(row.imageData, row.imageContentType, "public, max-age=86400");
 }
