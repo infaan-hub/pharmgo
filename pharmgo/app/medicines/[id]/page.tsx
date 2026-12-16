@@ -21,17 +21,11 @@ import { BarcodeIcon, PrinterIcon } from "@/components/ui/icons";
 import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
 import type { Medicine, MedicineBarcodeLabel } from "@/types/api";
-import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 
 const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
 
 function isPieceUnit(unit: string): boolean {
   return PIECE_UNITS.has(unit);
-}
-
-interface LookupResult {
-  medicine: { id: string; name: string };
-  packaging: { quantityMultiplier: number; unitId: string };
 }
 
 export default function MedicineDetailPage() {
@@ -65,20 +59,14 @@ export default function MedicineDetailPage() {
   });
 
   const [stockForm, setStockForm] = React.useState({
-    quantity: "10",
+    total_packages: "1",
+    package_size: "1",
+    add_stock: "0",
     batch_no: "",
     expiry_date: "",
   });
   const [stockBusy, setStockBusy] = React.useState(false);
-  const [scanOpen, setScanOpen] = React.useState(false);
 
-  const [labelForm, setLabelForm] = React.useState({
-    unit_id: "",
-    quantity_multiplier: "1",
-    batch_no: "",
-    expiry_date: "",
-  });
-  const [labelBusy, setLabelBusy] = React.useState(false);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
 
   const { data: categories } = useCategories();
@@ -117,6 +105,17 @@ export default function MedicineDetailPage() {
       });
       setStockForm((prev) => ({
         ...prev,
+        total_packages:
+          isPieceUnit(detail.unit_of_measure) && detail.quantity > 0
+            ? String(Math.floor(detail.quantity / (detail.package_size ?? 1)))
+            : "1",
+        package_size:
+          isPieceUnit(detail.unit_of_measure) && detail.package_size != null
+            ? String(detail.package_size)
+            : "1",
+        add_stock: isPieceUnit(detail.unit_of_measure)
+          ? "0"
+          : String(detail.quantity),
         batch_no: prev.batch_no || detail.batch_no || "",
         expiry_date: prev.expiry_date || "",
       }));
@@ -185,57 +184,35 @@ export default function MedicineDetailPage() {
       if (!stockForm.expiry_date) {
         throw new Error("Expiry date is required for new stock.");
       }
+      const isPiece = isPieceUnit(form.unit_of_measure);
+      let quantity: number;
+      if (isPiece) {
+        const totalPackages = Math.max(
+          0,
+          Math.floor(Number(stockForm.total_packages) || 0),
+        );
+        const piecesPerPackage = Math.max(
+          1,
+          Math.floor(Number(stockForm.package_size) || 1),
+        );
+        quantity = totalPackages * piecesPerPackage;
+      } else {
+        quantity = Math.max(0, Math.floor(Number(stockForm.add_stock) || 0));
+      }
+      if (quantity <= 0) {
+        throw new Error("Quantity must be a positive whole number.");
+      }
       await apiPost(`/api/medicines/${params.id}/stock/`, {
-        quantity: Number(stockForm.quantity),
+        quantity,
         batch_no: stockForm.batch_no.trim() || undefined,
         expiry_date: stockForm.expiry_date || undefined,
       });
-      toast("Stock received — unit labels minted.");
+      toast("Stock added — unit labels minted.");
       await load();
     } catch (err) {
       toast(errorMessage(err), "error");
     } finally {
       setStockBusy(false);
-    }
-  };
-
-  const handleReceiveScan = async (code: string) => {
-    const trimmed = code.trim();
-    if (!trimmed) return;
-    if (!medicine) return;
-    try {
-      const found = await apiGet<LookupResult>(
-        `/api/barcodes/lookup/?barcode=${encodeURIComponent(trimmed)}`,
-        { bypassCache: true },
-      );
-      if (found.medicine.id !== medicine.id) {
-        throw new Error("That barcode belongs to a different medicine.");
-      }
-      const multiplier = found.packaging.quantityMultiplier;
-      setStockForm((p) => ({ ...p, quantity: String(multiplier) }));
-      toast(`Scanned ${trimmed} — quantity set to ${multiplier}.`);
-    } catch (err) {
-      toast(errorMessage(err), "error");
-    }
-  };
-
-  const addLabel = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setLabelBusy(true);
-    try {
-      await apiPost("/api/barcodes/", {
-        medicine_id: params.id,
-        unit_id: labelForm.unit_id.trim() || undefined,
-        quantity_multiplier: Number(labelForm.quantity_multiplier) || 1,
-        batch_no: labelForm.batch_no.trim() || undefined,
-        expiry_date: labelForm.expiry_date || undefined,
-      });
-      toast("Label created.");
-      await load();
-    } catch (err) {
-      toast(errorMessage(err), "error");
-    } finally {
-      setLabelBusy(false);
     }
   };
 
@@ -528,56 +505,11 @@ export default function MedicineDetailPage() {
 
         <div className="min-w-0 space-y-4">
           <Card>
-            <CardHeader title="Receive stock" subtitle="Mints one label per unit; batch + expiry stamp the whole intake." />
-            <CardContent className="py-4">
-              <form onSubmit={addStock} className="space-y-3">
-                <Field labelTone="muted" label="Units received">
-                  <Input type="number" min={1} step={1} value={stockForm.quantity} onChange={(e) => setStockForm((p) => ({ ...p, quantity: e.target.value }))} required />
-                </Field>
-                <div className="flex items-end gap-2">
-                  <div className="min-w-0 flex-1">
-                    <Field labelTone="muted" label="Batch number">
-                      <Input
-                        value={stockForm.batch_no}
-                        onChange={(e) => setStockForm((p) => ({ ...p, batch_no: e.target.value }))}
-                        placeholder="e.g. B-2411"
-                      />
-                    </Field>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setScanOpen(true)}
-                  >
-                    scan
-                  </Button>
-                </div>
-                <Field labelTone="muted" label="Expiry date">
-                  <Input type="date" value={stockForm.expiry_date} onChange={(e) => setStockForm((p) => ({ ...p, expiry_date: e.target.value }))} required />
-                </Field>
-                <Button type="submit" className="w-full" loading={stockBusy} disabled={!canEdit}>
-                  Receive &amp; mint labels
-                </Button>
-              </form>
-              {scanOpen ? (
-                <div className="pt-3">
-                  <BarcodeCameraScanner
-                    title="Scan barcode"
-                    continuous={false}
-                    onScan={handleReceiveScan}
-                    onClose={() => setScanOpen(false)}
-                  />
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-
-          <Card>
             <CardHeader title="Labels" subtitle={`${labels.length} unsold label(s)`} />
             <CardContent className="space-y-4 py-4">
               <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
                 {labels.length === 0 ? (
-                  <li className="text-sm text-muted">No unsold labels. Receive stock to mint them.</li>
+                  <li className="text-sm text-muted">No unsold labels. Add stock to mint them.</li>
                 ) : (
                   labels.slice(0, 40).map((label) => (
                     <li key={label.id} className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2 text-sm">
@@ -603,24 +535,74 @@ export default function MedicineDetailPage() {
               </ul>
 
               {canEdit ? (
-                <form onSubmit={addLabel} className="space-y-3 border-t border-white/[0.07] pt-4">
-                  <p className="text-sm font-semibold text-foreground">Add pack label</p>
-                  <Field labelTone="muted" label="Pack name / unit" hint="e.g. Strip of 10, Carton of 12">
-                    <Input value={labelForm.unit_id} onChange={(e) => setLabelForm((p) => ({ ...p, unit_id: e.target.value }))} placeholder="Strip of 10" />
+                <form onSubmit={addStock} className="space-y-3 border-t border-white/[0.07] pt-4">
+                  <p className="text-sm font-semibold text-foreground">Add stock</p>
+                  {pieceUnit ? (
+                    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                      <Field
+                        labelTone="muted"
+                        label="Total packages"
+                        hint="Boxes / packs added."
+                      >
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          step={1}
+                          value={stockForm.total_packages}
+                          onChange={(e) => setStockForm((p) => ({ ...p, total_packages: e.target.value }))}
+                          required
+                        />
+                      </Field>
+                      <Field
+                        labelTone="muted"
+                        label="Pieces per package"
+                        hint="Pieces inside one package."
+                      >
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          step={1}
+                          value={stockForm.package_size}
+                          onChange={(e) => setStockForm((p) => ({ ...p, package_size: e.target.value }))}
+                          required
+                        />
+                      </Field>
+                    </div>
+                  ) : (
+                    <Field
+                      labelTone="muted"
+                      label="Units received"
+                      hint="Sets the quantity added."
+                    >
+                      <Input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={stockForm.add_stock}
+                        onChange={(e) => setStockForm((p) => ({ ...p, add_stock: e.target.value }))}
+                        required
+                      />
+                    </Field>
+                  )}
+                  <Field labelTone="muted" label="Batch number">
+                    <Input
+                      value={stockForm.batch_no}
+                      onChange={(e) => setStockForm((p) => ({ ...p, batch_no: e.target.value }))}
+                      placeholder="e.g. B-2411"
+                    />
                   </Field>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field labelTone="muted" label="Units per pack">
-                      <Input type="number" min={1} step="0.001" value={labelForm.quantity_multiplier} onChange={(e) => setLabelForm((p) => ({ ...p, quantity_multiplier: e.target.value }))} />
-                    </Field>
-                    <Field labelTone="muted" label="Batch">
-                      <Input value={labelForm.batch_no} onChange={(e) => setLabelForm((p) => ({ ...p, batch_no: e.target.value }))} />
-                    </Field>
-                  </div>
                   <Field labelTone="muted" label="Expiry date">
-                    <Input type="date" value={labelForm.expiry_date} onChange={(e) => setLabelForm((p) => ({ ...p, expiry_date: e.target.value }))} />
+                    <Input
+                      type="date"
+                      value={stockForm.expiry_date}
+                      onChange={(e) => setStockForm((p) => ({ ...p, expiry_date: e.target.value }))}
+                      required
+                    />
                   </Field>
-                  <Button type="submit" variant="secondary" className="w-full" loading={labelBusy}>
-                    Create label (code auto-generated)
+                  <Button type="submit" variant="secondary" className="w-full" loading={stockBusy}>
+                    Add stock
                   </Button>
                 </form>
               ) : null}
