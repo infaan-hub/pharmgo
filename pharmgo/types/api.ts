@@ -61,6 +61,7 @@ export interface Medicine {
   name: string;
   slug: string;
   brand: string | null;
+  strength: string | null;
   unit_of_measure: string;
   description: string;
   dosage_options: Record<string, unknown>;
@@ -68,6 +69,11 @@ export interface Medicine {
   cost_price: string;
   stock: number;
   quantity: number;
+  package_size: number | null;
+  package_price: string | null;
+  package_cost: string | null;
+  batch_no: string | null;
+  expiry_date: string | null;
   barcode: string;
   barcode_label_size: string;
   requires_prescription: boolean;

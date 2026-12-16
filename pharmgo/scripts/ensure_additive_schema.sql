@@ -6,6 +6,14 @@
 -- Compact per-unit barcode sequence (12-digit codes from 900000000001).
 CREATE SEQUENCE IF NOT EXISTS pharmgo_unit_barcode_seq START WITH 900000000001;
 
+-- Medicine strength + package conversion/batch metadata.
+ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS strength VARCHAR(120);
+ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS package_size INTEGER;
+ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS package_price DECIMAL(10, 2);
+ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS package_cost DECIMAL(10, 2);
+ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS batch_no VARCHAR(60);
+ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS expiry_date TIMESTAMPTZ(6);
+
 -- ---------------------------------------------------------------------------
 -- Row-Level Security (optional enforcement layer, ENABLE_RLS=true).
 -- Restricted role + policies keyed on app.role / app.user_id /

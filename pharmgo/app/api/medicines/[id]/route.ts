@@ -70,6 +70,12 @@ async function handlePATCH(
       data.name = body.name.trim();
     if (typeof body.brand === "string")
       data.brand = body.brand.trim() || null;
+    if (body.strength !== undefined) {
+      data.strength =
+        typeof body.strength === "string" && body.strength.trim()
+          ? body.strength.trim().slice(0, 120)
+          : null;
+    }
     if (typeof body.unit_of_measure === "string")
       data.unitOfMeasure = body.unit_of_measure.trim() || "each";
     if (typeof body.description === "string")
@@ -103,6 +109,65 @@ async function handlePATCH(
       data.quantity = qty;
     }
     if (typeof body.is_active === "boolean") data.isActive = body.is_active;
+    if (body.batch_no !== undefined) {
+      data.batchNo =
+        typeof body.batch_no === "string" && body.batch_no.trim()
+          ? body.batch_no.trim().slice(0, 60)
+          : null;
+    }
+    if (body.expiry_date !== undefined) {
+      if (body.expiry_date === null || body.expiry_date === "") {
+        data.expiryDate = null;
+      } else if (typeof body.expiry_date === "string") {
+        const expiry = new Date(body.expiry_date);
+        if (Number.isNaN(expiry.getTime())) {
+          return json({ detail: "Invalid expiry date." }, { status: 400 });
+        }
+        data.expiryDate = expiry;
+      }
+    }
+    if (body.package_size !== undefined) {
+      if (body.package_size === null || body.package_size === "") {
+        data.packageSize = null;
+      } else {
+        const size = Number(body.package_size);
+        if (!Number.isInteger(size) || size < 1) {
+          return json(
+            { detail: "Pieces per package must be a positive whole number." },
+            { status: 400 },
+          );
+        }
+        data.packageSize = size;
+      }
+    }
+    if (body.package_price !== undefined) {
+      if (body.package_price === null || body.package_price === "") {
+        data.packagePrice = null;
+      } else {
+        const value = Number(body.package_price);
+        if (!Number.isFinite(value) || value < 0) {
+          return json(
+            { detail: "A valid package price is required." },
+            { status: 400 },
+          );
+        }
+        data.packagePrice = new Prisma.Decimal(value);
+      }
+    }
+    if (body.package_cost !== undefined) {
+      if (body.package_cost === null || body.package_cost === "") {
+        data.packageCost = null;
+      } else {
+        const value = Number(body.package_cost);
+        if (!Number.isFinite(value) || value < 0) {
+          return json(
+            { detail: "A valid package cost price is required." },
+            { status: 400 },
+          );
+        }
+        data.packageCost = new Prisma.Decimal(value);
+      }
+    }
     if (typeof body.requires_prescription === "boolean") {
       data.requiresPrescription = body.requires_prescription;
     }

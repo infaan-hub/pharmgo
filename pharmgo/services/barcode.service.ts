@@ -260,6 +260,7 @@ export async function generateUnitBarcodes(
  */
 export async function ensureUnsoldUnitBarcodes(
   medicineId: bigint,
+  options: { batchNo?: string | null; expiryDate?: Date | null } = {},
 ): Promise<void> {
   try {
     await prisma.$transaction(async (tx) => {
@@ -300,6 +301,8 @@ export async function ensureUnsoldUnitBarcodes(
           medicineId,
           barcode,
           isPrimary: false,
+          batchNo: options.batchNo ?? null,
+          expiryDate: options.expiryDate ?? null,
         })),
       });
     });

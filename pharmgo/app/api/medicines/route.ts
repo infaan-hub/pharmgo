@@ -25,6 +25,8 @@ import { parsePharmacyId } from "@/services/pharmacy.service";
 import { withRls } from "@/lib/rls";
 import { Prisma } from "@prisma/client";
 
+const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
+
 function slugify(value: string): string {
   return (
     value
@@ -89,19 +91,128 @@ async function handlePOST(request: NextRequest) {
 
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) return json({ detail: "Medicine name is required." }, { status: 400 });
-    const price = Number(body.price ?? 0);
-    if (!Number.isFinite(price) || price < 0) {
-      return json({ detail: "A valid price is required." }, { status: 400 });
+    const unitOfMeasure =
+      typeof body.unit_of_measure === "string" && body.unit_of_measure.trim()
+        ? body.unit_of_measure.trim()
+        : "each";
+    const pieceUnit = PIECE_UNITS.has(unitOfMeasure);
+    const strength =
+      typeof body.strength === "string" && body.strength.trim()
+        ? body.strength.trim().slice(0, 120)
+        : null;
+
+    const roundMoney = (value: number) => Math.round(value * 100) / 100;
+    const costInput = body.cost_price ?? body.costPrice;
+    const hasCostInput =
+      costInput !== undefined && costInput !== null && costInput !== "";
+
+    let price: number;
+    let costPrice: number;
+    let quantity: number;
+    let packageSize: number | null = null;
+    let packagePrice: number | null = null;
+    let packageCost: number | null = null;
+
+    if (pieceUnit) {
+      const totalPackages = Number(
+        body.total_packages ?? body.totalPackages ?? 0,
+      );
+      if (!Number.isInteger(totalPackages) || totalPackages < 0) {
+        return json(
+          { detail: "Total packages must be a nonnegative whole number." },
+          { status: 400 },
+        );
+      }
+      const piecesPerPackage = Number(
+        body.package_size ?? body.packageSize ?? 0,
+      );
+      if (!Number.isInteger(piecesPerPackage) || piecesPerPackage < 1) {
+        return json(
+          { detail: "Pieces per package must be a positive whole number." },
+          { status: 400 },
+        );
+      }
+      const hasPiecePrice =
+        body.price_per_piece !== undefined || body.pricePerPiece !== undefined;
+      const pricePerPiece = Number(
+        hasPiecePrice
+          ? (body.price_per_piece ?? body.pricePerPiece)
+          : body.price,
+      );
+      if (!Number.isFinite(pricePerPiece) || pricePerPiece < 0) {
+        return json(
+          { detail: "A valid price per piece is required." },
+          { status: 400 },
+        );
+      }
+      quantity = totalPackages * piecesPerPackage;
+      if (!Number.isSafeInteger(quantity) || quantity > 500_000) {
+        return json(
+          { detail: "Opening stock is too large (max 500,000 pieces)." },
+          { status: 400 },
+        );
+      }
+      price = roundMoney(pricePerPiece);
+      packageSize = piecesPerPackage;
+
+      const packagePriceInput = Number(
+        body.package_price ??
+          body.packagePrice ??
+          (hasPiecePrice ? body.price : pricePerPiece * piecesPerPackage),
+      );
+      packagePrice =
+        Number.isFinite(packagePriceInput) && packagePriceInput >= 0
+          ? roundMoney(packagePriceInput)
+          : roundMoney(price * piecesPerPackage);
+
+      if (hasCostInput) {
+        const parsedPackageCost = Number(costInput);
+        if (!Number.isFinite(parsedPackageCost) || parsedPackageCost < 0) {
+          return json(
+            { detail: "A valid package cost price is required." },
+            { status: 400 },
+          );
+        }
+        packageCost = roundMoney(parsedPackageCost);
+        costPrice = roundMoney(packageCost / piecesPerPackage);
+      } else {
+        costPrice = roundMoney(price * 0.7);
+      }
+    } else {
+      price = Number(body.price ?? 0);
+      if (!Number.isFinite(price) || price < 0) {
+        return json({ detail: "A valid price is required." }, { status: 400 });
+      }
+      price = roundMoney(price);
+      costPrice = Number(
+        hasCostInput ? costInput : Math.round(price * 0.7 * 100) / 100,
+      );
+      if (!Number.isFinite(costPrice) || costPrice < 0) {
+        return json(
+          { detail: "A valid cost price is required." },
+          { status: 400 },
+        );
+      }
+      costPrice = roundMoney(costPrice);
+      quantity = Number(body.quantity ?? body.stock ?? 0);
+      if (!Number.isInteger(quantity) || quantity < 0) {
+        return json(
+          { detail: "Quantity must be a nonnegative whole number." },
+          { status: 400 },
+        );
+      }
     }
-    const costPrice = Number(
-      body.cost_price ?? body.costPrice ?? Math.round(price * 0.7 * 100) / 100,
-    );
-    if (!Number.isFinite(costPrice) || costPrice < 0) {
-      return json({ detail: "A valid cost price is required." }, { status: 400 });
-    }
-    const quantity = Number(body.quantity ?? body.stock ?? 0);
-    if (!Number.isInteger(quantity) || quantity < 0) {
-      return json({ detail: "Quantity must be a nonnegative whole number." }, { status: 400 });
+
+    const batchNo =
+      typeof body.batch_no === "string" && body.batch_no.trim()
+        ? body.batch_no.trim().slice(0, 60)
+        : null;
+    const expiryDate =
+      typeof body.expiry_date === "string" && body.expiry_date.trim()
+        ? new Date(body.expiry_date)
+        : null;
+    if (expiryDate && Number.isNaN(expiryDate.getTime())) {
+      return json({ detail: "Invalid expiry date." }, { status: 400 });
     }
 
     // Pharmacy assignment: staff always own pharmacy; admins must supply one.
@@ -167,15 +278,20 @@ async function handlePOST(request: NextRequest) {
           typeof body.brand === "string" && body.brand.trim()
             ? body.brand.trim()
             : null,
-        unitOfMeasure:
-          typeof body.unit_of_measure === "string" && body.unit_of_measure.trim()
-            ? body.unit_of_measure.trim()
-            : "each",
+        strength,
+        unitOfMeasure,
         categoryId,
         pharmacyId,
         price: new Prisma.Decimal(price),
         costPrice: new Prisma.Decimal(costPrice),
         quantity,
+        packageSize,
+        packagePrice:
+          packagePrice != null ? new Prisma.Decimal(packagePrice) : null,
+        packageCost:
+          packageCost != null ? new Prisma.Decimal(packageCost) : null,
+        batchNo,
+        expiryDate,
         barcode,
         barcodeLabelSize:
           body.barcode_label_size === "30x20" ? "30x20" : "40x25",
@@ -192,7 +308,9 @@ async function handlePOST(request: NextRequest) {
     });
 
     if (quantity > 0) {
-      await ensureUnsoldUnitBarcodes(row.id).catch(() => undefined);
+      await ensureUnsoldUnitBarcodes(row.id, { batchNo, expiryDate }).catch(
+        () => undefined,
+      );
       await notifyManagersStockAdded({
         medicineId: row.id,
         medicineName: row.name,

@@ -145,12 +145,21 @@ model Medicine {
   name               String   @db.VarChar(255)
   slug               String   @unique @db.VarChar(255)
   brand              String?  @db.VarChar(120)
+  strength           String?  @db.VarChar(120)
   unitOfMeasure      String?  @default("each") @map("unit_of_measure") @db.VarChar(32)
   categoryId         BigInt?  @map("category_id")
   pharmacyId         BigInt?  @map("pharmacy_id")
   price              Decimal  @db.Decimal(10, 2)
   costPrice          Decimal  @map("cost_price") @db.Decimal(10, 2)
   quantity           Int      @default(0)
+  // Pieces per package for piece-based units (each / tablet / capsule).
+  packageSize        Int?     @map("package_size")
+  // Package-level pricing captured at intake; POS sells at the per-piece price.
+  packagePrice       Decimal? @map("package_price") @db.Decimal(10, 2)
+  packageCost        Decimal? @map("package_cost") @db.Decimal(10, 2)
+  // Default/current batch metadata, also stamped onto minted stock labels.
+  batchNo            String?  @map("batch_no") @db.VarChar(60)
+  expiryDate         DateTime? @map("expiry_date") @db.Timestamptz(6)
   barcode            String   @unique @db.VarChar(100)
   // Printed barcode-card size: "30x20" or "40x25" millimetres.
   barcodeLabelSize   String   @default("40x25") @map("barcode_label_size") @db.VarChar(10)

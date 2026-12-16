@@ -1,6 +1,9 @@
 "use client";
 
-// Create medicine: catalogue entry + opening stock (labels minted server-side).
+// Create medicine: catalogue entry + opening stock. Piece-based units
+// (each / tablet / capsule) capture package conversion and per-piece
+// pricing; every unit can carry batch/expiry metadata at creation.
+// Barcode codes and label sizes are generated automatically.
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -16,6 +19,15 @@ import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
 import type { Pharmacy } from "@/types/api";
 
+const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
+
+function money(value: number): string {
+  return value.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 export default function NewMedicinePage() {
   const router = useRouter();
   const { user } = useAuth();
@@ -28,14 +40,17 @@ export default function NewMedicinePage() {
 
   const [form, setForm] = React.useState({
     name: "",
+    strength: "",
     brand: "",
     unit_of_measure: "each",
     price: "",
     cost_price: "",
-    quantity: "0",
-    barcode: "",
-    barcode_label_size: "40x25",
     category_id: "",
+    total_packages: "1",
+    package_size: "",
+    price_per_piece: "",
+    batch_no: "",
+    expiry_date: "",
     requires_prescription: false,
     description: "",
   });
@@ -52,26 +67,47 @@ export default function NewMedicinePage() {
   const set = (patch: Partial<typeof form>) =>
     setForm((prev) => ({ ...prev, ...patch }));
 
+  const pieceUnit = PIECE_UNITS.has(form.unit_of_measure);
+  const totalPackages = Math.max(0, Math.floor(Number(form.total_packages) || 0));
+  const piecesPerPackage = Math.max(0, Math.floor(Number(form.package_size) || 0));
+  const openingPieces = pieceUnit ? totalPackages * piecesPerPackage : 0;
+  const packageCost = Number(form.cost_price) || 0;
+  const costPerPiece =
+    pieceUnit && piecesPerPackage > 0 && packageCost > 0
+      ? packageCost / piecesPerPackage
+      : 0;
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      const created = await apiPost<{ id: string }>("/api/medicines/", {
+      const payload: Record<string, unknown> = {
         name: form.name.trim(),
+        strength: form.strength.trim() || undefined,
         brand: form.brand.trim() || undefined,
         unit_of_measure: form.unit_of_measure,
         price: Number(form.price),
         cost_price: form.cost_price ? Number(form.cost_price) : undefined,
-        quantity: Number(form.quantity) || 0,
-        barcode: form.barcode.trim() || undefined,
-        barcode_label_size: form.barcode_label_size,
         category_id: form.category_id || undefined,
+        batch_no: form.batch_no.trim() || undefined,
+        expiry_date: form.expiry_date || undefined,
         requires_prescription: form.requires_prescription,
         description: form.description,
         pharmacy_id: admin ? pharmacyId : undefined,
-      });
-      toast(`Medicine created${Number(form.quantity) > 0 ? " — unit labels minted for opening stock" : ""}.`);
+      };
+      if (pieceUnit) {
+        payload.total_packages = Number(form.total_packages) || 0;
+        payload.package_size = Number(form.package_size);
+        payload.price_per_piece = Number(form.price_per_piece);
+      }
+
+      const created = await apiPost<{ id: string }>("/api/medicines/", payload);
+      toast(
+        openingPieces > 0
+          ? `Medicine created — ${openingPieces.toLocaleString()} pieces in stock.`
+          : "Medicine created. Add stock from the medicine page.",
+      );
       router.push(portalHref(user?.role, `/medicines/${created.id}`));
     } catch (err) {
       setError(errorMessage(err));
@@ -81,19 +117,24 @@ export default function NewMedicinePage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] space-y-6">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[860px] space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Add medicine"
-        description="Opening stock mints one barcode label per unit automatically."
+        description="Enter strength, pricing and packaging. Opening stock becomes pieces; barcodes are generated automatically."
       />
 
       <form onSubmit={submit}>
         <Card>
-          <CardHeader title="Medicine details" />
-          <CardContent className="space-y-4 py-5">
+          <CardHeader
+            title="Medicine details"
+            subtitle="Fields marked * are required."
+          />
+          <CardContent className="space-y-4 py-4 sm:py-5">
             {error ? (
-              <p className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
+              <p className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">
+                {error}
+              </p>
             ) : null}
 
             {admin ? (
@@ -105,22 +146,108 @@ export default function NewMedicinePage() {
                 >
                   <option value="">Select a pharmacy…</option>
                   {pharmacies.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
                   ))}
                 </Select>
               </Field>
             ) : null}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field labelTone="muted" label="Name *">
-                <Input value={form.name} onChange={(e) => set({ name: e.target.value })} required placeholder="Paracetamol 500mg" />
+            <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+              <Field
+                labelTone="muted"
+                label="Medicine name *"
+                className="sm:col-span-2"
+              >
+                <Input
+                  value={form.name}
+                  onChange={(e) => set({ name: e.target.value })}
+                  required
+                  placeholder="Paracetamol"
+                />
               </Field>
+
+              <Field labelTone="muted" label="Strength">
+                <Input
+                  value={form.strength}
+                  onChange={(e) => set({ strength: e.target.value })}
+                  placeholder="500 mg"
+                />
+              </Field>
+
               <Field labelTone="muted" label="Brand">
-                <Input value={form.brand} onChange={(e) => set({ brand: e.target.value })} placeholder="Manufacturer / brand" />
+                <Input
+                  value={form.brand}
+                  onChange={(e) => set({ brand: e.target.value })}
+                  placeholder="Manufacturer / brand"
+                />
               </Field>
+
+              <Field
+                labelTone="muted"
+                label={
+                  pieceUnit
+                    ? "Selling price per package (TZS) *"
+                    : "Selling price (TZS) *"
+                }
+              >
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  value={form.price}
+                  onChange={(e) => set({ price: e.target.value })}
+                  required
+                  placeholder={pieceUnit ? "4000" : "500"}
+                />
+              </Field>
+
+              <Field
+                labelTone="muted"
+                label={
+                  pieceUnit
+                    ? "Cost price per package (TZS)"
+                    : "Cost price (TZS)"
+                }
+                hint={
+                  pieceUnit
+                    ? "Used to calculate the cost per piece."
+                    : "Defaults to 70% of selling price when blank."
+                }
+              >
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  value={form.cost_price}
+                  onChange={(e) => set({ cost_price: e.target.value })}
+                  placeholder={pieceUnit ? "2800" : "350"}
+                />
+              </Field>
+
+              <Field labelTone="muted" label="Category">
+                <Select
+                  value={form.category_id}
+                  onChange={(e) => set({ category_id: e.target.value })}
+                >
+                  <option value="">No category</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
               <Field labelTone="muted" label="Unit of measure">
-                <Select value={form.unit_of_measure} onChange={(e) => set({ unit_of_measure: e.target.value })}>
-                  <option value="each">Each (unit)</option>
+                <Select
+                  value={form.unit_of_measure}
+                  onChange={(e) => set({ unit_of_measure: e.target.value })}
+                >
+                  <option value="each">Each (piece)</option>
                   <option value="tablet">Tablet</option>
                   <option value="capsule">Capsule</option>
                   <option value="strip">Strip</option>
@@ -130,46 +257,135 @@ export default function NewMedicinePage() {
                   <option value="pack">Pack</option>
                 </Select>
               </Field>
-              <Field labelTone="muted" label="Selling price (TZS) *">
-                <Input type="number" min={0} step="0.01" value={form.price} onChange={(e) => set({ price: e.target.value })} required placeholder="4500" />
+            </div>
+
+            {pieceUnit ? (
+              <section className="space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3 sm:p-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                    Packaging &amp; stock
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    Stock is counted in pieces. Tell us how many packages you
+                    received and how many pieces each package holds.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                  <Field
+                    labelTone="muted"
+                    label="Total packages *"
+                    hint="Boxes / packs received."
+                  >
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      step={1}
+                      value={form.total_packages}
+                      onChange={(e) =>
+                        set({ total_packages: e.target.value })
+                      }
+                      required
+                    />
+                  </Field>
+
+                  <Field
+                    labelTone="muted"
+                    label="Pieces per package *"
+                    hint="Pieces inside one package."
+                  >
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      step={1}
+                      value={form.package_size}
+                      onChange={(e) => set({ package_size: e.target.value })}
+                      required
+                      placeholder="20"
+                    />
+                  </Field>
+
+                  <Field
+                    labelTone="muted"
+                    label="Price per piece (TZS) *"
+                    hint="POS selling price for one each / tablet / capsule."
+                    className="sm:col-span-2"
+                  >
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={form.price_per_piece}
+                      onChange={(e) =>
+                        set({ price_per_piece: e.target.value })
+                      }
+                      required
+                      placeholder="200"
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-xl bg-black/20 px-3 py-2 text-[11px] text-muted">
+                  <span>
+                    Opening stock:{" "}
+                    <strong className="text-foreground">
+                      {openingPieces.toLocaleString()} pieces
+                    </strong>
+                    {totalPackages > 0 && piecesPerPackage > 0
+                      ? ` (${totalPackages} × ${piecesPerPackage})`
+                      : ""}
+                  </span>
+                  {costPerPiece > 0 ? (
+                    <span>
+                      Cost per piece:{" "}
+                      <strong className="text-foreground">
+                        TZS {money(costPerPiece)}
+                      </strong>
+                    </span>
+                  ) : null}
+                </div>
+              </section>
+            ) : null}
+
+            <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+              <Field labelTone="muted" label="Batch number">
+                <Input
+                  value={form.batch_no}
+                  onChange={(e) => set({ batch_no: e.target.value })}
+                  placeholder="e.g. B-2411"
+                />
               </Field>
-              <Field labelTone="muted" label="Cost price (TZS)" hint="Defaults to 70% of selling price when blank.">
-                <Input type="number" min={0} step="0.01" value={form.cost_price} onChange={(e) => set({ cost_price: e.target.value })} placeholder="3150" />
-              </Field>
-              <Field labelTone="muted" label="Opening stock">
-                <Input type="number" min={0} step={1} value={form.quantity} onChange={(e) => set({ quantity: e.target.value })} />
-              </Field>
-              <Field labelTone="muted" label="Primary barcode" hint="Leave blank to auto-generate a compact 12-digit code.">
-                <Input value={form.barcode} onChange={(e) => set({ barcode: e.target.value })} placeholder="Auto-generated if blank" />
-              </Field>
-              <Field labelTone="muted" label="Category">
-                <Select value={form.category_id} onChange={(e) => set({ category_id: e.target.value })}>
-                  <option value="">No category</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field labelTone="muted" label="Barcode label size">
-                <Select value={form.barcode_label_size} onChange={(e) => set({ barcode_label_size: e.target.value })}>
-                  <option value="40x25">40 × 25 mm</option>
-                  <option value="30x20">30 × 20 mm</option>
-                </Select>
+
+              <Field labelTone="muted" label="Expiry date">
+                <Input
+                  type="date"
+                  value={form.expiry_date}
+                  onChange={(e) => set({ expiry_date: e.target.value })}
+                />
               </Field>
             </div>
 
-            <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-foreground">
+            <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm text-foreground">
               <input
                 type="checkbox"
                 checked={form.requires_prescription}
-                onChange={(e) => set({ requires_prescription: e.target.checked })}
-                className="h-4 w-4 accent-[#4caf50]"
+                onChange={(e) =>
+                  set({ requires_prescription: e.target.checked })
+                }
+                className="h-4 w-4 shrink-0 accent-[#4caf50]"
               />
               Requires an approved prescription to sell (Rx)
             </label>
 
             <Field labelTone="muted" label="Description">
-              <Textarea value={form.description} onChange={(e) => set({ description: e.target.value })} placeholder="Uses, dosage notes, directions…" />
+              <Textarea
+                value={form.description}
+                onChange={(e) => set({ description: e.target.value })}
+                placeholder="Uses, dosage notes, directions…"
+              />
             </Field>
 
             <div className="flex flex-wrap gap-2 pt-1">
@@ -180,7 +396,9 @@ export default function NewMedicinePage() {
                 type="button"
                 variant="secondary"
                 size="lg"
-                onClick={() => router.push(portalHref(user?.role, "/medicines"))}
+                onClick={() =>
+                  router.push(portalHref(user?.role, "/medicines"))
+                }
               >
                 Cancel
               </Button>

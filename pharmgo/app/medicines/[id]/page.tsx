@@ -38,6 +38,7 @@ export default function MedicineDetailPage() {
 
   const [form, setForm] = React.useState({
     name: "",
+    strength: "",
     brand: "",
     unit_of_measure: "each",
     price: "",
@@ -80,6 +81,7 @@ export default function MedicineDetailPage() {
       setLabels(Array.isArray(labelRows) ? labelRows : []);
       setForm({
         name: detail.name,
+        strength: detail.strength ?? "",
         brand: detail.brand ?? "",
         unit_of_measure: detail.unit_of_measure,
         price: detail.price,
@@ -90,6 +92,13 @@ export default function MedicineDetailPage() {
         is_active: detail.is_active,
         description: detail.description,
       });
+      setStockForm((prev) => ({
+        ...prev,
+        batch_no: prev.batch_no || detail.batch_no || "",
+        expiry_date:
+          prev.expiry_date ||
+          (detail.expiry_date ? detail.expiry_date.slice(0, 10) : ""),
+      }));
       setError(null);
     } catch (err) {
       setError(errorMessage(err));
@@ -112,6 +121,7 @@ export default function MedicineDetailPage() {
     try {
       const updated = await apiPatch<Medicine>(`/api/medicines/${params.id}/`, {
         name: form.name.trim(),
+        strength: form.strength.trim(),
         brand: form.brand.trim(),
         unit_of_measure: form.unit_of_measure,
         price: Number(form.price),
@@ -233,13 +243,14 @@ export default function MedicineDetailPage() {
   const price = Number(form.price) || 0;
   const cost = Number(form.cost_price) || 0;
   const margin = price > 0 ? Math.round(((price - cost) / price) * 1000) / 10 : 0;
+  const pieceUnit = ["each", "tablet", "capsule"].includes(form.unit_of_measure);
 
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-6">
       <PageHeader
         eyebrow="Medicine"
         title={medicine.name}
-        description={[medicine.brand, medicine.pharmacy_name]
+        description={[medicine.strength, medicine.brand, medicine.pharmacy_name]
           .filter(Boolean)
           .join(" · ")}
         actions={
@@ -264,6 +275,25 @@ export default function MedicineDetailPage() {
         <Badge tone={medicine.is_active ? "success" : "neutral"}>
           {medicine.is_active ? "Active" : "Inactive"}
         </Badge>
+        {medicine.strength ? (
+          <Badge tone="neutral">{medicine.strength}</Badge>
+        ) : null}
+        {medicine.package_size ? (
+          <Badge tone="neutral">
+            Pack of {medicine.package_size}
+            {medicine.package_price
+              ? ` · intake TZS ${Number(medicine.package_price).toLocaleString()}`
+              : ""}
+          </Badge>
+        ) : null}
+        {medicine.batch_no ? (
+          <Badge tone="neutral">Batch {medicine.batch_no}</Badge>
+        ) : null}
+        {medicine.expiry_date ? (
+          <Badge tone="warning">
+            Exp {medicine.expiry_date.slice(0, 10)}
+          </Badge>
+        ) : null}
         <Badge tone={medicine.stock === 0 ? "danger" : medicine.stock <= 10 ? "warning" : "success"}>
           {medicine.stock} in stock
         </Badge>
@@ -280,7 +310,7 @@ export default function MedicineDetailPage() {
       ) : null}
 
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_380px]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <form onSubmit={save}>
             <Card>
               <CardHeader title="Details & pricing" />
@@ -289,12 +319,15 @@ export default function MedicineDetailPage() {
                   <Field labelTone="muted" label="Name">
                     <Input value={form.name} onChange={(e) => set({ name: e.target.value })} required disabled={!canEdit} />
                   </Field>
+                  <Field labelTone="muted" label="Strength">
+                    <Input value={form.strength} onChange={(e) => set({ strength: e.target.value })} disabled={!canEdit} placeholder="500 mg" />
+                  </Field>
                   <Field labelTone="muted" label="Brand">
                     <Input value={form.brand} onChange={(e) => set({ brand: e.target.value })} disabled={!canEdit} />
                   </Field>
                   <Field labelTone="muted" label="Unit of measure">
                     <Select value={form.unit_of_measure} onChange={(e) => set({ unit_of_measure: e.target.value })} disabled={!canEdit}>
-                      <option value="each">Each (unit)</option>
+                      <option value="each">Each (piece)</option>
                       <option value="tablet">Tablet</option>
                       <option value="capsule">Capsule</option>
                       <option value="strip">Strip</option>
@@ -304,10 +337,10 @@ export default function MedicineDetailPage() {
                       <option value="pack">Pack</option>
                     </Select>
                   </Field>
-                  <Field labelTone="muted" label="Selling price (TZS)">
+                  <Field labelTone="muted" label={pieceUnit ? "Selling price per piece (TZS)" : "Selling price (TZS)"}>
                     <Input type="number" min={0} step="0.01" value={form.price} onChange={(e) => set({ price: e.target.value })} disabled={!canEdit} />
                   </Field>
-                  <Field labelTone="muted" label="Cost price (TZS)">
+                  <Field labelTone="muted" label={pieceUnit ? "Cost price per piece (TZS)" : "Cost price (TZS)"}>
                     <Input type="number" min={0} step="0.01" value={form.cost_price} onChange={(e) => set({ cost_price: e.target.value })} disabled={!canEdit} />
                   </Field>
                   <Field labelTone="muted" label="Category">
@@ -387,7 +420,7 @@ export default function MedicineDetailPage() {
           </Card>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Card>
             <CardHeader title="Receive stock" subtitle="Mints one label per unit; batch + expiry stamp the whole intake." />
             <CardContent className="py-4">
