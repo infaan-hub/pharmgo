@@ -140,10 +140,10 @@ export default function NewMedicinePage() {
 
       const created = await apiPost<{ id: string }>("/api/medicines/", payload);
       if (photoFile) {
-        const fd = new FormData();
-        await appendImageFile(fd, photoFile);
         let imageError: string | null = null;
         try {
+          const fd = new FormData();
+          await appendImageFile(fd, photoFile);
           await apiUpload(`/api/medicines/${created.id}/image/`, fd);
         } catch (err) {
           imageError = errorMessageWithStatus(err);
@@ -438,7 +438,11 @@ export default function NewMedicinePage() {
                 </div>
               ) : null}
 
-              <Field labelTone="muted" label="Expiry date">
+              <Field
+                labelTone="muted"
+                label="Expiry date"
+                className="w-full max-w-[240px] sm:max-w-none"
+              >
                 <Input
                   type="date"
                   value={form.expiry_date}

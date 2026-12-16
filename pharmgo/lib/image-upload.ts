@@ -5,7 +5,7 @@
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const IMAGE_UPLOAD_TARGET_BYTES = 4 * 1024 * 1024;
 export const IMAGE_ACCEPT =
-  "image/png,image/jpeg,image/webp,image/gif";
+  "image/png,image/jpeg,image/jpg,image/webp,image/gif";
 
 const ALLOWED = new Set(IMAGE_ACCEPT.split(","));
 

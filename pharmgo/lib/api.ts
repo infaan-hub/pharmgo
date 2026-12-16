@@ -155,7 +155,10 @@ async function performRequest<T>(
   }
 
   if (!res.ok) {
-    const message = errorMessageFromBody(body, "Something went wrong.");
+    const message = errorMessageFromBody(
+      body,
+      `Request failed (HTTP ${res.status}).`,
+    );
     throw new ApiError(message, res.status, body);
   }
   return body as T;
