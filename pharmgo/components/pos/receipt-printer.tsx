@@ -9,10 +9,14 @@ import {
   ChatIcon,
   CheckIcon,
   PlusIcon,
-  PrinterIcon,
+  CameraIcon,
+  DownloadIcon,
   XIcon,
 } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
+import { createReceiptPdf } from "@/lib/receipt-pdf";
+import { saveBlob } from "@/lib/download";
+import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import type { SaleDTO } from "@/types/api";
 
@@ -68,7 +72,8 @@ export function ReceiptPrinter({
   error?: string | null;
 }) {
   const { user } = useAuth();
-  const [widthMm, setWidthMm] = React.useState<58 | 80>(80);
+  const toast = useToast();
+  const [downloading, setDownloading] = React.useState(false);
   const [stage, setStage] = React.useState<ReceiptPrinterStage>(
     loading ? "processing" : "printing",
   );
@@ -103,12 +108,26 @@ export function ReceiptPrinter({
   const statusLabel = !sale
     ? "Processing your order"
     : stage === "printing"
-      ? "Printing your receipt"
+      ? "Preparing your receipt"
       : "Order complete";
 
   const shareWhatsApp = () => {
     const url = `https://wa.me/?text=${encodeURIComponent(receiptText)}`;
     window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const downloadReceipt = async () => {
+    if (!sale) return;
+    setDownloading(true);
+    try {
+      const blob = await createReceiptPdf(sale);
+      saveBlob(blob, `pharmgo-receipt-${sale.id}.pdf`);
+      toast("Receipt PDF downloaded.");
+    } catch {
+      toast("Could not create the receipt PDF.", "error");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
@@ -225,7 +244,7 @@ export function ReceiptPrinter({
               key={sale.id}
               className={cn(
                 "receipt-feed mx-auto",
-                widthMm === 58 ? "max-w-[302px]" : "max-w-[384px]",
+                "max-w-[384px]",
               )}
             >
               <article
@@ -321,37 +340,14 @@ export function ReceiptPrinter({
 
         {sale && stage === "complete" ? (
           <div className="receipt-printer-controls mt-5 space-y-3 print:hidden">
-            <div className="flex justify-center">
-              <div
-                role="group"
-                aria-label="Receipt paper width"
-                className="inline-flex rounded-lg border border-white/10 bg-white/[0.03] p-0.5"
-              >
-                {([58, 80] as const).map((mm) => (
-                  <button
-                    key={mm}
-                    type="button"
-                    aria-pressed={widthMm === mm}
-                    onClick={() => setWidthMm(mm)}
-                    className={cn(
-                      "h-7 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors",
-                      widthMm === mm
-                        ? "bg-white/10 text-white"
-                        : "text-muted hover:text-white",
-                    )}
-                  >
-                    {mm}mm
-                  </button>
-                ))}
-              </div>
-            </div>
             <div className="flex gap-2">
               <Button
                 type="button"
                 className="flex-1"
-                onClick={() => window.print()}
+                loading={downloading}
+                onClick={() => void downloadReceipt()}
               >
-                <PrinterIcon size={16} /> Print receipt
+                <DownloadIcon size={16} /> Download receipt
               </Button>
               <Button
                 type="button"
@@ -362,6 +358,11 @@ export function ReceiptPrinter({
                 <ChatIcon size={16} /> WhatsApp
               </Button>
             </div>
+            <Link href={portalHref(user?.role, "/pos/camera")} className="block">
+              <Button type="button" variant="secondary" className="w-full">
+                <CameraIcon size={16} /> POS
+              </Button>
+            </Link>
           </div>
         ) : null}
       </div>
