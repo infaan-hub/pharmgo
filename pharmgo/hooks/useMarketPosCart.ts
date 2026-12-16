@@ -68,6 +68,8 @@ interface BarcodeLookupResponse {
   medicine: {
     id: string;
     name: string;
+    unitOfMeasure: string;
+    unitPrice: string;
     price: string;
     isActive: boolean;
     requiresPrescription: boolean;
@@ -258,7 +260,10 @@ export function useMarketPosCart() {
   /** Optimistic scan: record instantly, settle from lookup in background.
    *  Resolves with the settled medicine so callers can route Rx items. */
   const addScan = React.useCallback(
-    async (barcode: string): Promise<MarketPosScanResult> => {
+    async (
+      barcode: string,
+      options?: { quantityMultiplier?: number },
+    ): Promise<MarketPosScanResult> => {
       const trimmed = barcode.trim();
       if (!trimmed) throw new Error("A barcode is required.");
       setError(null);
@@ -292,6 +297,11 @@ export function useMarketPosCart() {
         if (!found.medicine.isActive) {
           throw new Error(`Medicine "${found.medicine.name}" is not active.`);
         }
+        const originalMultiplier = found.packaging.quantityMultiplier;
+        const requestedMultiplier = options?.quantityMultiplier;
+        const multiplier = requestedMultiplier ?? originalMultiplier;
+        const unitPrice = Number(found.medicine.unitPrice);
+        const linePrice = unitPrice * multiplier;
         const latest = readScans();
         applyScans(
           latest.map((s) =>
@@ -300,9 +310,9 @@ export function useMarketPosCart() {
                   ...s,
                   medicineId: found.medicine.id,
                   medicineName: found.medicine.name,
-                  price: Number(found.price),
-                  unitPrice: Number(found.medicine.price),
-                  quantityMultiplier: found.packaging.quantityMultiplier,
+                  price: linePrice,
+                  unitPrice,
+                  quantityMultiplier: multiplier,
                   unitId: found.packaging.unitId,
                   requiresPrescription: found.medicine.requiresPrescription,
                   pending: false,

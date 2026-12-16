@@ -21,6 +21,18 @@ import { BarcodeIcon, PrinterIcon } from "@/components/ui/icons";
 import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
 import type { Medicine, MedicineBarcodeLabel } from "@/types/api";
+import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
+
+const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
+
+function isPieceUnit(unit: string): boolean {
+  return PIECE_UNITS.has(unit);
+}
+
+interface LookupResult {
+  medicine: { id: string; name: string };
+  packaging: { quantityMultiplier: number; unitId: string };
+}
 
 export default function MedicineDetailPage() {
   const params = useParams<{ id: string }>();
@@ -43,8 +55,10 @@ export default function MedicineDetailPage() {
     unit_of_measure: "each",
     price: "",
     cost_price: "",
-    barcode_label_size: "40x25",
     category_id: "",
+    total_packages: "1",
+    package_size: "1",
+    add_stock: "0",
     requires_prescription: false,
     is_active: true,
     description: "",
@@ -56,6 +70,7 @@ export default function MedicineDetailPage() {
     expiry_date: "",
   });
   const [stockBusy, setStockBusy] = React.useState(false);
+  const [scanOpen, setScanOpen] = React.useState(false);
 
   const [labelForm, setLabelForm] = React.useState({
     unit_id: "",
@@ -86,18 +101,24 @@ export default function MedicineDetailPage() {
         unit_of_measure: detail.unit_of_measure,
         price: detail.price,
         cost_price: detail.cost_price,
-        barcode_label_size: detail.barcode_label_size,
         category_id: detail.category_id ?? "",
         requires_prescription: detail.requires_prescription,
         is_active: detail.is_active,
         description: detail.description,
+        total_packages:
+          isPieceUnit(detail.unit_of_measure) && detail.quantity > 0
+            ? String(Math.floor(detail.quantity / (detail.package_size ?? 1)))
+            : "0",
+        package_size:
+          isPieceUnit(detail.unit_of_measure) && detail.package_size != null
+            ? String(detail.package_size)
+            : "1",
+        add_stock: String(detail.quantity),
       });
       setStockForm((prev) => ({
         ...prev,
         batch_no: prev.batch_no || detail.batch_no || "",
-        expiry_date:
-          prev.expiry_date ||
-          (detail.expiry_date ? detail.expiry_date.slice(0, 10) : ""),
+        expiry_date: prev.expiry_date || "",
       }));
       setError(null);
     } catch (err) {
@@ -119,19 +140,35 @@ export default function MedicineDetailPage() {
     setSaving(true);
     setError(null);
     try {
-      const updated = await apiPatch<Medicine>(`/api/medicines/${params.id}/`, {
+      const isPiece = isPieceUnit(form.unit_of_measure);
+      const payload: Record<string, unknown> = {
         name: form.name.trim(),
         strength: form.strength.trim(),
         brand: form.brand.trim(),
         unit_of_measure: form.unit_of_measure,
         price: Number(form.price),
         cost_price: Number(form.cost_price),
-        barcode_label_size: form.barcode_label_size,
         category_id: form.category_id || null,
         requires_prescription: form.requires_prescription,
         is_active: form.is_active,
         description: form.description,
-      });
+      };
+      if (isPiece) {
+        const totalPackages = Math.max(
+          0,
+          Math.floor(Number(form.total_packages) || 0),
+        );
+        const piecesPerPackage = Math.max(
+          1,
+          Math.floor(Number(form.package_size) || 1),
+        );
+        payload.quantity = totalPackages * piecesPerPackage;
+        payload.package_size = piecesPerPackage;
+      } else {
+        payload.quantity = Math.max(0, Math.floor(Number(form.add_stock) || 0));
+        payload.package_size = null;
+      }
+      const updated = await apiPatch<Medicine>(`/api/medicines/${params.id}/`, payload);
       setMedicine(updated);
       toast("Medicine updated.");
     } catch (err) {
@@ -145,6 +182,9 @@ export default function MedicineDetailPage() {
     event.preventDefault();
     setStockBusy(true);
     try {
+      if (!stockForm.expiry_date) {
+        throw new Error("Expiry date is required for new stock.");
+      }
       await apiPost(`/api/medicines/${params.id}/stock/`, {
         quantity: Number(stockForm.quantity),
         batch_no: stockForm.batch_no.trim() || undefined,
@@ -156,6 +196,26 @@ export default function MedicineDetailPage() {
       toast(errorMessage(err), "error");
     } finally {
       setStockBusy(false);
+    }
+  };
+
+  const handleReceiveScan = async (code: string) => {
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    if (!medicine) return;
+    try {
+      const found = await apiGet<LookupResult>(
+        `/api/barcodes/lookup/?barcode=${encodeURIComponent(trimmed)}`,
+        { bypassCache: true },
+      );
+      if (found.medicine.id !== medicine.id) {
+        throw new Error("That barcode belongs to a different medicine.");
+      }
+      const multiplier = found.packaging.quantityMultiplier;
+      setStockForm((p) => ({ ...p, quantity: String(multiplier) }));
+      toast(`Scanned ${trimmed} — quantity set to ${multiplier}.`);
+    } catch (err) {
+      toast(errorMessage(err), "error");
     }
   };
 
@@ -351,12 +411,58 @@ export default function MedicineDetailPage() {
                       ))}
                     </Select>
                   </Field>
-                  <Field labelTone="muted" label="Barcode label size">
-                    <Select value={form.barcode_label_size} onChange={(e) => set({ barcode_label_size: e.target.value })} disabled={!canEdit}>
-                      <option value="40x25">40 × 25 mm</option>
-                      <option value="30x20">30 × 20 mm</option>
-                    </Select>
-                  </Field>
+                  {pieceUnit ? (
+                    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                      <Field
+                        labelTone="muted"
+                        label="Total packages"
+                        hint="Boxes / packs received."
+                      >
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          step={1}
+                          value={form.total_packages}
+                          onChange={(e) => set({ total_packages: e.target.value })}
+                          disabled={!canEdit}
+                          required
+                        />
+                      </Field>
+                      <Field
+                        labelTone="muted"
+                        label="Pieces per package"
+                        hint="Pieces inside one package."
+                      >
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          step={1}
+                          value={form.package_size}
+                          onChange={(e) => set({ package_size: e.target.value })}
+                          disabled={!canEdit}
+                          required
+                        />
+                      </Field>
+                    </div>
+                  ) : (
+                    <Field
+                      labelTone="muted"
+                      label="Add stock"
+                      hint="Sets the medicine's current stock."
+                    >
+                      <Input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={form.add_stock}
+                        onChange={(e) => set({ add_stock: e.target.value })}
+                        disabled={!canEdit}
+                        required
+                      />
+                    </Field>
+                  )}
                 </div>
 
                 <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-foreground">
@@ -428,16 +534,41 @@ export default function MedicineDetailPage() {
                 <Field labelTone="muted" label="Units received">
                   <Input type="number" min={1} step={1} value={stockForm.quantity} onChange={(e) => setStockForm((p) => ({ ...p, quantity: e.target.value }))} required />
                 </Field>
-                <Field labelTone="muted" label="Batch number">
-                  <Input value={stockForm.batch_no} onChange={(e) => setStockForm((p) => ({ ...p, batch_no: e.target.value }))} placeholder="e.g. B-2411" />
-                </Field>
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Field labelTone="muted" label="Batch number">
+                      <Input
+                        value={stockForm.batch_no}
+                        onChange={(e) => setStockForm((p) => ({ ...p, batch_no: e.target.value }))}
+                        placeholder="e.g. B-2411"
+                      />
+                    </Field>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setScanOpen(true)}
+                  >
+                    scan
+                  </Button>
+                </div>
                 <Field labelTone="muted" label="Expiry date">
-                  <Input type="date" value={stockForm.expiry_date} onChange={(e) => setStockForm((p) => ({ ...p, expiry_date: e.target.value }))} />
+                  <Input type="date" value={stockForm.expiry_date} onChange={(e) => setStockForm((p) => ({ ...p, expiry_date: e.target.value }))} required />
                 </Field>
                 <Button type="submit" className="w-full" loading={stockBusy} disabled={!canEdit}>
                   Receive &amp; mint labels
                 </Button>
               </form>
+              {scanOpen ? (
+                <div className="pt-3">
+                  <BarcodeCameraScanner
+                    title="Scan barcode"
+                    continuous={false}
+                    onScan={handleReceiveScan}
+                    onClose={() => setScanOpen(false)}
+                  />
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 

@@ -25,6 +25,7 @@ export interface BarcodeLookupResult {
     id: string;
     name: string;
     slug: string;
+    unitOfMeasure: string;
     category: { id: string; name: string } | null;
     unitPrice: string;
     price: string;
@@ -67,6 +68,7 @@ const medicineSelect = {
   id: true,
   name: true,
   slug: true,
+  unitOfMeasure: true,
   price: true,
   quantity: true,
   barcode: true,
@@ -108,6 +110,7 @@ function toLookupResult(args: {
       id: args.medicine.id.toString(),
       name: args.medicine.name,
       slug: args.medicine.slug,
+      unitOfMeasure: args.medicine.unitOfMeasure ?? "each",
       category: args.medicine.category
         ? {
             id: args.medicine.category.id.toString(),

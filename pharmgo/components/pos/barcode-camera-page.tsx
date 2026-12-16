@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarcodeCameraScanner, errorBuzz } from "@/components/barcode-camera-scanner";
 import { useMarketPosCart } from "@/hooks/useMarketPosCart";
+import { apiGet } from "@/lib/api";
 import { useAuth } from "@/components/auth/auth-provider";
 import { portalHref } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,10 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
+
+interface LookupResponse {
+  medicine: { id: string; name: string; unitOfMeasure: string };
+}
 
 export function BarcodeCameraPage() {
   const router = useRouter();
@@ -27,6 +32,27 @@ export function BarcodeCameraPage() {
     if (!trimmed) return;
     handlingRef.current = true;
     try {
+      let found: LookupResponse | null = null;
+      try {
+        found = await apiGet<LookupResponse>(
+          `/api/barcodes/lookup/?barcode=${encodeURIComponent(trimmed)}`,
+          { bypassCache: true },
+        );
+      } catch {
+        // Lookup errors are surfaced by cart.addScan.
+      }
+      if (
+        found &&
+        ["each", "tablet", "capsule"].includes(found.medicine.unitOfMeasure)
+      ) {
+        router.push(
+          portalHref(
+            user?.role,
+            `/pos/set?barcode=${encodeURIComponent(trimmed)}&medicine=${found.medicine.id}`,
+          ),
+        );
+        return;
+      }
       const settled = await cart.addScan(trimmed);
       setLastError(null);
       router.push(
