@@ -39,8 +39,8 @@ function MedicineCard({
   uploading: boolean;
 }) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [imgFailed, setImgFailed] = React.useState(false);
-  const showImage = medicine.image_available && !imgFailed;
+  const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(null);
+  const showImage = Boolean(medicine.image_url) && failedImageUrl !== medicine.image_url;
   const isOut = medicine.stock <= 0;
   const isLow = medicine.stock <= 10;
 
@@ -57,7 +57,7 @@ function MedicineCard({
             alt={medicine.name}
             loading="lazy"
             decoding="async"
-            onError={() => setImgFailed(true)}
+            onError={() => setFailedImageUrl(medicine.image_url ?? null)}
             className="max-h-20 max-w-20 rounded-2xl object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.68)] transition-transform duration-300 group-hover:scale-110 sm:max-h-28 sm:max-w-28"
           />
         ) : (

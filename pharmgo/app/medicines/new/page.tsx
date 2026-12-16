@@ -122,14 +122,25 @@ export default function NewMedicinePage() {
       if (photoFile) {
         const fd = new FormData();
         fd.append("file", photoFile);
-        await fetch(`/api/medicines/${created.id}/image/`, {
+        const imageResponse = await fetch(`/api/medicines/${created.id}/image/`, {
           method: "POST",
           credentials: "include",
           headers: {
             Authorization: `Bearer ${getAccessToken() ?? ""}`,
           },
           body: fd,
-        }).catch(() => undefined);
+        }).catch(() => null);
+        if (!imageResponse?.ok) {
+          const body = (await imageResponse?.json().catch(() => null)) as
+            | { detail?: string }
+            | null;
+          toast(
+            `Medicine created, but photo upload failed${body?.detail ? `: ${body.detail}` : ". You can retry from the medicine page."}`,
+            "error",
+          );
+          router.push(portalHref(user?.role, `/medicines/${created.id}`));
+          return;
+        }
       }
       toast(
         openingPieces > 0
