@@ -9,7 +9,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
 import { fetchMedicine } from "@/hooks/useProducts";
-import { apiDelete, apiGet, apiPatch, apiPost, apiUpload, errorMessage } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiUpload, errorMessage, errorMessageWithStatus } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -19,8 +19,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MedicineImage } from "@/components/medicine-image";
 import { BarcodeIcon, PrinterIcon } from "@/components/ui/icons";
+import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
+import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 import type { Medicine, MedicineBarcodeLabel } from "@/types/api";
 
 const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
@@ -42,6 +44,7 @@ export default function MedicineDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [scanBatchOpen, setScanBatchOpen] = React.useState(false);
 
   const [form, setForm] = React.useState({
     name: "",
@@ -69,6 +72,33 @@ export default function MedicineDetailPage() {
   const [stockOpen, setStockOpen] = React.useState(false);
 
   const imageInputRef = React.useRef<HTMLInputElement>(null);
+
+  const scanBatchSku = async (code: string) => {
+    try {
+      const found = await apiGet<{
+        medicine: { id: string };
+        batchNo: string | null;
+        expiryDate: string | null;
+      }>(`/api/barcodes/lookup/?barcode=${encodeURIComponent(code)}`, {
+        bypassCache: true,
+      });
+      if (found.medicine.id !== params.id) {
+        throw new Error("That SKU belongs to a different medicine.");
+      }
+      if (!found.batchNo?.trim() || !found.expiryDate) {
+        throw new Error("That SKU has no batch number and expiry date.");
+      }
+      set({
+        batch_no: found.batchNo,
+        expiry_date: found.expiryDate.slice(0, 10),
+      });
+      setScanBatchOpen(false);
+      toast("Batch number and expiry filled from SKU.");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+      throw err;
+    }
+  };
 
   const { data: categories } = useCategories();
 
@@ -182,7 +212,7 @@ export default function MedicineDetailPage() {
         batch_no: stockForm.batch_no.trim() || undefined,
         expiry_date: stockForm.expiry_date || undefined,
       });
-      toast("Stock added — unit labels minted.");
+      toast("Stock added â€” unit labels minted.");
       setStockForm((p) => ({
         ...p,
         total_packages: "0",
@@ -211,6 +241,12 @@ export default function MedicineDetailPage() {
   const uploadImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    const problem = validateImageFile(file);
+    if (problem) {
+      toast(problem, "error");
+      event.target.value = "";
+      return;
+    }
     const fd = new FormData();
     fd.append("file", file);
     try {
@@ -218,7 +254,7 @@ export default function MedicineDetailPage() {
       toast("Photo updated.");
       await load();
     } catch (err) {
-      toast(errorMessage(err), "error");
+      toast(errorMessageWithStatus(err), "error");
     } finally {
       event.target.value = "";
     }
@@ -277,7 +313,7 @@ export default function MedicineDetailPage() {
         title={medicine.name}
         description={[medicine.strength, medicine.brand, medicine.pharmacy_name]
           .filter(Boolean)
-          .join(" · ")}
+          .join(" Â· ")}
         actions={
           <>
             <a
@@ -307,7 +343,7 @@ export default function MedicineDetailPage() {
           <Badge tone="neutral">
             Pack of {medicine.package_size}
             {medicine.package_price
-              ? ` · intake TZS ${Number(medicine.package_price).toLocaleString()}`
+              ? ` Â· intake TZS ${Number(medicine.package_price).toLocaleString()}`
               : ""}
           </Badge>
         ) : null}
@@ -398,9 +434,31 @@ export default function MedicineDetailPage() {
                       ))}
                     </Select>
                   </Field>
-                  <Field labelTone="muted" label="Default batch number">
-                    <Input value={form.batch_no} onChange={(e) => set({ batch_no: e.target.value })} disabled={!canEdit} placeholder="Required for tracked stock" />
-                  </Field>
+                  <div className="space-y-1.5">
+                    <Field labelTone="muted" label="Default batch number">
+                      <Input value={form.batch_no} onChange={(e) => set({ batch_no: e.target.value })} disabled={!canEdit} placeholder="Required for tracked stock" />
+                    </Field>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={!canEdit}
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => setScanBatchOpen((open) => !open)}
+                    >
+                      <BarcodeIcon size={13} /> Scan SKU (optional)
+                    </Button>
+                    {scanBatchOpen ? (
+                      <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                        <BarcodeCameraScanner
+                          title="Scan a SKU with batch details"
+                          continuous
+                          onScan={scanBatchSku}
+                          onClose={() => setScanBatchOpen(false)}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
                   <Field labelTone="muted" label="Default batch expiry">
                     <Input type="date" value={form.expiry_date} onChange={(e) => set({ expiry_date: e.target.value })} disabled={!canEdit} />
                   </Field>
@@ -448,7 +506,7 @@ export default function MedicineDetailPage() {
                   <div className="min-w-0">
                     {canEdit ? (
                       <>
-                        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void uploadImage(e)} />
+                        <input ref={imageInputRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={(e) => void uploadImage(e)} />
                         <Button size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()}>
                           Upload photo
                         </Button>
@@ -600,9 +658,9 @@ export default function MedicineDetailPage() {
                       <BarcodeIcon size={15} className="shrink-0 text-primary" />
                       <span className="min-w-0 flex-1 truncate">
                         {label.barcode}
-                        {label.quantity_multiplier !== 1 ? ` · pack ×${label.quantity_multiplier}` : ""}
-                        {label.batch_no ? ` · ${label.batch_no}` : ""}
-                        {label.expiry_date ? ` · exp ${label.expiry_date.slice(0, 10)}` : ""}
+                        {label.quantity_multiplier !== 1 ? ` Â· pack Ã—${label.quantity_multiplier}` : ""}
+                        {label.batch_no ? ` Â· ${label.batch_no}` : ""}
+                        {label.expiry_date ? ` Â· exp ${label.expiry_date.slice(0, 10)}` : ""}
                       </span>
                       {label.is_primary ? <Badge tone="primary">Primary</Badge> : null}
                       <button
