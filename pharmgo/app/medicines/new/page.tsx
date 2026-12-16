@@ -357,13 +357,28 @@ export default function NewMedicinePage() {
             {unitSelected ? (
               <>
             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-              <Field labelTone="muted" label="Batch number">
-                <Input
-                  value={form.batch_no}
-                  onChange={(e) => set({ batch_no: e.target.value })}
-                  placeholder="e.g. B-2411"
-                />
-              </Field>
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <Field labelTone="muted" label="Batch number">
+                    <Input
+                      value={form.batch_no}
+                      onChange={(e) => set({ batch_no: e.target.value })}
+                      placeholder="e.g. B-2411"
+                    />
+                  </Field>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    router.push(
+                      portalHref(user?.role, "/medicines/new/sku"),
+                    )
+                  }
+                >
+                  scan
+                </Button>
+              </div>
 
               <Field labelTone="muted" label="Expiry date">
                 <Input
