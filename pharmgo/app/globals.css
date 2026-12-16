@@ -279,6 +279,74 @@ img[src*="/api/public/pickup-qr"] {
   animation: receipt-status-in 0.35s ease-out both;
 }
 
+/* Tactile thermal receipt printer shell. */
+.receipt-machine {
+  background: linear-gradient(180deg, #3b3b42 0%, #28282d 58%, #1e1e22 100%);
+  box-shadow:
+    0 32px 64px -30px rgba(0, 0, 0, 0.92),
+    0 12px 26px -14px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+}
+.receipt-machine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgba(255, 255, 255, 0.35) 1px,
+    transparent 0
+  );
+  background-size: 7px 7px;
+  mix-blend-mode: overlay;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receipt-feed,
+  .receipt-status-in {
+    animation: none !important;
+  }
+}
+
+/* Only the receipt paper goes to the printer. */
+@media print {
+  body {
+    background: #fff !important;
+    background-image: none !important;
+  }
+  .receipt-page {
+    max-width: none !important;
+  }
+  .receipt-machine,
+  .receipt-printer-controls {
+    display: none !important;
+  }
+  .receipt-output {
+    position: static !important;
+    margin: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+  .receipt-feed {
+    animation: none !important;
+    transform: none !important;
+    max-width: none !important;
+  }
+  .receipt-paper {
+    clip-path: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+}
+
 /* Installed-app onboarding animations */
 @keyframes onboarding-slide-in {
   from { opacity: 0; transform: translateX(28px) scale(0.995); }
