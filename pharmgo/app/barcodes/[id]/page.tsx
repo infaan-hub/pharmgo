@@ -1,6 +1,8 @@
 "use client";
 
-// Single label detail: renders the Code-128 canvas for one unit/pack label.
+// Medicine barcode inventory: every unsold stock label (primary code +
+// per-unit / pack labels) belonging to one medicine, with per-label PDF
+// download and copy.
 
 import * as React from "react";
 import Link from "next/link";
@@ -13,10 +15,20 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CheckIcon, CopyIcon, DownloadIcon } from "@/components/ui/icons";
+import { BarcodeIcon, CheckIcon, CopyIcon, DownloadIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
 import { downloadAuthorizedFile, saveBlob } from "@/lib/download";
 import { useToast } from "@/components/ui/toast";
+
+interface StudioBarcode {
+  id: string;
+  barcode: string;
+  unitId: string | null;
+  quantityMultiplier: number;
+  isPrimary: boolean;
+  batchNo: string | null;
+  expiryDate: string | null;
+}
 
 interface StudioMedicine {
   id: string;
@@ -24,56 +36,61 @@ interface StudioMedicine {
   barcode: string;
   barcodeLabelSize?: string;
   price: string;
-  barcodes: Array<{
-    id: string;
-    barcode: string;
-    unitId: string | null;
-    quantityMultiplier: number;
-    isPrimary: boolean;
-    batchNo: string | null;
-    expiryDate: string | null;
-  }>;
+  stock: number;
+  category: { id: string; name: string } | null;
+  barcodes: StudioBarcode[];
 }
 
-export default function BarcodeLabelPage() {
+async function copyText(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // fall through to the execCommand fallback
+  }
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = value;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand("copy");
+    textarea.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export default function MedicineBarcodesPage() {
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
   const toast = useToast();
-  const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const [medicine, setMedicine] = React.useState<StudioMedicine | null>(null);
-  const [label, setLabel] = React.useState<StudioMedicine["barcodes"][number] | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [downloading, setDownloading] = React.useState(false);
-  const [copied, setCopied] = React.useState(false);
+  const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
     apiGet<StudioMedicine[]>("/api/barcodes/", { bypassCache: true })
       .then((rows) => {
         if (cancelled) return;
-        for (const med of rows) {
-          const found = med.barcodes.find((b) => b.id === params.id);
-          if (found) {
-            setMedicine(med);
-            setLabel(found);
-            return;
-          }
-          if (med.id === params.id || med.barcode === params.id) {
-            setMedicine(med);
-            setLabel({
-              id: params.id,
-              barcode: med.barcode,
-              unitId: null,
-              quantityMultiplier: 1,
-              isPrimary: true,
-              batchNo: null,
-              expiryDate: null,
-            });
-            return;
-          }
-        }
-        setError("Label not found (it may already be sold).");
+        const byLabel = rows.find((med) =>
+          med.barcodes.some((b) => b.id === params.id),
+        );
+        const direct = rows.find(
+          (med) => med.id === params.id || med.barcode === params.id,
+        );
+        const found = byLabel ?? direct;
+        if (found) setMedicine(found);
+        else setError("Medicine not found in the barcode studio.");
       })
       .catch((err) => {
         if (!cancelled) setError(errorMessage(err));
@@ -86,9 +103,9 @@ export default function BarcodeLabelPage() {
     };
   }, [params.id]);
 
-  const downloadPdf = async () => {
-    if (!medicine || !label) return;
-    setDownloading(true);
+  const downloadPdf = async (label: StudioBarcode) => {
+    if (!medicine) return;
+    setDownloadingId(label.id);
     try {
       const qs = new URLSearchParams({
         barcode: label.barcode,
@@ -97,9 +114,7 @@ export default function BarcodeLabelPage() {
       });
       if (medicine.barcodeLabelSize) qs.set("size", medicine.barcodeLabelSize);
       if (label.batchNo) qs.set("batch_no", label.batchNo);
-      if (label.expiryDate) {
-        qs.set("expiry_date", label.expiryDate.slice(0, 10));
-      }
+      if (label.expiryDate) qs.set("expiry_date", label.expiryDate.slice(0, 10));
       const { blob, filename } = await downloadAuthorizedFile(
         `/api/barcodes/label/?${qs.toString()}`,
       );
@@ -108,146 +123,124 @@ export default function BarcodeLabelPage() {
     } catch (err) {
       toast(errorMessage(err), "error");
     } finally {
-      setDownloading(false);
+      setDownloadingId(null);
     }
   };
 
-  const copyBarcode = async () => {
-    if (!label) return;
-    const value = label.barcode;
-    let ok = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-        ok = true;
-      }
-    } catch {
-      ok = false;
-    }
-    if (!ok) {
-      // Fallback for non-secure contexts / browsers without Clipboard API.
-      try {
-        const textarea = document.createElement("textarea");
-        textarea.value = value;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.focus();
-        textarea.select();
-        ok = document.execCommand("copy");
-        textarea.remove();
-      } catch {
-        ok = false;
-      }
-    }
+  const copyBarcode = async (label: StudioBarcode) => {
+    const ok = await copyText(label.barcode);
     if (ok) {
-      setCopied(true);
+      setCopiedId(label.id);
       toast("Barcode copied.");
-      window.setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(() => setCopiedId(null), 2000);
     } else {
       toast("Copy failed — select the barcode manually.", "error");
     }
   };
 
-  React.useEffect(() => {
-    if (!label || !canvasRef.current) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const bwipjs = (await import("bwip-js")).default as unknown as {
-          toCanvas: (
-            canvas: HTMLCanvasElement,
-            opts: Record<string, unknown>,
-          ) => void;
-        };
-        if (!cancelled && canvasRef.current) {
-          bwipjs.toCanvas(canvasRef.current, {
-            bcid: "code128",
-            text: label.barcode,
-            scale: 4,
-            height: 12,
-            includetext: true,
-            textxalign: "center",
-          });
-        }
-      } catch {
-        // canvas rendering is decorative; the PDF print path still works
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [label]);
+  const rows: StudioBarcode[] = medicine
+    ? [
+        {
+          id: `primary-${medicine.id}`,
+          barcode: medicine.barcode,
+          unitId: null,
+          quantityMultiplier: 1,
+          isPrimary: true,
+          batchNo: null,
+          expiryDate: null,
+        },
+        ...medicine.barcodes.filter((b) => !b.isPrimary),
+      ]
+    : [];
 
   return (
-    <div className="mx-auto w-full max-w-2xl">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-4xl">
       <PageHeader
-        eyebrow="Barcode label"
-        title={medicine ? medicine.name : "Label"}
-        description="One physical unit/pack label. Download it as a PDF from the studio or this page."
+        eyebrow="Barcode labels"
+        title={medicine ? medicine.name : "Medicine barcodes"}
+        description="Every unsold stock label of this medicine: the primary code and each unit/pack label."
         actions={
-          <Link href={portalHref(user?.role, "/barcodes")}>
-            <Button variant="secondary">Label studio</Button>
-          </Link>
+          <>
+            <Link href={portalHref(user?.role, "/barcodes")}>
+              <Button variant="secondary">Label studio</Button>
+            </Link>
+            {medicine ? (
+              <Link href={portalHref(user?.role, `/medicines/${medicine.id}`)}>
+                <Button variant="ghost">Open medicine</Button>
+              </Link>
+            ) : null}
+          </>
         }
       />
 
       {loading ? (
         <Skeleton className="h-64 w-full" />
-      ) : error || !medicine || !label ? (
+      ) : error || !medicine ? (
         <Card className="border-danger/30">
           <CardContent className="py-10 text-center text-sm text-red-100">
-            {error ?? "Label not found."}
+            {error ?? "Medicine not found."}
           </CardContent>
         </Card>
       ) : (
         <Card>
           <CardHeader
-            title={medicine.name}
-            subtitle={`${formatMoney(medicine.price)} · ${medicine.barcodeLabelSize ?? ""}`}
+            title={`${rows.length} label(s)`}
+            subtitle={`${formatMoney(medicine.price)} · ${medicine.stock} in stock · ${medicine.category?.name ?? "General"}`}
             action={
-              label.isPrimary ? <Badge tone="primary">Primary code</Badge> : <Badge>Unit label</Badge>
+              <Badge tone={medicine.stock === 0 ? "danger" : "success"}>
+                {medicine.stock} units
+              </Badge>
             }
           />
-          <CardContent className="space-y-4 py-5">
-            <div className="flex justify-center rounded-2xl bg-white p-4">
-              <canvas ref={canvasRef} className="max-w-full" />
-            </div>
-            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-              <div>
-                <dt className="text-faint">Barcode</dt>
-                <dd className="font-semibold text-foreground">{label.barcode}</dd>
-              </div>
-              <div>
-                <dt className="text-faint">Pack</dt>
-                <dd className="font-semibold text-foreground">
-                  {label.unitId ?? "Each"} ×{label.quantityMultiplier}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-faint">Batch</dt>
-                <dd className="font-semibold text-foreground">{label.batchNo ?? "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-faint">Expiry</dt>
-                <dd className="font-semibold text-foreground">
-                  {label.expiryDate ? label.expiryDate.slice(0, 10) : "—"}
-                </dd>
-              </div>
-            </dl>
-            <div className="flex flex-wrap gap-2">
-              <Button loading={downloading} onClick={() => void downloadPdf()}>
-                <DownloadIcon size={16} /> Download PDF
-              </Button>
-              <Button variant="secondary" onClick={() => void copyBarcode()}>
-                {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                {copied ? "Copied" : "Copy"}
-              </Button>
-              <Link href={portalHref(user?.role, `/medicines/${medicine.id}`)}>
-                <Button variant="secondary">Open medicine</Button>
-              </Link>
-            </div>
+          <CardContent className="py-3">
+            <ul className="max-h-[70vh] space-y-1.5 overflow-y-auto pr-1">
+              {rows.map((label) => (
+                <li
+                  key={label.id}
+                  className="flex flex-wrap items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2 text-sm"
+                >
+                  <BarcodeIcon size={15} className="shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1 truncate font-mono">
+                    {label.barcode}
+                  </span>
+                  {label.quantityMultiplier !== 1 ? (
+                    <Badge tone="neutral">
+                      {label.unitId ?? "Pack"} ×{label.quantityMultiplier}
+                    </Badge>
+                  ) : null}
+                  {label.batchNo ? (
+                    <Badge tone="neutral">{label.batchNo}</Badge>
+                  ) : null}
+                  {label.expiryDate ? (
+                    <Badge tone="warning">
+                      exp {label.expiryDate.slice(0, 10)}
+                    </Badge>
+                  ) : null}
+                  {label.isPrimary ? <Badge tone="primary">Primary</Badge> : null}
+                  <button
+                    type="button"
+                    aria-label={`Copy barcode ${label.barcode}`}
+                    onClick={() => void copyBarcode(label)}
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-faint hover:text-foreground"
+                  >
+                    {copiedId === label.id ? (
+                      <CheckIcon size={14} />
+                    ) : (
+                      <CopyIcon size={14} />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Download label ${label.barcode}`}
+                    disabled={downloadingId !== null}
+                    onClick={() => void downloadPdf(label)}
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-faint hover:text-foreground disabled:opacity-60"
+                  >
+                    <DownloadIcon size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
       )}
