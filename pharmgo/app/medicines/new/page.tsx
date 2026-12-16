@@ -42,7 +42,7 @@ export default function NewMedicinePage() {
     name: "",
     strength: "",
     brand: "",
-    unit_of_measure: "each",
+    unit_of_measure: "",
     price: "",
     cost_price: "",
     category_id: "",
@@ -67,7 +67,9 @@ export default function NewMedicinePage() {
   const set = (patch: Partial<typeof form>) =>
     setForm((prev) => ({ ...prev, ...patch }));
 
-  const pieceUnit = PIECE_UNITS.has(form.unit_of_measure);
+  const unitSelected = form.unit_of_measure !== "";
+  const pieceUnit =
+    unitSelected && PIECE_UNITS.has(form.unit_of_measure);
   const totalPackages = Math.max(0, Math.floor(Number(form.total_packages) || 0));
   const piecesPerPackage = Math.max(0, Math.floor(Number(form.package_size) || 0));
   const openingPieces = pieceUnit ? totalPackages * piecesPerPackage : 0;
@@ -246,7 +248,9 @@ export default function NewMedicinePage() {
                 <Select
                   value={form.unit_of_measure}
                   onChange={(e) => set({ unit_of_measure: e.target.value })}
+                  required
                 >
+                  <option value="">Select unit of measure</option>
                   <option value="each">Each (piece)</option>
                   <option value="tablet">Tablet</option>
                   <option value="capsule">Capsule</option>
@@ -350,6 +354,8 @@ export default function NewMedicinePage() {
               </section>
             ) : null}
 
+            {unitSelected ? (
+              <>
             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
               <Field labelTone="muted" label="Batch number">
                 <Input
@@ -387,6 +393,8 @@ export default function NewMedicinePage() {
                 placeholder="Uses, dosage notes, directions…"
               />
             </Field>
+              </>
+            ) : null}
 
             <div className="flex flex-wrap gap-2 pt-1">
               <Button type="submit" size="lg" loading={submitting}>
