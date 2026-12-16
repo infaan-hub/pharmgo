@@ -64,25 +64,6 @@ export async function getReports(
     byCashier.set(key, row);
   }
 
-  // Staff roster activity (locked/disabled visibility for managers).
-  const staffWhere: Prisma.UserWhereInput = pharmacyId
-    ? { pharmacyId }
-    : normalizeRole(user.role) === "admin"
-      ? {}
-      : { id: { in: [] } };
-  const staff = await prisma.user.findMany({
-    where: staffWhere,
-    select: {
-      id: true,
-      username: true,
-      fullName: true,
-      role: true,
-      isActive: true,
-      loginLockedAt: true,
-    },
-    orderBy: { fullName: "asc" },
-  });
-
   return {
     range,
     period: overview.period,
@@ -104,13 +85,5 @@ export async function getReports(
     cashier_activity: Array.from(byCashier.values()).sort(
       (a, b) => b.revenue - a.revenue,
     ),
-    staff: staff.map((s) => ({
-      id: s.id.toString(),
-      username: s.username,
-      full_name: s.fullName,
-      role: normalizeRole(s.role),
-      is_active: s.isActive,
-      locked: s.loginLockedAt !== null,
-    })),
   };
 }

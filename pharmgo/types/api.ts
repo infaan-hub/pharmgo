@@ -302,12 +302,4 @@ export interface ReportsResponse extends DashboardOverview {
     sales_count: number;
     revenue: number;
   }>;
-  staff: Array<{
-    id: string;
-    username: string;
-    full_name: string;
-    role: string;
-    is_active: boolean;
-    locked: boolean;
-  }>;
 }

@@ -39,8 +39,8 @@ export default function PrescriptionsPage() {
   const toast = useToast();
   const role = normalizeRole(user?.role);
   const canDecide = role === "manager" || role === "admin";
-  const canUpload =
-    role !== "manager" && !pathname.startsWith("/manager/prescriptions");
+  const isManagerPage = pathname.startsWith("/manager/prescriptions");
+  const canUpload = role !== "manager" && !isManagerPage;
 
   const [prescriptions, setPrescriptions] = React.useState<PrescriptionDTO[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -262,30 +262,54 @@ export default function PrescriptionsPage() {
         </Card>
         ) : null}
 
-        <div className="space-y-3">
+        <div
+          className={
+            isManagerPage
+              ? "grid grid-cols-2 items-start gap-2 sm:gap-3 lg:grid-cols-3"
+              : "space-y-3"
+          }
+        >
           {loading ? (
-            <Card>
-              <CardContent className="space-y-3 py-5">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <SkeletonText key={i} className="h-24" />
-                ))}
-              </CardContent>
-            </Card>
+            isManagerPage ? (
+              Array.from({ length: 6 }).map((_, i) => (
+                <Card key={i} className="min-w-0">
+                  <CardContent className="space-y-3 py-4">
+                    <SkeletonText className="h-6" />
+                    <SkeletonText className="h-16" />
+                    <SkeletonText className="h-8" />
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <Card>
+                <CardContent className="space-y-3 py-5">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <SkeletonText key={i} className="h-24" />
+                  ))}
+                </CardContent>
+              </Card>
+            )
           ) : prescriptions.length === 0 ? (
-            <Card>
+            <Card className={isManagerPage ? "col-span-full" : undefined}>
               <EmptyState title="No prescriptions" subtitle="Uploaded prescriptions awaiting review will appear here." />
             </Card>
           ) : (
             prescriptions.map((p) => (
-              <Card key={p.id}>
+              <Card key={p.id} className={isManagerPage ? "min-w-0" : undefined}>
                 <CardContent className="py-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div
+                    className={
+                      isManagerPage
+                        ? "flex min-w-0 flex-col items-start gap-2"
+                        : "flex flex-wrap items-start justify-between gap-3"
+                    }
+                  >
                     <div className="min-w-0">
-                      <p className="font-semibold text-foreground">
+                      <p className="break-words font-semibold text-foreground">
                         Rx #{p.id}
                         {p.patient_name ? ` — ${p.patient_name}` : ""}
                       </p>
-                      <p className="mt-0.5 text-xs text-faint">
+                      <p className="mt-0.5 break-words text-xs text-faint">
                         {formatBusinessDateTime(p.created_at)} · uploaded by {p.uploaded_by_name}
                         {p.patient_phone ? ` · ${p.patient_phone}` : ""}
                       </p>

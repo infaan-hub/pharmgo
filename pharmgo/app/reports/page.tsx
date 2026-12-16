@@ -119,14 +119,14 @@ export default function ReportsPage() {
       ) : null}
 
       {loading && !report ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-32 w-full" />
           ))}
         </div>
       ) : report && z ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             {[
               { label: "Gross revenue", value: formatMoney(z.revenue) },
               { label: "Gross profit", value: formatMoney(z.gross_profit) },
@@ -214,36 +214,6 @@ export default function ReportsPage() {
             </Card>
           </div>
 
-          <Card className="mt-4">
-            <CardHeader title="Staff roster" subtitle="Account health in scope" />
-            {report.staff.length === 0 ? (
-              <EmptyState title="No staff in scope" subtitle="Staff accounts will list here." />
-            ) : (
-              <Table>
-                <TableHead>
-                  <Th>Name</Th><Th>Username</Th><Th>Role</Th><Th>Status</Th>
-                </TableHead>
-                <tbody>
-                  {report.staff.map((s) => (
-                    <TableRow key={s.id}>
-                      <Td className="font-medium text-foreground">{s.full_name}</Td>
-                      <Td>@{s.username}</Td>
-                      <Td><Badge>{s.role}</Badge></Td>
-                      <Td>
-                        {s.locked ? (
-                          <Badge tone="danger">Locked</Badge>
-                        ) : s.is_active ? (
-                          <Badge tone="success">Active</Badge>
-                        ) : (
-                          <Badge>Disabled</Badge>
-                        )}
-                      </Td>
-                    </TableRow>
-                  ))}
-                </tbody>
-              </Table>
-            )}
-          </Card>
         </>
       ) : null}
     </div>
