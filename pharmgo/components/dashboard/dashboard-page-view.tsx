@@ -320,6 +320,7 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
         onRefresh={refresh}
         userName={userName}
         hideIntro={hideIntro}
+        managerView={variant === "manager"}
       />
 
       {error ? (

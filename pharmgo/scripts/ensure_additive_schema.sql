@@ -70,7 +70,13 @@ BEGIN
       current_setting('app.role', true) IN ('admin', 'viewer')
       OR id::text = current_setting('app.pharmacy_id', true)
     )
-    WITH CHECK (current_setting('app.role', true) = 'admin');
+    WITH CHECK (
+      current_setting('app.role', true) = 'admin'
+      OR (
+        current_setting('app.role', true) = 'pharmacy'
+        AND id::text = current_setting('app.pharmacy_id', true)
+      )
+    );
 END $$;
 
 DO $$
