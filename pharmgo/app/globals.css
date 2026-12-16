@@ -279,29 +279,12 @@ img[src*="/api/public/pickup-qr"] {
   animation: receipt-status-in 0.35s ease-out both;
 }
 
-/* Tactile thermal receipt printer shell. */
+/* Thermal receipt printer shell. */
 .receipt-machine {
-  background: linear-gradient(180deg, #3b3b42 0%, #28282d 58%, #1e1e22 100%);
+  background: linear-gradient(180deg, #313238 0%, #27282c 100%);
   box-shadow:
-    0 32px 64px -30px rgba(0, 0, 0, 0.92),
-    0 12px 26px -14px rgba(0, 0, 0, 0.75),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
-}
-.receipt-machine::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0.16;
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    rgba(255, 255, 255, 0.35) 1px,
-    transparent 0
-  );
-  background-size: 7px 7px;
-  mix-blend-mode: overlay;
+    0 24px 48px -28px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 @media (prefers-reduced-motion: reduce) {

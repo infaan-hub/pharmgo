@@ -42,17 +42,14 @@ export default function ReceiptPage() {
   }, [params.id]);
 
   return (
-    <div className="receipt-page mx-auto w-full max-w-[520px] print:max-w-none">
-      <div className="mb-5 flex items-center justify-between gap-3 print:hidden">
+    <div className="receipt-page mx-auto w-full max-w-[420px] print:max-w-none">
+      <div className="mb-4 flex items-center print:hidden">
         <Link
           href={portalHref(user?.role, "/sales")}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted transition-colors hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-white"
         >
           <ArrowLeftIcon size={15} /> All sales
         </Link>
-        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
-          Counter POS
-        </span>
       </div>
 
       <h1 className="sr-only">Receipt #{params.id}</h1>
