@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
-  saleItemCount: vi.fn(),
+  lockMedicine: vi.fn(),
+  saleItemFindMany: vi.fn(),
+  saleDeleteMany: vi.fn(),
   medicineDelete: vi.fn(),
   transaction: vi.fn(),
   requireProductManager: vi.fn(),
@@ -17,7 +19,8 @@ vi.mock("@/lib/auth/request", () => ({
 
 vi.mock("@/lib/db", () => ({
   prisma: {
-    saleItem: { count: mocks.saleItemCount },
+    saleItem: { findMany: mocks.saleItemFindMany },
+    sale: { deleteMany: mocks.saleDeleteMany },
     medicine: { delete: mocks.medicineDelete },
     $transaction: mocks.transaction,
   },
@@ -48,7 +51,9 @@ import { DELETE } from "@/app/api/medicines/[id]/route";
 
 const medicineId = 7n;
 const tx = {
-  saleItem: { count: mocks.saleItemCount },
+  $queryRaw: mocks.lockMedicine,
+  saleItem: { findMany: mocks.saleItemFindMany },
+  sale: { deleteMany: mocks.saleDeleteMany },
   medicine: { delete: mocks.medicineDelete },
 };
 
@@ -74,7 +79,9 @@ describe("DELETE /api/medicines/[id]", () => {
       id: medicineId,
       name: "Test medicine",
     });
-    mocks.saleItemCount.mockResolvedValue(0);
+    mocks.lockMedicine.mockResolvedValue([{ id: medicineId }]);
+    mocks.saleItemFindMany.mockResolvedValue([]);
+    mocks.saleDeleteMany.mockResolvedValue({ count: 0 });
     mocks.medicineDelete.mockResolvedValue({});
     mocks.transaction.mockImplementation(
       async (callback: (client: typeof tx) => Promise<unknown>) =>
@@ -90,9 +97,11 @@ describe("DELETE /api/medicines/[id]", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      detail: "Medicine permanently deleted.",
+      detail: "Medicine and related sales permanently deleted.",
     });
     expect(mocks.transaction).toHaveBeenCalledOnce();
+    expect(mocks.lockMedicine).toHaveBeenCalledOnce();
+    expect(mocks.saleDeleteMany).not.toHaveBeenCalled();
     expect(mocks.medicineDelete).toHaveBeenCalledWith({
       where: { id: medicineId },
     });
@@ -105,19 +114,29 @@ describe("DELETE /api/medicines/[id]", () => {
     );
   });
 
-  it("preserves medicines referenced by sales and returns a conflict", async () => {
-    mocks.saleItemCount.mockResolvedValue(1);
+  it("deletes all full sale transactions that include the medicine", async () => {
+    mocks.saleItemFindMany.mockResolvedValue([
+      { saleId: 91n },
+      { saleId: 91n },
+      { saleId: 92n },
+    ]);
 
     const response = await DELETE(makeRequest(), {
       params: Promise.resolve({ id: "7" }),
     });
 
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      detail:
-        "This medicine has sales history and cannot be permanently deleted.",
+      detail: "Medicine and related sales permanently deleted.",
     });
-    expect(mocks.medicineDelete).not.toHaveBeenCalled();
-    expect(mocks.recordAuditLog).not.toHaveBeenCalled();
+    expect(mocks.saleDeleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [91n, 92n] } },
+    });
+    expect(mocks.medicineDelete).toHaveBeenCalledOnce();
+    expect(mocks.recordAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: { deletedSaleIds: ["91", "92"] },
+      }),
+    );
   });
 });

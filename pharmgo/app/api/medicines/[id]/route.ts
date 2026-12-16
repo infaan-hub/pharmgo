@@ -264,49 +264,44 @@ async function handleDELETE(
       return json({ detail: "Medicine not found." }, { status: 404 });
     const existing = await requireAccessibleMedicine(guard.user, medicineId);
 
-    const deleted = await prisma.$transaction(async (tx) => {
-      const saleCount = await tx.saleItem.count({
+    const deletedSaleIds = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: bigint }>>`
+        SELECT id
+        FROM pharmgo_medicine
+        WHERE id = ${medicineId}
+        FOR UPDATE
+      `;
+
+      const relatedSales = await tx.saleItem.findMany({
         where: { medicineId },
+        select: { saleId: true },
       });
-      if (saleCount > 0) return false;
+      const saleIds = [...new Set(relatedSales.map(({ saleId }) => saleId))];
+      if (saleIds.length > 0) {
+        await tx.sale.deleteMany({
+          where: { id: { in: saleIds } },
+        });
+      }
 
       await tx.medicine.delete({ where: { id: medicineId } });
-      return true;
+      return saleIds;
     });
-    if (!deleted) {
-      return json(
-        {
-          detail:
-            "This medicine has sales history and cannot be permanently deleted.",
-        },
-        { status: 409 },
-      );
-    }
 
     await recordAuditLog({
       actorId: guard.user.id,
       action: "MEDICINE_DELETED",
       entityType: "MEDICINE",
       entityId: medicineId.toString(),
-      summary: `Medicine "${existing.name}" permanently deleted by ${guard.user.fullName || guard.user.username}.`,
+      summary: `Medicine "${existing.name}" and ${deletedSaleIds.length} related sale transaction(s) permanently deleted by ${guard.user.fullName || guard.user.username}.`,
+      metadata: { deletedSaleIds: deletedSaleIds.map(String) },
     });
 
-    return json({ detail: "Medicine permanently deleted." });
+    return json({
+      detail: "Medicine and related sales permanently deleted.",
+    });
   } catch (err) {
     if (err instanceof CatalogError)
       return json({ detail: err.message }, { status: err.status });
-    if (
-      err instanceof Prisma.PrismaClientKnownRequestError &&
-      err.code === "P2003"
-    ) {
-      return json(
-        {
-          detail:
-            "This medicine has sales history and cannot be permanently deleted.",
-        },
-        { status: 409 },
-      );
-    }
     return routeError(err);
   }
 }

@@ -255,14 +255,14 @@ export default function MedicineDetailPage() {
   const deleteMedicine = async () => {
     if (
       !window.confirm(
-        "Permanently delete this medicine and its inventory and barcode data? This cannot be undone. Medicines with sales history cannot be deleted.",
+        "Permanently delete this medicine, its inventory and barcodes, and every sale containing it? Other items in mixed sales will also be deleted. This cannot be undone.",
       )
     ) {
       return;
     }
     try {
       await apiDelete(`/api/medicines/${params.id}/`);
-      toast("Medicine permanently deleted.");
+      toast("Medicine and related sales permanently deleted.");
       router.push(portalHref(user?.role, "/medicines"));
     } catch (err) {
       toast(errorMessage(err), "error");
