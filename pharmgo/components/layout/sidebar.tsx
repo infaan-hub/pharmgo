@@ -140,6 +140,15 @@ export function Sidebar({
     : user
       ? `${roleLabel(role)} Portal`
       : "Pharmacy Operations";
+  const userName = user ? user.full_name || user.username : "";
+  const userInitials =
+    userName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part.charAt(0))
+      .join("")
+      .toUpperCase() || "?";
 
   return (
     <aside
@@ -273,20 +282,36 @@ export function Sidebar({
         </div>
 
         {user ? (
-          <div className="shrink-0 border-t border-white/[0.06] px-5 py-3">
-            <p className="truncate text-[13px] font-semibold text-white">
-              {user.full_name || user.username}
-            </p>
-            <div className="mt-0.5 flex items-center justify-between gap-2">
-              <p className="truncate text-[11px] text-[#4caf50]">{roleLabel(role)}</p>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="text-[11px] font-semibold text-muted transition-colors hover:text-white"
-              >
-                Log out
-              </button>
+          <div className="shrink-0 border-t border-white/[0.06] px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#38383f] text-xs font-bold text-white">
+                {user.profile_image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.profile_image_url}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  userInitials
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-semibold text-white">
+                  {userName}
+                </p>
+                <p className="truncate text-[11px] text-[#4caf50]">
+                  {roleLabel(role)}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-[#e53935] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#c62828]"
+            >
+              Log out
+            </button>
           </div>
         ) : null}
       </div>
