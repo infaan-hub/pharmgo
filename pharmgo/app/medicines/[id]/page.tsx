@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarcodeIcon, PrinterIcon } from "@/components/ui/icons";
 import { normalizeRole, portalHref } from "@/lib/auth/roles";
+import { getAccessToken } from "@/lib/auth/client";
 import { useToast } from "@/components/ui/toast";
 import type { Medicine, MedicineBarcodeLabel } from "@/types/api";
 
@@ -206,14 +207,23 @@ export default function MedicineDetailPage() {
       const res = await fetch(`/api/medicines/${params.id}/image/`, {
         method: "POST",
         credentials: "include",
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("pharmgo_access_token") ?? ""}` },
+        headers: {
+          Authorization: `Bearer ${getAccessToken() ?? ""}`,
+        },
         body: fd,
       });
-      if (!res.ok) throw new Error("Upload failed.");
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as
+          | { detail?: string }
+          | null;
+        throw new Error(body?.detail ?? "Upload failed.");
+      }
       toast("Photo updated.");
       await load();
-    } catch {
-      toast("Photo upload failed. Please retry.", "error");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      event.target.value = "";
     }
   };
 
@@ -253,7 +263,7 @@ export default function MedicineDetailPage() {
   const pieceUnit = ["each", "tablet", "capsule"].includes(form.unit_of_measure);
 
   return (
-    <div className="mx-auto w-full max-w-[1280px] space-y-6">
+    <div className="mobile-zoom-panel mx-auto w-full max-w-[1120px] space-y-4">
       <PageHeader
         eyebrow="Medicine"
         title={medicine.name}
@@ -278,7 +288,7 @@ export default function MedicineDetailPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-1.5">
         <Badge tone={medicine.is_active ? "success" : "neutral"}>
           {medicine.is_active ? "Active" : "Inactive"}
         </Badge>
@@ -316,13 +326,13 @@ export default function MedicineDetailPage() {
         <p className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-red-100">{error}</p>
       ) : null}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_380px]">
+      <div className="grid items-start gap-3 xl:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-4">
           <form onSubmit={save}>
             <Card>
               <CardHeader title="Details & pricing" />
-              <CardContent className="space-y-4 py-5">
-                <div className="grid gap-4 sm:grid-cols-2">
+              <CardContent className="space-y-3 py-4">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Field labelTone="muted" label="Name">
                     <Input value={form.name} onChange={(e) => set({ name: e.target.value })} required disabled={!canEdit} />
                   </Field>
@@ -361,7 +371,7 @@ export default function MedicineDetailPage() {
 
                 </div>
 
-                <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-foreground">
+                <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-foreground">
                   <input
                     type="checkbox"
                     checked={form.requires_prescription}
@@ -371,7 +381,7 @@ export default function MedicineDetailPage() {
                   />
                   Requires an approved prescription (Rx)
                 </label>
-                <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-foreground">
+                <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-foreground">
                   <input
                     type="checkbox"
                     checked={form.is_active}
@@ -385,6 +395,30 @@ export default function MedicineDetailPage() {
                 <Field labelTone="muted" label="Description">
                   <Textarea value={form.description} onChange={(e) => set({ description: e.target.value })} disabled={!canEdit} />
                 </Field>
+
+                <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                  {medicine.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={medicine.image_url} alt={medicine.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                  ) : (
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-display text-xl font-bold text-primary">
+                      {medicine.name.charAt(0)}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    {canEdit ? (
+                      <>
+                        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void uploadImage(e)} />
+                        <Button size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()}>
+                          Upload photo
+                        </Button>
+                      </>
+                    ) : (
+                      <p className="text-sm font-semibold text-foreground">Medicine photo</p>
+                    )}
+                    <p className="mt-1 text-[11px] text-faint">PNG, JPEG, WEBP or GIF up to 5 MB.</p>
+                  </div>
+                </div>
 
                 {canEdit ? (
                   <div className="flex flex-wrap items-center gap-2">
@@ -511,35 +545,12 @@ export default function MedicineDetailPage() {
               </CardContent>
             </Card>
           ) : null}
-
-          <Card>
-            <CardHeader title="Photo" subtitle="Shown in the catalogue and POS." />
-            <CardContent className="flex items-center gap-4 py-4">
-              {medicine.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={medicine.image_url} alt={medicine.name} className="h-24 w-24 rounded-2xl object-cover" />
-              ) : (
-                <span className="flex h-24 w-24 items-center justify-center rounded-2xl bg-primary/10 font-display text-3xl font-bold text-primary">
-                  {medicine.name.charAt(0)}
-                </span>
-              )}
-              {canEdit ? (
-                <div>
-                  <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => void uploadImage(e)} />
-                  <Button variant="secondary" onClick={() => imageInputRef.current?.click()}>
-                    Upload photo
-                  </Button>
-                  <p className="mt-2 text-xs text-faint">PNG, JPEG, WEBP or GIF up to 5 MB.</p>
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
         </div>
 
         <div className="min-w-0 space-y-4">
           <Card>
             <CardHeader title="Labels" subtitle={`${labels.length} unsold label(s)`} />
-            <CardContent className="space-y-4 py-4">
+            <CardContent className="space-y-3 py-3">
               <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
                 {labels.length === 0 ? (
                   <li className="text-sm text-muted">No unsold labels. Add stock to mint them.</li>

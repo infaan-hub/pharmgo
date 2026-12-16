@@ -10,12 +10,14 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
 import { apiGet, apiPost, errorMessage } from "@/lib/api";
+import { getAccessToken } from "@/lib/auth/client";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
+import { CameraIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import type { Pharmacy } from "@/types/api";
 
@@ -56,6 +58,18 @@ export default function NewMedicinePage() {
   });
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
+  const photoInputRef = React.useRef<HTMLInputElement>(null);
+
+  const pickPhoto = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    setPhotoFile(file);
+    setPhotoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return file ? URL.createObjectURL(file) : null;
+    });
+  };
 
   React.useEffect(() => {
     if (!admin) return;
@@ -105,6 +119,18 @@ export default function NewMedicinePage() {
       }
 
       const created = await apiPost<{ id: string }>("/api/medicines/", payload);
+      if (photoFile) {
+        const fd = new FormData();
+        fd.append("file", photoFile);
+        await fetch(`/api/medicines/${created.id}/image/`, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            Authorization: `Bearer ${getAccessToken() ?? ""}`,
+          },
+          body: fd,
+        }).catch(() => undefined);
+      }
       toast(
         openingPieces > 0
           ? `Medicine created — ${openingPieces.toLocaleString()} pieces in stock.`
@@ -410,6 +436,41 @@ export default function NewMedicinePage() {
             </Field>
               </>
             ) : null}
+
+            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+              {photoPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photoPreview}
+                  alt="Medicine preview"
+                  className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                />
+              ) : (
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <CameraIcon size={20} />
+                </span>
+              )}
+              <div className="min-w-0">
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={pickPhoto}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => photoInputRef.current?.click()}
+                >
+                  {photoFile ? "Change photo" : "Add photo"}
+                </Button>
+                <p className="mt-1 text-[11px] text-faint">
+                  PNG, JPEG, WEBP or GIF up to 5 MB.
+                </p>
+              </div>
+            </div>
 
             <div className="flex flex-wrap gap-2 pt-1">
               <Button type="submit" size="lg" loading={submitting}>
