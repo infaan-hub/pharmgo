@@ -9,7 +9,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
-import { apiGet, apiPost, apiUpload, errorMessage } from "@/lib/api";
+import { apiGet, apiPost, apiUpload, errorMessage, errorMessageWithStatus } from "@/lib/api";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { CameraIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
+import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 import type { Pharmacy } from "@/types/api";
 
 const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
@@ -63,6 +64,14 @@ export default function NewMedicinePage() {
 
   const pickPhoto = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
+    if (file) {
+      const problem = validateImageFile(file);
+      if (problem) {
+        toast(problem, "error");
+        event.target.value = "";
+        return;
+      }
+    }
     setPhotoFile(file);
     setPhotoPreview((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -125,7 +134,7 @@ export default function NewMedicinePage() {
         try {
           await apiUpload(`/api/medicines/${created.id}/image/`, fd);
         } catch (err) {
-          imageError = errorMessage(err);
+          imageError = errorMessageWithStatus(err);
         }
         if (imageError) {
           toast(
@@ -138,7 +147,7 @@ export default function NewMedicinePage() {
       }
       toast(
         openingPieces > 0
-          ? `Medicine created — ${openingPieces.toLocaleString()} pieces in stock.`
+          ? `Medicine created â€” ${openingPieces.toLocaleString()} pieces in stock.`
           : "Medicine created. Add stock from the medicine page.",
       );
       router.push(portalHref(user?.role, `/medicines/${created.id}`));
@@ -177,7 +186,7 @@ export default function NewMedicinePage() {
                   onChange={(e) => setPharmacyId(e.target.value)}
                   required
                 >
-                  <option value="">Select a pharmacy…</option>
+                  <option value="">Select a pharmacyâ€¦</option>
                   {pharmacies.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -370,7 +379,7 @@ export default function NewMedicinePage() {
                       {openingPieces.toLocaleString()} pieces
                     </strong>
                     {totalPackages > 0 && piecesPerPackage > 0
-                      ? ` (${totalPackages} × ${piecesPerPackage})`
+                      ? ` (${totalPackages} Ã— ${piecesPerPackage})`
                       : ""}
                   </span>
                   {costPerPiece > 0 ? (
@@ -436,7 +445,7 @@ export default function NewMedicinePage() {
               <Textarea
                 value={form.description}
                 onChange={(e) => set({ description: e.target.value })}
-                placeholder="Uses, dosage notes, directions…"
+                placeholder="Uses, dosage notes, directionsâ€¦"
               />
             </Field>
               </>
@@ -459,7 +468,7 @@ export default function NewMedicinePage() {
                 <input
                   ref={photoInputRef}
                   type="file"
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   className="hidden"
                   onChange={pickPhoto}
                 />

@@ -9,7 +9,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
 import { usePharmacyScope } from "@/hooks/usePharmacyScope";
-import { apiGet, apiUpload, errorMessage } from "@/lib/api";
+import { apiGet, apiUpload, errorMessageWithStatus } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +23,7 @@ import { useToast } from "@/components/ui/toast";
 import { formatCount, formatMoney } from "@/lib/format";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
+import { IMAGE_ACCEPT, validateImageFile } from "@/lib/image-upload";
 import type { Medicine, Pharmacy } from "@/types/api";
 
 const PAGE_SIZE = 24;
@@ -76,7 +77,7 @@ function MedicineCard({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept={IMAGE_ACCEPT}
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -216,6 +217,11 @@ export default function MedicinesPage() {
   const { data: categories } = useCategories(pharmacyId || undefined);
 
   const uploadImage = async (medicineId: string, file: File) => {
+    const problem = validateImageFile(file);
+    if (problem) {
+      toast(problem, "error");
+      return;
+    }
     setUploadingId(medicineId);
     try {
       const fd = new FormData();
@@ -224,7 +230,7 @@ export default function MedicinesPage() {
       refresh();
       toast("Medicine photo uploaded.");
     } catch (err) {
-      toast(errorMessage(err), "error");
+      toast(errorMessageWithStatus(err), "error");
     } finally {
       setUploadingId(null);
     }

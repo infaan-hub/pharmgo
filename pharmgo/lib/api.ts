@@ -276,6 +276,14 @@ export function errorMessage(err: unknown): string {
   return "Something went wrong.";
 }
 
+/** Error text prefixed with the HTTP status when one is known. */
+export function errorMessageWithStatus(err: unknown): string {
+  if (err instanceof ApiError) {
+    return `HTTP ${err.status} · ${err.message}`;
+  }
+  return errorMessage(err);
+}
+
 export function isUnauthorized(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401;
 }
