@@ -55,6 +55,7 @@ export default function NewMedicinePage() {
     category_id: "",
     total_packages: "1",
     package_size: "",
+    quantity: "0",
     price_per_piece: "",
     batch_no: "",
     expiry_date: "",
@@ -107,6 +108,9 @@ export default function NewMedicinePage() {
   const totalPackages = Math.max(0, Math.floor(Number(form.total_packages) || 0));
   const piecesPerPackage = Math.max(0, Math.floor(Number(form.package_size) || 0));
   const openingPieces = pieceUnit ? totalPackages * piecesPerPackage : 0;
+  const openingQuantity = pieceUnit
+    ? openingPieces
+    : Math.max(0, Math.floor(Number(form.quantity) || 0));
   const packageCost = Number(form.cost_price) || 0;
   const costPerPiece =
     pieceUnit && piecesPerPackage > 0 && packageCost > 0
@@ -136,6 +140,8 @@ export default function NewMedicinePage() {
         payload.total_packages = Number(form.total_packages) || 0;
         payload.package_size = Number(form.package_size);
         payload.price_per_piece = Number(form.price_per_piece);
+      } else if (unitSelected) {
+        payload.quantity = openingQuantity;
       }
 
       const created = await apiPost<{ id: string }>("/api/medicines/", payload);
@@ -158,8 +164,8 @@ export default function NewMedicinePage() {
         }
       }
       toast(
-        openingPieces > 0
-          ? `Medicine created â€” ${openingPieces.toLocaleString()} pieces in stock.`
+        openingQuantity > 0
+          ? `Medicine created â€” ${openingQuantity.toLocaleString()} ${form.unit_of_measure} unit(s) in stock.`
           : "Medicine created. Add stock from the medicine page.",
       );
       router.push(portalHref(user?.role, `/medicines/${created.id}`));
@@ -406,6 +412,37 @@ export default function NewMedicinePage() {
               </section>
             ) : null}
 
+            {unitSelected && !pieceUnit ? (
+              <section className="space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3 sm:p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                  Opening stock
+                </p>
+                <Field
+                  labelTone="muted"
+                  label={`Units received (${form.unit_of_measure})`}
+                  hint="One barcode label is generated per unit. Enter 0 if no stock is being received yet."
+                >
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={500000}
+                    step={1}
+                    value={form.quantity}
+                    onChange={(e) => set({ quantity: e.target.value })}
+                    required
+                  />
+                </Field>
+                <p className="text-[11px] text-muted">
+                  Opening stock:{" "}
+                  <strong className="text-foreground">
+                    {openingQuantity.toLocaleString()} {form.unit_of_measure}{" "}
+                    unit(s)
+                  </strong>
+                </p>
+              </section>
+            ) : null}
+
             {unitSelected ? (
               <>
             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
@@ -416,6 +453,7 @@ export default function NewMedicinePage() {
                       value={form.batch_no}
                       onChange={(e) => set({ batch_no: e.target.value })}
                       placeholder="e.g. B-2411"
+                      required={openingQuantity > 0}
                     />
                   </Field>
                 </div>
@@ -447,6 +485,7 @@ export default function NewMedicinePage() {
                   type="date"
                   value={form.expiry_date}
                   onChange={(e) => set({ expiry_date: e.target.value })}
+                  required={openingQuantity > 0}
                 />
               </Field>
             </div>

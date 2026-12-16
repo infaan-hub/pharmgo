@@ -17,10 +17,7 @@ import {
   listMedicines,
   medicineDTO,
 } from "@/services/catalog";
-import {
-  ensureUnsoldUnitBarcodes,
-  generateUnitBarcodes,
-} from "@/services/barcode.service";
+import { generateUnitBarcodes } from "@/services/barcode.service";
 import { parsePharmacyId } from "@/services/pharmacy.service";
 import { withRls } from "@/lib/rls";
 import { Prisma } from "@prisma/client";
@@ -195,9 +192,12 @@ async function handlePOST(request: NextRequest) {
       }
       costPrice = roundMoney(costPrice);
       quantity = Number(body.quantity ?? body.stock ?? 0);
-      if (!Number.isInteger(quantity) || quantity < 0) {
+      if (!Number.isInteger(quantity) || quantity < 0 || quantity > 500_000) {
         return json(
-          { detail: "Quantity must be a nonnegative whole number." },
+          {
+            detail:
+              "Opening stock must be a whole number between 0 and 500,000 units.",
+          },
           { status: 400 },
         );
       }
@@ -216,12 +216,18 @@ async function handlePOST(request: NextRequest) {
     }
     if (quantity > 0 && (!batchNo || !expiryDate)) {
       return json(
-        { detail: "Enter a batch number and expiry date before adding opening stock." },
+        {
+          detail:
+            "Enter a batch number and expiry date before adding opening stock.",
+        },
         { status: 400 },
       );
     }
     if (quantity > 0 && expiryDate && expiryDate.getTime() <= Date.now()) {
-      return json({ detail: "Expired opening stock cannot be added for sale." }, { status: 400 });
+      return json(
+        { detail: "Expired opening stock cannot be added for sale." },
+        { status: 400 },
+      );
     }
 
     // Pharmacy assignment: staff always own pharmacy; admins must supply one.
@@ -279,47 +285,72 @@ async function handlePOST(request: NextRequest) {
           : null;
 
     const slug = await uniqueSlug(name);
-    const row = await prisma.medicine.create({
-      data: {
-        name,
-        slug,
-        brand:
-          typeof body.brand === "string" && body.brand.trim()
-            ? body.brand.trim()
-            : null,
-        strength,
-        unitOfMeasure,
-        categoryId,
-        pharmacyId,
-        price: new Prisma.Decimal(price),
-        costPrice: new Prisma.Decimal(costPrice),
-        quantity,
-        packageSize,
-        packagePrice:
-          packagePrice != null ? new Prisma.Decimal(packagePrice) : null,
-        packageCost:
-          packageCost != null ? new Prisma.Decimal(packageCost) : null,
-        batchNo,
-        expiryDate,
-        barcode,
-        barcodeLabelSize:
-          body.barcode_label_size === "30x20" ? "30x20" : "40x25",
-        requiresPrescription: body.requires_prescription === true,
-        dosageOptions:
-          body.dosage_options && typeof body.dosage_options === "object"
-            ? (body.dosage_options as Prisma.InputJsonValue)
-            : {},
-        description:
-          typeof body.description === "string" ? body.description.trim() : "",
-        image: typeof body.image === "string" ? body.image : null,
-      },
-      include: { category: true, pharmacy: true },
+    const row = await prisma.$transaction(async (tx) => {
+      const created = await tx.medicine.create({
+        data: {
+          name,
+          slug,
+          brand:
+            typeof body.brand === "string" && body.brand.trim()
+              ? body.brand.trim()
+              : null,
+          strength,
+          unitOfMeasure,
+          categoryId,
+          pharmacyId,
+          price: new Prisma.Decimal(price),
+          costPrice: new Prisma.Decimal(costPrice),
+          quantity,
+          packageSize,
+          packagePrice:
+            packagePrice != null ? new Prisma.Decimal(packagePrice) : null,
+          packageCost:
+            packageCost != null ? new Prisma.Decimal(packageCost) : null,
+          batchNo,
+          expiryDate,
+          barcode,
+          barcodeLabelSize:
+            body.barcode_label_size === "30x20" ? "30x20" : "40x25",
+          requiresPrescription: body.requires_prescription === true,
+          dosageOptions:
+            body.dosage_options && typeof body.dosage_options === "object"
+              ? (body.dosage_options as Prisma.InputJsonValue)
+              : {},
+          description:
+            typeof body.description === "string" ? body.description.trim() : "",
+          image: typeof body.image === "string" ? body.image : null,
+        },
+        include: { category: true, pharmacy: true },
+      });
+
+      if (quantity > 0) {
+        await tx.stockMovement.create({
+          data: {
+            medicineId: created.id,
+            performedById: guard.user.id,
+            quantity,
+            movementType: "IN",
+            notes: "Opening stock received during medicine creation.",
+          },
+        });
+
+        const unitBarcodes = await generateUnitBarcodes(quantity, tx);
+        await tx.medicineBarcode.createMany({
+          data: unitBarcodes.map((unitBarcode) => ({
+            medicineId: created.id,
+            barcode: unitBarcode,
+            unitId: created.unitOfMeasure ?? "each",
+            isPrimary: false,
+            quantityMultiplier: new Prisma.Decimal(1),
+            batchNo,
+            expiryDate,
+          })),
+        });
+      }
+      return created;
     });
 
     if (quantity > 0) {
-      await ensureUnsoldUnitBarcodes(row.id, { batchNo, expiryDate }).catch(
-        () => undefined,
-      );
       await notifyManagersStockAdded({
         medicineId: row.id,
         medicineName: row.name,

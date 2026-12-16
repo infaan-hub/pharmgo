@@ -86,6 +86,7 @@ async function handlePOST(
         data: codes.map((barcode) => ({
           medicineId,
           barcode,
+          unitId: existing.unitOfMeasure ?? "each",
           isPrimary: false,
           batchNo,
           expiryDate,
