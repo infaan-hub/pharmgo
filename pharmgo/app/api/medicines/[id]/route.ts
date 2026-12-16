@@ -9,7 +9,6 @@ import {
 } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
-import { normalizeRole } from "@/lib/auth/roles";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
 import {
   CatalogError,
@@ -265,18 +264,23 @@ async function handleDELETE(
       return json({ detail: "Medicine not found." }, { status: 404 });
     const existing = await requireAccessibleMedicine(guard.user, medicineId);
 
-    // Hard delete only when no sales reference it; otherwise deactivate.
-    const saleCount = await prisma.saleItem.count({
-      where: { medicineId },
-    });
-    const role = normalizeRole(guard.user.role);
-    if (saleCount === 0 && role === "admin") {
-      await prisma.medicine.delete({ where: { id: medicineId } });
-    } else {
-      await prisma.medicine.update({
-        where: { id: medicineId },
-        data: { isActive: false },
+    const deleted = await prisma.$transaction(async (tx) => {
+      const saleCount = await tx.saleItem.count({
+        where: { medicineId },
       });
+      if (saleCount > 0) return false;
+
+      await tx.medicine.delete({ where: { id: medicineId } });
+      return true;
+    });
+    if (!deleted) {
+      return json(
+        {
+          detail:
+            "This medicine has sales history and cannot be permanently deleted.",
+        },
+        { status: 409 },
+      );
     }
 
     await recordAuditLog({
@@ -284,13 +288,25 @@ async function handleDELETE(
       action: "MEDICINE_DELETED",
       entityType: "MEDICINE",
       entityId: medicineId.toString(),
-      summary: `Medicine "${existing.name}" ${saleCount === 0 && role === "admin" ? "deleted" : "deactivated"} by ${guard.user.fullName || guard.user.username}.`,
+      summary: `Medicine "${existing.name}" permanently deleted by ${guard.user.fullName || guard.user.username}.`,
     });
 
-    return json({ detail: "Medicine deleted." });
+    return json({ detail: "Medicine permanently deleted." });
   } catch (err) {
     if (err instanceof CatalogError)
       return json({ detail: err.message }, { status: err.status });
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2003"
+    ) {
+      return json(
+        {
+          detail:
+            "This medicine has sales history and cannot be permanently deleted.",
+        },
+        { status: 409 },
+      );
+    }
     return routeError(err);
   }
 }

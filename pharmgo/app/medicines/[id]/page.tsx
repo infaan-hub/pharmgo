@@ -252,11 +252,17 @@ export default function MedicineDetailPage() {
     }
   };
 
-  const deactivate = async () => {
-    if (!window.confirm("Deactivate this medicine? It will disappear from POS and the catalogue.")) return;
+  const deleteMedicine = async () => {
+    if (
+      !window.confirm(
+        "Permanently delete this medicine and its inventory and barcode data? This cannot be undone. Medicines with sales history cannot be deleted.",
+      )
+    ) {
+      return;
+    }
     try {
       await apiDelete(`/api/medicines/${params.id}/`);
-      toast("Medicine deactivated.");
+      toast("Medicine permanently deleted.");
       router.push(portalHref(user?.role, "/medicines"));
     } catch (err) {
       toast(errorMessage(err), "error");
@@ -512,8 +518,8 @@ export default function MedicineDetailPage() {
                 {canEdit ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button type="submit" loading={saving}>Save changes</Button>
-                    <Button type="button" variant="danger" onClick={() => void deactivate()}>
-                      Deactivate medicine
+                    <Button type="button" variant="danger" onClick={() => void deleteMedicine()}>
+                      Delete medicine
                     </Button>
                   </div>
                 ) : null}
