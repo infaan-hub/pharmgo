@@ -262,6 +262,17 @@ export default function MedicineDetailPage() {
   const margin = price > 0 ? Math.round(((price - cost) / price) * 1000) / 10 : 0;
   const pieceUnit = ["each", "tablet", "capsule"].includes(form.unit_of_measure);
 
+  const currentPiecesPerPackage =
+    isPieceUnit(medicine.unit_of_measure) && (medicine.package_size ?? 0) > 0
+      ? medicine.package_size
+      : null;
+  const currentPackages = currentPiecesPerPackage
+    ? Math.floor(medicine.quantity / currentPiecesPerPackage)
+    : null;
+  const loosePieces = currentPiecesPerPackage
+    ? medicine.quantity % currentPiecesPerPackage
+    : null;
+
   return (
     <div className="mobile-zoom-panel mx-auto w-full max-w-[1120px] space-y-4">
       <PageHeader
@@ -319,6 +330,28 @@ export default function MedicineDetailPage() {
         <span className="text-sm text-muted">
           Margin{" "}
           <strong className={margin >= 0 ? "text-success" : "text-danger"}>{margin}%</strong>
+        </span>
+      </div>
+
+      <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+        {currentPackages !== null ? (
+          <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-muted">
+            Current packages{" "}
+            <strong className="text-foreground">{currentPackages}</strong>
+            {loosePieces ? (
+              <span className="ml-1 text-faint">+{loosePieces} loose</span>
+            ) : null}
+          </span>
+        ) : null}
+        {currentPiecesPerPackage !== null ? (
+          <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-muted">
+            Pieces per package{" "}
+            <strong className="text-foreground">{currentPiecesPerPackage}</strong>
+          </span>
+        ) : null}
+        <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-muted">
+          Current units{" "}
+          <strong className="text-foreground">{medicine.quantity}</strong>
         </span>
       </div>
 
