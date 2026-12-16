@@ -42,27 +42,40 @@ interface StudioMedicine {
   barcodes: StudioBarcode[];
 }
 
-/** Codes already sitting in the POS cart: scanned, not yet paid. */
-function readCartScannedCodes(): Set<string> {
-  if (typeof window === "undefined") return new Set();
+interface CartUnitSelection {
+  barcode: string;
+  medicineId: string;
+  quantityMultiplier: number;
+  batchNo: string | null;
+  pending: boolean;
+}
+
+/** Unit labels already scanned or selected from the quantity screen. */
+function readCartUnitSelections(): CartUnitSelection[] {
+  if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(MARKET_POS_SCANS_KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    if (!Array.isArray(parsed)) return new Set();
-    const codes = parsed
-      .map((row) =>
-        row && typeof row === "object" && typeof (row as { barcode?: unknown }).barcode === "string"
-          ? (row as { barcode: string }).barcode
-          : null,
-      )
-      .filter((v): v is string => Boolean(v));
-    return new Set(codes);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((row) => {
+      if (!row || typeof row !== "object") return [];
+      const value = row as Partial<CartUnitSelection>;
+      if (typeof value.barcode !== "string") return [];
+      return [{
+        barcode: value.barcode,
+        medicineId: typeof value.medicineId === "string" ? value.medicineId : "",
+        quantityMultiplier: Number.isInteger(value.quantityMultiplier) && Number(value.quantityMultiplier) > 0 ? Number(value.quantityMultiplier) : 1,
+        batchNo: typeof value.batchNo === "string" ? value.batchNo : null,
+        pending: value.pending === true,
+      }];
+    });
   } catch {
-    return new Set();
+    return [];
   }
 }
 
-async function copyText(value: string): Promise<boolean> {  try {
+async function copyText(value: string): Promise<boolean> {
+  try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(value);
       return true;
@@ -96,10 +109,28 @@ export default function MedicineBarcodesPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
-  const [scannedCodes, setScannedCodes] = React.useState<Set<string>>(new Set());
+  const [cartSelections, setCartSelections] = React.useState<CartUnitSelection[]>([]);
+  const [cartVersion, setCartVersion] = React.useState(0);
 
   React.useEffect(() => {
-    setScannedCodes(readCartScannedCodes());
+    const syncCart = () => {
+      const nextSelections = readCartUnitSelections();
+      setCartSelections(nextSelections);
+      // Checkout clears the active cart after the server has stamped the
+      // sold labels. Reload the server list then so sold codes do not return.
+      if (nextSelections.length === 0) {
+        setCartVersion((version) => version + 1);
+      }
+    };
+    syncCart();
+    window.addEventListener("storage", syncCart);
+    window.addEventListener("sz-cart-change", syncCart);
+    window.addEventListener("focus", syncCart);
+    return () => {
+      window.removeEventListener("storage", syncCart);
+      window.removeEventListener("sz-cart-change", syncCart);
+      window.removeEventListener("focus", syncCart);
+    };
   }, []);
 
   React.useEffect(() => {
@@ -126,7 +157,7 @@ export default function MedicineBarcodesPage() {
     return () => {
       cancelled = true;
     };
-  }, [params.id]);
+  }, [params.id, cartVersion]);
 
   const downloadPdf = async (label: StudioBarcode) => {
     if (!medicine) return;
@@ -165,10 +196,32 @@ export default function MedicineBarcodesPage() {
 
   const unitLabels = medicine
     ? medicine.barcodes.filter(
-        (b) => !b.isPrimary && b.quantityMultiplier === 1,
-      )
+        (b) =>
+          !b.isPrimary &&
+          b.quantityMultiplier === 1 &&
+          Boolean(b.batchNo) &&
+          Boolean(b.expiryDate) &&
+          new Date(b.expiryDate!).getTime() > Date.now(),
+      ).slice(0, Math.max(0, medicine.stock))
     : [];
-  const rows = unitLabels.filter((b) => !scannedCodes.has(b.barcode));
+  const hiddenCodes = new Set<string>();
+  for (const selection of cartSelections) {
+    hiddenCodes.add(selection.barcode);
+    if (selection.pending || !medicine || selection.medicineId !== medicine.id) continue;
+    let additional = Math.max(0, selection.quantityMultiplier - 1);
+    const candidates = unitLabels.filter(
+      (label) => label.barcode !== selection.barcode && !hiddenCodes.has(label.barcode),
+    );
+    const sameBatch = selection.batchNo
+      ? candidates.filter((label) => label.batchNo === selection.batchNo)
+      : [];
+    for (const label of [...sameBatch, ...candidates.filter((candidate) => !sameBatch.includes(candidate))]) {
+      if (additional <= 0) break;
+      hiddenCodes.add(label.barcode);
+      additional -= 1;
+    }
+  }
+  const rows = unitLabels.filter((label) => !hiddenCodes.has(label.barcode));
   const hiddenInCart = unitLabels.length - rows.length;
 
   return (
@@ -176,7 +229,7 @@ export default function MedicineBarcodesPage() {
       <PageHeader
         eyebrow="Barcode labels"
         title={medicine ? medicine.name : "Medicine barcodes"}
-        description="Every unsold stock label of this medicine: the primary code and each unit/pack label."
+        description="Available, unexpired piece labels for this medicine. Scanned and set-quantity units are hidden while they are in the POS cart."
         actions={
           <>
             <Link href={portalHref(user?.role, "/barcodes")}>
@@ -202,23 +255,23 @@ export default function MedicineBarcodesPage() {
       ) : (
         <Card>
           <CardHeader
-            title={`${rows.length} unit label(s)`}
-            subtitle={`${formatMoney(medicine.price)} · ${medicine.stock} in stock · ${medicine.category?.name ?? "General"} · primary ${medicine.barcode}`}
+            title={`${rows.length} available piece label(s)`}
+            subtitle={`${formatMoney(medicine.price)} per unit | ${medicine.category?.name ?? "General"}`}
             action={
-              <Badge tone={medicine.stock === 0 ? "danger" : "success"}>
-                {medicine.stock} units
+              <Badge tone={rows.length === 0 ? "danger" : "success"}>
+                {rows.length} available
               </Badge>
             }
           />
           <CardContent className="py-3">
             {hiddenInCart > 0 ? (
               <p className="mb-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-muted">
-                {hiddenInCart} label(s) already in the POS cart are hidden.
+                {hiddenInCart} unit label(s) scanned or assigned to the current POS cart are hidden.
               </p>
             ) : null}
             {rows.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted">
-                No available unit labels. Add stock to mint them.
+                No available unexpired unit labels. Receive stock with its batch and expiry to add sellable pieces.
               </p>
             ) : (
               <ul className="max-h-[70vh] space-y-1.5 overflow-y-auto pr-1">

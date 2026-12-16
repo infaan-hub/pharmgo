@@ -329,6 +329,12 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
             404,
           );
         }
+        if (!scan.recordId || scan.isPrimary || !scan.isUnitLabel) {
+          throw new BarcodeSaleError(
+            `Barcode ${scan.barcode} is not an available single-unit label. Scan a per-unit stock label; package and catalogue barcodes cannot be sold at POS.`,
+            "invalid",
+          );
+        }
         if (!Number.isInteger(scan.quantityMultiplier) || scan.quantityMultiplier <= 0) {
           throw new CheckoutError(
             `Barcode ${scan.barcode} uses a fractional pack size that POS cannot sell.`,

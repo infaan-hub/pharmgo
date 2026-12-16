@@ -126,7 +126,7 @@ function toLookupResult(args: {
     price: String(linePrice),
     stock: args.medicine.quantity,
     availableUnits: args.availableUnits,
-    inStock: args.medicine.quantity > 0,
+    inStock: args.availableUnits > 0,
     isSold: args.isSold,
     batchNo: args.batchNo,
     expiryDate: args.expiryDate?.toISOString() ?? null,
@@ -141,6 +141,8 @@ async function countAvailableUnits(medicineId: bigint): Promise<number> {
         soldAt: null,
         isPrimary: false,
         quantityMultiplier: 1,
+        batchNo: { not: "" },
+        expiryDate: { gt: new Date() },
       },
     });
   } catch (error) {
@@ -165,7 +167,7 @@ export async function resolveBarcode(
     if (row) {
       const availableUnits = row.soldAt
         ? 0
-        : await countAvailableUnits(row.medicineId);
+        : Math.min(row.medicine.quantity, await countAvailableUnits(row.medicineId));
       return toLookupResult({
         barcode: row.barcode,
         barcodeType: row.barcodeType,
@@ -201,7 +203,7 @@ export async function resolveBarcode(
     batchNo: null,
     expiryDate: null,
     medicine,
-    availableUnits: await countAvailableUnits(medicine.id),
+    availableUnits: Math.min(medicine.quantity, await countAvailableUnits(medicine.id)),
   });
 }
 
@@ -223,10 +225,19 @@ const barcodeSelect = {
 
 export async function listMedicineBarcodes(medicineId: bigint) {
   try {
+    // The medicine detail barcode view is a list of sellable piece labels:
+    // omit pack/catalogue labels, sold labels, and expired stock.
     return await prisma.medicineBarcode.findMany({
-      where: { medicineId, soldAt: null },
+      where: {
+        medicineId,
+        soldAt: null,
+        isPrimary: false,
+        quantityMultiplier: 1,
+        batchNo: { not: "" },
+        expiryDate: { gt: new Date() },
+      },
       select: barcodeSelect,
-      orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+      orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
     });
   } catch (error) {
     if (!isMissingBarcodeTable(error)) throw error;
@@ -273,9 +284,23 @@ export async function ensureUnsoldUnitBarcodes(
 
       const medicine = await tx.medicine.findUnique({
         where: { id: medicineId },
-        select: { barcode: true, quantity: true },
+        select: { barcode: true, quantity: true, batchNo: true, expiryDate: true },
       });
       if (!medicine || medicine.quantity <= 0 || !medicine.barcode) return;
+
+      if (medicine.batchNo && medicine.expiryDate) {
+        await tx.medicineBarcode.updateMany({
+          where: {
+            medicineId,
+            isPrimary: false,
+            quantityMultiplier: 1,
+            soldAt: null,
+            batchNo: null,
+            expiryDate: null,
+          },
+          data: { batchNo: medicine.batchNo, expiryDate: medicine.expiryDate },
+        });
+      }
 
       const existing = await tx.medicineBarcode.count({
         where: {
@@ -304,8 +329,8 @@ export async function ensureUnsoldUnitBarcodes(
           medicineId,
           barcode,
           isPrimary: false,
-          batchNo: options.batchNo ?? null,
-          expiryDate: options.expiryDate ?? null,
+          batchNo: options.batchNo ?? medicine.batchNo,
+          expiryDate: options.expiryDate ?? medicine.expiryDate,
         })),
       });
     });
@@ -335,7 +360,7 @@ export async function listAllBarcodes(pharmacyId?: bigint) {
       barcodes: {
         where: { soldAt: null },
         select: barcodeSelect,
-        orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+        orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
       },
     },
     orderBy: { name: "asc" },

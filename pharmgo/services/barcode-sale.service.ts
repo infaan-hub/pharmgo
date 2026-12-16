@@ -15,7 +15,8 @@ export type BarcodeSaleErrorCode =
   | "invalid"
   | "not_found"
   | "sold"
-  | "inactive";
+  | "inactive"
+  | "unavailable";
 
 export class BarcodeSaleError extends Error {
   constructor(
@@ -122,7 +123,13 @@ export async function resolveScannedBarcodes(
         );
       }
       seenRecords.add(row.id);
-      if (row.expiryDate && row.expiryDate.getTime() <= Date.now()) {
+      if (!row.batchNo?.trim() || !row.expiryDate) {
+        throw new BarcodeSaleError(
+          `Barcode ${barcode} has no batch and expiry record. Ask a manager to assign the stock batch before selling it.`,
+          "unavailable",
+        );
+      }
+      if (row.expiryDate.getTime() <= Date.now()) {
         throw new BarcodeSaleError(
           `Barcode ${barcode} (${row.medicine.name}) is expired and cannot be sold.`,
           "invalid",
@@ -186,7 +193,14 @@ async function markUnitBarcodesSold(
   const now = new Date();
   for (const recordId of recordIds) {
     const updated = await tx.medicineBarcode.updateMany({
-      where: { id: recordId, soldAt: null },
+      where: {
+        id: recordId,
+        soldAt: null,
+        isPrimary: false,
+        quantityMultiplier: 1,
+        batchNo: { not: "" },
+        expiryDate: { gt: now },
+      },
       data: { soldAt: now, saleId },
     });
     if (updated.count === 0) {
@@ -199,9 +213,9 @@ async function markUnitBarcodesSold(
 }
 
 /**
- * Consume `count` unit labels of one medicine FIFO (same batch first when
- * given). Any shortfall (legacy stock never labelled) is recorded as
- * already-sold labels so the viewer never drifts from quantity.
+ * Consume `count` unexpired unit labels of one medicine FIFO (same batch
+ * first when given). A shortage blocks checkout so untracked/expired stock
+ * cannot be sold through the aggregate medicine quantity.
  */
 async function consumeUnitLabels(
   tx: Prisma.TransactionClient,
@@ -214,68 +228,49 @@ async function consumeUnitLabels(
   let remaining = count;
   if (remaining <= 0) return;
 
+  // Per-piece labels are the batch ledger used by POS. Never mint synthetic
+  // sold labels to cover a shortage: that would allow checkout to consume
+  // expired or untracked stock while the aggregate medicine count looks valid.
   const unitWhere = {
     medicineId,
     soldAt: null,
     isPrimary: false,
     quantityMultiplier: 1,
+    batchNo: { not: "" },
+    expiryDate: { gt: now },
   };
 
   if (batchNo) {
-    const sameBatch = await tx.medicineBarcode
-      .findMany({
-        where: { ...unitWhere, batchNo },
-        select: { id: true },
-        orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
-        take: remaining,
-      })
-      .catch(() => [] as { id: string }[]);
+    const sameBatch = await tx.medicineBarcode.findMany({
+      where: { ...unitWhere, batchNo },
+      select: { id: true },
+      orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
+      take: remaining,
+    });
     if (sameBatch.length > 0) {
-      await markUnitBarcodesSold(
-        tx,
-        saleId,
-        sameBatch.map((u) => u.id),
-      );
+      await markUnitBarcodesSold(tx, saleId, sameBatch.map((u) => u.id));
       remaining -= sameBatch.length;
     }
   }
 
   if (remaining > 0) {
-    const unsold = await tx.medicineBarcode
-      .findMany({
-        where: unitWhere,
-        select: { id: true },
-        orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
-        take: remaining,
-      })
-      .catch(() => [] as { id: string }[]);
-    if (unsold.length > 0) {
-      await markUnitBarcodesSold(
-        tx,
-        saleId,
-        unsold.map((u) => u.id),
-      );
-      remaining -= unsold.length;
+    const eligible = await tx.medicineBarcode.findMany({
+      where: unitWhere,
+      select: { id: true },
+      orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
+      take: remaining,
+    });
+    if (eligible.length > 0) {
+      await markUnitBarcodesSold(tx, saleId, eligible.map((u) => u.id));
+      remaining -= eligible.length;
     }
   }
 
   if (remaining > 0) {
-    const medicine = await tx.medicine.findUnique({
-      where: { id: medicineId },
-      select: { barcode: true },
-    });
-    const base = medicine?.barcode ?? `MED-${medicineId.toString()}`;
-    await tx.medicineBarcode
-      .createMany({
-        data: Array.from({ length: remaining }, (_, i) => ({
-          medicineId,
-          barcode: `${base}-SOLD-${saleId.toString()}-${Date.now()}-${i}`,
-          isPrimary: false,
-          soldAt: now,
-          saleId,
-        })),
-      })
-      .catch(() => undefined);
+    throw new BarcodeSaleError(
+      `Only ${count - remaining} unexpired, available unit label(s) exist for this medicine. Receive stock with its batch and expiry before selling more.`,
+      "unavailable",
+    );
   }
 }
 
@@ -295,42 +290,24 @@ export async function markScannedBarcodesSold(
     await markUnitBarcodesSold(tx, saleId, recordIds);
   }
 
-  // Pieces consumed per medicine, and how many of those are already
-  // covered by the stamped unit-label rows themselves.
-  const perMedicine = new Map<
-    string,
-    { medicineId: bigint; pieces: number; covered: number; batchNo: string | null }
-  >();
+  // Each set-quantity scan takes its fellow pieces from the same batch
+  // first, then eligible FEFO stock. Keep scans separate so two batches in
+  // one cart reserve and consume the same labels in the same order.
   for (const scan of scans) {
-    const key = scan.medicineId.toString();
-    const entry = perMedicine.get(key) ?? {
-      medicineId: scan.medicineId,
-      pieces: 0,
-      covered: 0,
-      batchNo: scan.batchNo,
-    };
-    entry.pieces += scan.quantityMultiplier;
-    if (scan.recordId && scan.isUnitLabel) {
-      entry.covered += 1;
-    }
-    perMedicine.set(key, entry);
-  }
-  for (const entry of perMedicine.values()) {
     await consumeUnitLabels(
       tx,
       saleId,
-      entry.medicineId,
-      entry.pieces - entry.covered,
-      entry.batchNo,
+      scan.medicineId,
+      scan.quantityMultiplier - 1,
+      scan.batchNo,
       now,
     );
   }
 }
 
 /**
- * For quantity-based checkouts: consume unsold unit labels FIFO per
- * medicine. Any shortfall (legacy stock never labelled) is recorded as
- * already-sold labels so the viewer never drifts from quantity.
+ * For quantity-based checkouts: consume unexpired unit labels FIFO per
+ * medicine. Expired or untracked units fail closed.
  */
 export async function markSaleBarcodesSold(
   tx: Prisma.TransactionClient,

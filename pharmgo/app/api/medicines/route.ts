@@ -214,6 +214,15 @@ async function handlePOST(request: NextRequest) {
     if (expiryDate && Number.isNaN(expiryDate.getTime())) {
       return json({ detail: "Invalid expiry date." }, { status: 400 });
     }
+    if (quantity > 0 && (!batchNo || !expiryDate)) {
+      return json(
+        { detail: "Enter a batch number and expiry date before adding opening stock." },
+        { status: 400 },
+      );
+    }
+    if (quantity > 0 && expiryDate && expiryDate.getTime() <= Date.now()) {
+      return json({ detail: "Expired opening stock cannot be added for sale." }, { status: 400 });
+    }
 
     // Pharmacy assignment: staff always own pharmacy; admins must supply one.
     let pharmacyId: bigint | null = null;

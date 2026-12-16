@@ -54,6 +54,8 @@ export default function MedicineDetailPage() {
     requires_prescription: false,
     is_active: true,
     description: "",
+    batch_no: "",
+    expiry_date: "",
   });
 
   const [stockForm, setStockForm] = React.useState({
@@ -92,14 +94,16 @@ export default function MedicineDetailPage() {
         requires_prescription: detail.requires_prescription,
         is_active: detail.is_active,
         description: detail.description,
+        batch_no: detail.batch_no ?? "",
+        expiry_date: detail.expiry_date?.slice(0, 10) ?? "",
       });
       setStockForm((prev) => ({
         ...prev,
         total_packages: "0",
         package_size: prev.package_size || "1",
         add_stock: "0",
-        batch_no: prev.batch_no || detail.batch_no || "",
-        expiry_date: prev.expiry_date || "",
+        batch_no: detail.batch_no ?? "",
+        expiry_date: detail.expiry_date?.slice(0, 10) ?? "",
       }));
       setError(null);
     } catch (err) {
@@ -132,8 +136,11 @@ export default function MedicineDetailPage() {
         requires_prescription: form.requires_prescription,
         is_active: form.is_active,
         description: form.description,
+        batch_no: form.batch_no.trim() || null,
+        expiry_date: form.expiry_date || null,
       });
       setMedicine(updated);
+      await load();
       toast("Medicine updated.");
     } catch (err) {
       setError(errorMessage(err));
@@ -146,6 +153,9 @@ export default function MedicineDetailPage() {
     event.preventDefault();
     setStockBusy(true);
     try {
+      if (!stockForm.batch_no.trim()) {
+        throw new Error("Batch number is required for new stock.");
+      }
       if (!stockForm.expiry_date) {
         throw new Error("Expiry date is required for new stock.");
       }
@@ -401,8 +411,16 @@ export default function MedicineDetailPage() {
                       ))}
                     </Select>
                   </Field>
-
+                  <Field labelTone="muted" label="Default batch number">
+                    <Input value={form.batch_no} onChange={(e) => set({ batch_no: e.target.value })} disabled={!canEdit} placeholder="Required for tracked stock" />
+                  </Field>
+                  <Field labelTone="muted" label="Default batch expiry">
+                    <Input type="date" value={form.expiry_date} onChange={(e) => set({ expiry_date: e.target.value })} disabled={!canEdit} />
+                  </Field>
                 </div>
+                <p className="text-xs text-muted">
+                  Set a batch and expiry to make legacy untracked pieces sellable. New stock receipts keep their own batch details.
+                </p>
 
                 <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-foreground">
                   <input

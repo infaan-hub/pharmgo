@@ -213,6 +213,7 @@ export async function adjustStock(user: CurrentUser, input: AdjustmentInput) {
       where: { id: medicineId },
       select: {
         id: true, name: true, quantity: true, pharmacyId: true, barcode: true,
+        batchNo: true, expiryDate: true,
       },
     });
     if (!medicine) throw new StockError("Medicine not found.", 404);
@@ -239,6 +240,13 @@ export async function adjustStock(user: CurrentUser, input: AdjustmentInput) {
       newQuantity = previous - quantity;
     }
 
+    if (
+      delta > 0 &&
+      (!medicine.batchNo || !medicine.expiryDate || medicine.expiryDate.getTime() <= Date.now())
+    ) {
+      throw new StockError("Set an active batch number and expiry date before adding stock.");
+    }
+
     if (newQuantity < 0) {
       throw new StockError(
         `Insufficient stock for "${medicine.name}". Available: ${previous}, requested: ${Math.abs(delta)}.`,
@@ -247,6 +255,40 @@ export async function adjustStock(user: CurrentUser, input: AdjustmentInput) {
     }
 
     if (delta < 0) {
+      const removedUnits = -delta;
+      const now = new Date();
+      const unitLabels = await tx.medicineBarcode.findMany({
+        where: {
+          medicineId,
+          soldAt: null,
+          isPrimary: false,
+          quantityMultiplier: 1,
+          ...(reason === "EXPIRED"
+            ? { batchNo: { not: "" }, expiryDate: { lte: now } }
+            : {}),
+        },
+        select: { id: true },
+        orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
+        take: removedUnits,
+      });
+      if (unitLabels.length < removedUnits) {
+        throw new StockError(
+          reason === "EXPIRED"
+            ? `Only ${unitLabels.length} expired, batch-tracked unit(s) are available to write off for "${medicine.name}".`
+            : `Only ${unitLabels.length} tracked unit label(s) are available to remove for "${medicine.name}". Reconcile the batch labels before adjusting stock.`,
+          409,
+        );
+      }
+      for (const label of unitLabels) {
+        const marked = await tx.medicineBarcode.updateMany({
+          where: { id: label.id, soldAt: null },
+          data: { soldAt: now },
+        });
+        if (marked.count !== 1) {
+          throw new StockError("Stock labels changed during adjustment. Recount and retry.", 409);
+        }
+      }
+
       const updated = await tx.medicine.updateMany({
         where: { id: medicineId, quantity: { gte: -delta } },
         data: { quantity: { decrement: -delta } },

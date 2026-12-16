@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/toast";
 
 interface LookupResponse {
   medicine: { id: string; name: string; unitOfMeasure: string };
+  packaging: { quantityMultiplier: number; isPrimary: boolean };
 }
 
 export function BarcodeCameraPage() {
@@ -43,7 +44,9 @@ export function BarcodeCameraPage() {
       }
       if (
         found &&
-        ["each", "tablet", "capsule"].includes(found.medicine.unitOfMeasure)
+        ["each", "tablet", "capsule"].includes(found.medicine.unitOfMeasure) &&
+        !found.packaging.isPrimary &&
+        found.packaging.quantityMultiplier === 1
       ) {
         handlingRef.current = false;
         router.push(

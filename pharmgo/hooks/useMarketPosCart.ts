@@ -18,6 +18,8 @@ export interface MarketPosScan {
   unitPrice: number;
   quantityMultiplier: number;
   unitId: string | null;
+  batchNo?: string | null;
+  expiryDate?: string | null;
   requiresPrescription?: boolean;
   scannedAt: string;
   /** Provisional: decoded instantly, verification still running in the
@@ -64,7 +66,10 @@ export interface MarketPosReceipt {
 
 interface BarcodeLookupResponse {
   barcode: string;
-  packaging: { quantityMultiplier: number; unitId: string };
+  packaging: { quantityMultiplier: number; unitId: string; isPrimary: boolean };
+  batchNo: string | null;
+  expiryDate: string | null;
+  availableUnits: number;
   medicine: {
     id: string;
     name: string;
@@ -293,12 +298,30 @@ export function useMarketPosCart() {
           `/api/barcodes/lookup/?barcode=${encodeURIComponent(trimmed)}`,
           { bypassCache: true },
         );
+        const requestedMultiplier = options?.quantityMultiplier;
         if (found.isSold) throw new Error(`Barcode ${trimmed} was already sold.`);
+        if (found.packaging.isPrimary || found.packaging.quantityMultiplier !== 1) {
+          throw new Error("Scan an available single-unit label. Package and catalogue barcodes cannot be added to POS.");
+        }
+        if (!found.batchNo || !found.expiryDate) {
+          throw new Error(`Barcode ${trimmed} has no batch and expiry record. Ask a manager to assign the stock batch before selling it.`);
+        }
+        if (new Date(found.expiryDate).getTime() <= Date.now()) {
+          throw new Error(`Barcode ${trimmed} belongs to expired stock and cannot be sold.`);
+        }
+        if (!Number.isInteger(requestedMultiplier ?? 1) || (requestedMultiplier ?? 1) < 1) {
+          throw new Error("Set quantity must be a positive whole number.");
+        }
+        const alreadyInCart = readScans()
+          .filter((scan) => scan.barcode !== trimmed && scan.medicineId === found.medicine.id && !scan.pending)
+          .reduce((total, scan) => total + scan.quantityMultiplier, 0);
+        if (alreadyInCart + (requestedMultiplier ?? 1) > found.availableUnits) {
+          throw new Error(`Only ${Math.max(0, found.availableUnits - alreadyInCart)} unexpired unit(s) remain available for this medicine.`);
+        }
         if (!found.medicine.isActive) {
           throw new Error(`Medicine "${found.medicine.name}" is not active.`);
         }
         const originalMultiplier = found.packaging.quantityMultiplier;
-        const requestedMultiplier = options?.quantityMultiplier;
         const multiplier = requestedMultiplier ?? originalMultiplier;
         const unitPrice = Number(found.medicine.unitPrice);
         const linePrice = unitPrice * multiplier;
@@ -314,6 +337,8 @@ export function useMarketPosCart() {
                   unitPrice,
                   quantityMultiplier: multiplier,
                   unitId: found.packaging.unitId,
+                  batchNo: found.batchNo,
+                  expiryDate: found.expiryDate,
                   requiresPrescription: found.medicine.requiresPrescription,
                   pending: false,
                 }

@@ -202,6 +202,27 @@ async function handlePATCH(
       data.dosageOptions = body.dosage_options as Prisma.InputJsonValue;
     }
 
+    const quantityIncrease =
+      typeof data.quantity === "number" && data.quantity > existing.quantity;
+    const effectiveBatchNo =
+      data.batchNo === null
+        ? null
+        : typeof data.batchNo === "string"
+          ? data.batchNo
+          : existing.batchNo;
+    const effectiveExpiry =
+      data.expiryDate === null
+        ? null
+        : data.expiryDate instanceof Date
+          ? data.expiryDate
+          : existing.expiryDate;
+    if (quantityIncrease && (!effectiveBatchNo || !effectiveExpiry || effectiveExpiry.getTime() <= Date.now())) {
+      return json(
+        { detail: "Set an active batch number and expiry date before increasing stock." },
+        { status: 400 },
+      );
+    }
+
     const row = await prisma.medicine.update({
       where: { id: medicineId },
       data,
@@ -209,8 +230,8 @@ async function handlePATCH(
     });
 
     if (
-      typeof data.quantity === "number" &&
-      data.quantity > existing.quantity
+      quantityIncrease ||
+      ((data.batchNo !== undefined || data.expiryDate !== undefined) && Boolean(row.batchNo && row.expiryDate))
     ) {
       await ensureUnsoldUnitBarcodes(medicineId).catch(() => undefined);
     }

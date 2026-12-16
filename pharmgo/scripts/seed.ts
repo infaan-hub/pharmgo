@@ -190,16 +190,27 @@ async function main() {
         price: med.price,
         costPrice: med.cost,
         quantity: med.quantity,
+        batchNo: `DEMO-${String(index + 1).padStart(3, "0")}`,
+        expiryDate: new Date("2099-12-31T23:59:59.999Z"),
         barcode,
         requiresPrescription: med.rx,
         description: `${med.name} — seeded opening stock.`,
       },
     });
 
-    // Per-unit labels (compact sequence when available, else seed codes).
-    const codes: string[] = [];
-    for (let i = 0; i < Math.min(med.quantity, 50); i++) {
-      codes.push(await allocateBarcode(`${barcode}-U${i + 1}`));
+    // One tracked unit label per physical piece. Use one sequence query for
+    // speed; fall back to deterministic per-piece labels on older databases.
+    let codes: string[] = [];
+    try {
+      const rows = await prisma.$queryRaw<Array<{ value: string }>>`
+        SELECT nextval('pharmgo_unit_barcode_seq')::text AS value
+        FROM generate_series(1, ${med.quantity})
+      `;
+      codes = rows.map((row) => row.value);
+    } catch {
+      for (let i = 0; i < med.quantity; i++) {
+        codes.push(await allocateBarcode(`${barcode}-U${i + 1}`));
+      }
     }
     if (codes.length > 0) {
       await prisma.medicineBarcode.createMany({
@@ -207,6 +218,8 @@ async function main() {
           medicineId: row.id,
           barcode: code,
           isPrimary: false,
+          batchNo: `DEMO-${String(index + 1).padStart(3, "0")}`,
+          expiryDate: new Date("2099-12-31T23:59:59.999Z"),
         })),
         skipDuplicates: true,
       });

@@ -112,7 +112,7 @@ async function handlePOST(request: NextRequest) {
     if (err instanceof BarcodeSaleError)
       return json(
         { detail: err.message },
-        { status: err.code === "sold" ? 409 : err.code === "not_found" || err.code === "inactive" ? 404 : 400 },
+        { status: err.code === "sold" || err.code === "unavailable" ? 409 : err.code === "not_found" || err.code === "inactive" ? 404 : 400 },
       );
     return routeError(err);
   }

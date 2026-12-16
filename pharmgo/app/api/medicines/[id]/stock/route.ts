@@ -50,11 +50,24 @@ async function handlePOST(
     if (expiryDate && Number.isNaN(expiryDate.getTime())) {
       return json({ detail: "Invalid expiry date." }, { status: 400 });
     }
+    if (!batchNo || !expiryDate) {
+      return json(
+        { detail: "Enter a batch number and expiry date for every stock receipt." },
+        { status: 400 },
+      );
+    }
+    if (expiryDate.getTime() <= Date.now()) {
+      return json({ detail: "Expired stock cannot be received for sale." }, { status: 400 });
+    }
 
     const row = await prisma.$transaction(async (tx) => {
       const updated = await tx.medicine.update({
         where: { id: medicineId },
-        data: { quantity: { increment: quantity } },
+        data: {
+          quantity: { increment: quantity },
+          batchNo,
+          expiryDate,
+        },
         include: { category: true, pharmacy: true },
       });
 

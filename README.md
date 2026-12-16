@@ -77,16 +77,21 @@ accounts from `/users`.
 
 - **POS checkout is online-only and idempotent:** the server re-prices from
   the database, deducts stock conditionally (no overselling), stamps the
-  exact scanned unit labels sold, and records sale + stock
-  movements atomically. Retries with the same idempotency key replay the
-  stored receipt instead of double-charging.
+  exact scanned unit labels sold, and records sale + stock movements
+  atomically. Every sale path consumes per-piece labels with a batch number
+  and future expiry date; expired or untracked stock is rejected. Quantity
+  checkout consumes fellow unit labels FEFO, preferring the scanned batch.
+  Retries with the same idempotency key replay the stored receipt instead
+  of double-charging.
 - **Prescription gate:** Rx medicines can be sold only against an
   **approved** prescription linked to them (manager approves from
   `/prescriptions`).
-- **Barcodes:** every unit of stock gets a compact 12-digit Code-128 label
-  (database sequence from `900000000001`); pack labels carry quantity
-  multipliers, batch numbers, and expiry dates. Sold labels disappear from
-  the studio automatically.
+- **Barcodes:** every physical unit gets a compact 12-digit Code-128 label
+  (database sequence from `900000000001`) with its batch number and expiry
+  date. Pack labels are for printing and do not enter the POS. The medicine
+  barcode studio shows only available, unexpired piece labels; scans and
+  quantity-selected fellow pieces are hidden in the active cart, and sold
+  labels disappear from the studio after checkout.
 - **Stock integrity:** sales, barcode IN/OUT, counts, and
   damaged/lost/expired write-offs all write `StockMovement` + `AuditLog`
   rows in the same transaction. Stock never goes negative.

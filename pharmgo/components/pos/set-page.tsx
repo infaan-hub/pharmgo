@@ -17,9 +17,11 @@ import { useToast } from "@/components/ui/toast";
 
 interface LookupResult {
   medicine: { id: string; name: string; unitOfMeasure: string };
-  packaging: { quantityMultiplier: number };
+  packaging: { quantityMultiplier: number; isPrimary: boolean };
   stock: number;
   availableUnits: number;
+  expiryDate: string | null;
+  batchNo: string | null;
 }
 
 export default function SetPage() {
@@ -30,7 +32,6 @@ export default function SetPage() {
   const [barcode, setBarcode] = React.useState("");
   const [quantity, setQuantity] = React.useState(1);
   const [lookup, setLookup] = React.useState<LookupResult | null>(null);
-  const [max, setMax] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
@@ -49,7 +50,6 @@ export default function SetPage() {
       .then((data) => {
         if (cancelled) return;
         setLookup(data);
-        setMax(Math.max(1, data.availableUnits > 0 ? data.availableUnits : data.stock));
       })
       .catch(() => {
         if (!cancelled) setLookup(null);
@@ -87,6 +87,16 @@ export default function SetPage() {
   }
 
   const medicine = lookup.medicine;
+  const validUnitLabel =
+    !lookup.packaging.isPrimary && lookup.packaging.quantityMultiplier === 1;
+  const expired = Boolean(
+    lookup.expiryDate && new Date(lookup.expiryDate).getTime() <= Date.now(),
+  );
+  const batchTracked = Boolean(lookup.batchNo && lookup.expiryDate);
+  const reservedInCart = cart.settled
+    .filter((scan) => scan.medicineId === lookup.medicine.id)
+    .reduce((total, scan) => total + scan.quantityMultiplier, 0);
+  const max = Math.max(0, lookup.availableUnits - reservedInCart);
 
   const confirm = async () => {
     try {
@@ -106,8 +116,21 @@ export default function SetPage() {
           subtitle={`${lookup.medicine.name} — choose how many ${lookup.medicine.unitOfMeasure} to add.`}
         />
         <CardContent className="space-y-4 py-4">
+          {!validUnitLabel ? (
+            <p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-red-100">
+              Scan a single-unit stock label. Package and catalogue barcodes are not available for POS.
+            </p>
+          ) : expired ? (
+            <p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-red-100">
+              This batch is expired and cannot be sold.
+            </p>
+          ) : !batchTracked ? (
+            <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-yellow-100">
+              This stock has no batch and expiry record. Ask a manager to assign its batch before selling.
+            </p>
+          ) : null}
           <p className="text-sm text-muted">
-            Available: <strong className="text-foreground">{max}</strong>
+            Available unexpired pieces: <strong className="text-foreground">{max}</strong>. Setting a quantity above one assigns matching available unit labels to this sale.
           </p>
           <label className="block text-sm font-semibold text-foreground" htmlFor="set-quantity">
             Quantity in units/pieces (default 1, max {max})
@@ -123,7 +146,7 @@ export default function SetPage() {
           />
           <Button
             onClick={() => void confirm()}
-            disabled={quantity < 1 || quantity > max}
+            disabled={!validUnitLabel || !batchTracked || expired || max < 1 || quantity < 1 || quantity > max}
           >
             Confirm
           </Button>
