@@ -11,7 +11,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { usePosCart } from "@/hooks/usePosCart";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
-import { CustomerCheckoutFields } from "@/components/pos/checkout-fields";
+import { PaymentCheckoutFields } from "@/components/pos/checkout-fields";
 import { QuantityStepper } from "@/components/pos/pos-ui";
 import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { Badge } from "@/components/ui/badge";
@@ -562,9 +562,7 @@ export default function PosPage() {
             </div>
 
             <div className="mt-5 border-t border-dashed border-white/15 pt-4">
-              <CustomerCheckoutFields
-                customer={cart.customer}
-                onCustomerChange={cart.setCustomer}
+              <PaymentCheckoutFields
                 paymentMethod={cart.paymentMethod}
                 onPaymentMethodChange={cart.setPaymentMethod}
                 discount={cart.discount}

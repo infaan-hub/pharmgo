@@ -5,6 +5,10 @@ import { createNotification } from "@/lib/notifications";
 import { normalizeRole } from "@/lib/auth/roles";
 import type { CurrentUser } from "@/lib/auth/request";
 import { parsePagination, pageEnvelope } from "@/lib/pagination";
+import {
+  canAccessMedicine,
+  isPharmacyStaffRole,
+} from "@/lib/pharmacy-access";
 
 export class PrescriptionError extends Error {
   constructor(
@@ -144,6 +148,147 @@ export async function createPrescription(
     entityType: "PRESCRIPTION",
     entityId: row.id.toString(),
     summary: `Prescription uploaded${input.patientName ? ` for ${input.patientName}` : ""} by ${user.fullName || user.username}.`,
+  });
+
+  return prescriptionDTO(row);
+}
+
+export interface CapturePosPrescriptionInput {
+  linkedMedicineIds: string[];
+  imageData?: Uint8Array | null;
+  imageName?: string;
+  imageContentType?: string;
+  statement?: string;
+  agreed?: boolean;
+}
+
+/**
+ * POS prescription capture: dispensers/managers attach an approved
+ * prescription on the spot — either a photo of the paper prescription or
+ * a written statement they explicitly agree to — linked to the Rx
+ * medicines in the scanned cart so checkout can proceed.
+ */
+export async function capturePosPrescription(
+  user: CurrentUser,
+  input: CapturePosPrescriptionInput,
+) {
+  const role = normalizeRole(user.role);
+  if (role !== "manager" && role !== "dispenser" && role !== "admin") {
+    throw new PrescriptionError(
+      "Dispenser, pharmacy manager, or administrator permission is required to capture a prescription.",
+      403,
+    );
+  }
+  if (isPharmacyStaffRole(role) && !user.pharmacyId) {
+    throw new PrescriptionError(
+      "Your account is not assigned to a pharmacy.",
+      403,
+    );
+  }
+
+  const rawIds = (input.linkedMedicineIds ?? [])
+    .map((v) => String(v).trim())
+    .filter((v) => v.length > 0);
+  if (rawIds.length === 0) {
+    throw new PrescriptionError(
+      "At least one prescription medicine must be linked.",
+      400,
+    );
+  }
+  if (rawIds.some((v) => !/^\d+$/.test(v))) {
+    throw new PrescriptionError("Invalid medicine reference.", 400);
+  }
+  const linkedIds = Array.from(new Set(rawIds)).map((v) => BigInt(v));
+
+  const statement = (input.statement ?? "").trim().slice(0, 4000);
+  const hasImage = Boolean(input.imageData && input.imageData.length > 0);
+  if (!hasImage && !statement) {
+    throw new PrescriptionError(
+      "Capture a prescription photo or write a prescription statement.",
+      400,
+    );
+  }
+  if (statement && input.agreed !== true) {
+    throw new PrescriptionError(
+      "You must agree to the written prescription statement before continuing.",
+      400,
+    );
+  }
+
+  const medicines = await prisma.medicine.findMany({
+    where: { id: { in: linkedIds } },
+    select: {
+      id: true,
+      name: true,
+      pharmacyId: true,
+      requiresPrescription: true,
+      isActive: true,
+    },
+  });
+  if (medicines.length !== linkedIds.length) {
+    throw new PrescriptionError("One or more medicines were not found.", 404);
+  }
+  for (const medicine of medicines) {
+    if (
+      isPharmacyStaffRole(role) &&
+      !canAccessMedicine(user, medicine.pharmacyId)
+    ) {
+      throw new PrescriptionError(
+        `"${medicine.name}" belongs to another pharmacy.`,
+        403,
+      );
+    }
+    if (!medicine.requiresPrescription) {
+      throw new PrescriptionError(
+        `"${medicine.name}" does not require a prescription.`,
+        400,
+      );
+    }
+    if (!medicine.isActive) {
+      throw new PrescriptionError(`"${medicine.name}" is not active.`, 400);
+    }
+  }
+
+  let pharmacyId: bigint | null = user.pharmacyId;
+  if (!pharmacyId) {
+    const distinct = new Set(
+      medicines
+        .map((medicine) => medicine.pharmacyId)
+        .filter((id): id is bigint => id !== null),
+    );
+    if (distinct.size === 1) {
+      pharmacyId = Array.from(distinct)[0] ?? null;
+    }
+  }
+
+  const row = await prisma.prescription.create({
+    data: {
+      userId: user.id,
+      pharmacyId,
+      patientName: "",
+      patientPhone: "",
+      image: null,
+      file: null,
+      imageData: input.imageData ? Uint8Array.from(input.imageData) : null,
+      imageName: input.imageName ?? "",
+      imageContentType: input.imageContentType ?? "",
+      status: "approved",
+      pharmacistNotes: statement,
+      linkedMedicines: { connect: linkedIds.map((id) => ({ id })) },
+    },
+    include,
+  });
+
+  await recordAuditLog({
+    actorId: user.id,
+    action: "PRESCRIPTION_CAPTURED",
+    entityType: "PRESCRIPTION",
+    entityId: row.id.toString(),
+    summary: `Prescription #${row.id.toString()} captured at POS ${hasImage ? "from a photo" : "from a written statement"} by ${user.fullName || user.username}.`,
+    metadata: {
+      linked_medicine_ids: linkedIds.map((id) => id.toString()),
+      source: hasImage ? "photo" : "statement",
+    },
   });
 
   return prescriptionDTO(row);

@@ -19,12 +19,27 @@ export function BarcodeCameraPage() {
   const toast = useToast();
   const cart = useMarketPosCart();
   const [lastError, setLastError] = React.useState<string | null>(null);
+  const handlingRef = React.useRef(false);
 
   const handleScan = async (code: string) => {
+    if (handlingRef.current) return;
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    handlingRef.current = true;
     try {
-      await cart.addScan(code);
+      const settled = await cart.addScan(trimmed);
       setLastError(null);
+      router.push(
+        portalHref(
+          user?.role,
+          settled.requiresPrescription ? "/pos/rx" : "/pos/carts",
+        ),
+      );
+      window.setTimeout(() => {
+        handlingRef.current = false;
+      }, 1500);
     } catch (err) {
+      handlingRef.current = false;
       errorBuzz();
       const message = err instanceof Error ? err.message : "Scan failed.";
       setLastError(message);
@@ -46,6 +61,10 @@ export function BarcodeCameraPage() {
             {cart.settled.length} settled scan(s)
             {cart.pendingCount > 0 ? ` · ${cart.pendingCount} checking…` : ""} ·{" "}
             {formatMoney(cart.subtotal)}
+          </p>
+          <p className="mt-0.5 text-xs text-faint">
+            OTC labels continue to the cart; Rx labels open prescription capture
+            automatically.
           </p>
         </div>
         <div className="flex gap-2">

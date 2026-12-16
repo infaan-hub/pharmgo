@@ -22,13 +22,6 @@ export interface CartItem {
   pending?: boolean;
 }
 
-export interface CustomerForm {
-  fullName: string;
-  email: string;
-  phone: string;
-  address: string;
-}
-
 export interface PosReceipt {
   saleId: string;
   controlNumber: string | null;
@@ -65,7 +58,6 @@ interface BarcodeLookupResponse {
 
 export const CART_KEY = "pg_pos_cart";
 export const CART_CHANGE_EVENT = "sz-cart-change";
-const CUSTOMER_KEY = "pg_pos_customer";
 const IDEMPOTENCY_KEY = "pg_pos_idempotency";
 const RECEIPT_KEY = "pg_pos_receipt";
 
@@ -133,12 +125,6 @@ function newIdempotencyKey(): string {
 
 export function usePosCart() {
   const [items, setItems] = React.useState<CartItem[]>([]);
-  const [customer, setCustomerState] = React.useState<CustomerForm>({
-    fullName: "",
-    email: "",
-    phone: "",
-    address: "",
-  });
   const [discount, setDiscount] = React.useState(0);
   const [paymentMethod, setPaymentMethod] = React.useState("cash");
   const [prescriptionId, setPrescriptionId] = React.useState<string>("");
@@ -147,12 +133,6 @@ export function usePosCart() {
 
   React.useEffect(() => {
     setItems(readCart());
-    try {
-      const raw = window.localStorage.getItem(CUSTOMER_KEY);
-      if (raw) setCustomerState(JSON.parse(raw) as CustomerForm);
-    } catch {
-      // ignore
-    }
     const onStorage = () => setItems(readCart());
     window.addEventListener("storage", onStorage);
     window.addEventListener(CART_CHANGE_EVENT, onStorage);
@@ -170,15 +150,6 @@ export function usePosCart() {
       // ignore
     }
     notifyCartChanged();
-  }, []);
-
-  const setCustomer = React.useCallback((next: CustomerForm) => {
-    setCustomerState(next);
-    try {
-      window.localStorage.setItem(CUSTOMER_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
-    }
   }, []);
 
   const addMedicine = React.useCallback(
@@ -343,10 +314,6 @@ export function usePosCart() {
           medicineId: i.medicineId,
           quantity: i.quantity,
         })),
-        customerFullName: customer.fullName.trim() || "Walk-in Customer",
-        customerEmail: customer.email.trim() || undefined,
-        customerPhone: customer.phone.trim() || undefined,
-        customerAddress: customer.address.trim() || undefined,
         paymentMethod,
         discount: effectiveDiscount,
         prescriptionId: prescriptionId || undefined,
@@ -376,12 +343,10 @@ export function usePosCart() {
     } finally {
       setCheckingOut(false);
     }
-  }, [items, customer, paymentMethod, effectiveDiscount, prescriptionId, persist]);
+  }, [items, paymentMethod, effectiveDiscount, prescriptionId, persist]);
 
   return {
     items,
-    customer,
-    setCustomer,
     discount,
     setDiscount,
     paymentMethod,

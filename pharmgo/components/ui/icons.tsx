@@ -53,5 +53,7 @@ export const ArrowRightIcon = (p: IconProps) => (<Svg {...p}><path d="M4 12h16" 
 export const StarIcon = (p: IconProps) => (<Svg {...p}><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3Z" /></Svg>);
 export const EyeIcon = (p: IconProps) => (<Svg {...p}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></Svg>);
 export const CardIcon = (p: IconProps) => (<Svg {...p}><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></Svg>);
+export const CashIcon = (p: IconProps) => (<Svg {...p}><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></Svg>);
+export const PhoneIcon = (p: IconProps) => (<Svg {...p}><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></Svg>);
 export const LabelIcon = (p: IconProps) => (<Svg {...p}><path d="M12 2H4a2 2 0 0 0-2 2v8l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4L12 2Z" /><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" /></Svg>);
 export const CopyIcon = (p: IconProps) => (<Svg {...p}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></Svg>);

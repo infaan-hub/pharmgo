@@ -15,7 +15,8 @@ import { Card, CardContent } from "@/components/ui/card";
 const INSTORE_POINTS = [
   "Scan every stock label with the camera",
   "Accepted labels beep; duplicates buzz",
-  "Barcode-level cart, then payment",
+  "OTC labels continue straight to the cart",
+  "Rx labels open prescription capture first",
 ];
 
 export function BarcodePosLanding({
@@ -47,7 +48,7 @@ export function BarcodePosLanding({
               <CameraIcon size={24} />
             </span>
             <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
-              In-store
+              At counter
             </span>
           </div>
 
@@ -55,8 +56,9 @@ export function BarcodePosLanding({
             Counter
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-muted sm:text-sm">
-            Open the camera and scan each physical unit. The cart totals
-            every label, then takes payment.
+            Open the camera and scan each physical unit. OTC labels continue
+            straight to the cart, while prescription-only labels open Rx
+            capture first — then payment.
           </p>
 
           <ul className="mt-4 space-y-1.5 text-xs text-muted sm:space-y-2">

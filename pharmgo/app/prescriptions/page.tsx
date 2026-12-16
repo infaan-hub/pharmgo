@@ -275,7 +275,7 @@ export default function PrescriptionsPage() {
 
                   {p.pharmacist_notes ? (
                     <p className="mt-3 rounded-xl bg-white/[0.03] px-3 py-2 text-sm text-muted">
-                      Pharmacist: {p.pharmacist_notes}
+                      Note: {p.pharmacist_notes}
                     </p>
                   ) : null}
 

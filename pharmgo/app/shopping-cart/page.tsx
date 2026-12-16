@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { usePosCart } from "@/hooks/usePosCart";
 import { useAuth } from "@/components/auth/auth-provider";
 import { portalHref } from "@/lib/auth/roles";
-import { CustomerCheckoutFields } from "@/components/pos/checkout-fields";
+import { PaymentCheckoutFields } from "@/components/pos/checkout-fields";
 import { QuantityStepper } from "@/components/pos/pos-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ export default function ShoppingCartPage() {
       <PageHeader
         eyebrow="Point of Sale"
         title="Basket review"
-        description="Review every line, customer, and payment before the server confirms the sale."
+        description="Review every line and payment before the server confirms the sale."
         actions={
           <Link href={portalHref(user?.role, "/pos")}>
             <Button variant="secondary">Back to POS</Button>
@@ -128,11 +128,12 @@ export default function ShoppingCartPage() {
           </Card>
 
           <Card className="h-fit">
-            <CardHeader title="Customer & payment" />
+            <CardHeader
+              title="Payment method"
+              subtitle="Choose how the customer is paying."
+            />
             <CardContent className="space-y-4 py-4">
-              <CustomerCheckoutFields
-                customer={cart.customer}
-                onCustomerChange={cart.setCustomer}
+              <PaymentCheckoutFields
                 paymentMethod={cart.paymentMethod}
                 onPaymentMethodChange={cart.setPaymentMethod}
                 discount={cart.discount}
@@ -158,7 +159,7 @@ export default function ShoppingCartPage() {
                   </div>
                 ) : null}
                 <div className="flex justify-between text-base font-bold">
-                  <dt>Total</dt>
+                  <dt>Total due</dt>
                   <dd>{formatMoney(cart.total)}</dd>
                 </div>
               </dl>
