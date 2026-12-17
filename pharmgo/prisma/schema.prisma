@@ -60,7 +60,7 @@ model User {
   lastLoginDeviceId       String?   @map("last_login_device_id") @db.VarChar(80)
   lastLoginIp             String?   @map("last_login_ip") @db.VarChar(64)
 
-  pharmacy          Pharmacy?          @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  pharmacy          Pharmacy?          @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
   notifications     Notification[]     @relation("UserNotifications")
   pushSubscriptions PushSubscription[] @relation("UserPushSubscriptions")
   ownSales          Sale[]             @relation("SaleCashier")
@@ -133,7 +133,7 @@ model Category {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  pharmacy Pharmacy?  @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  pharmacy Pharmacy?  @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
   medicines Medicine[]
 
   @@index([pharmacyId])
@@ -175,7 +175,7 @@ model Medicine {
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   category      Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  pharmacy      Pharmacy?        @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  pharmacy      Pharmacy?        @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
   saleItems     SaleItem[]
   stockMovements StockMovement[]
   barcodes      MedicineBarcode[]
@@ -264,7 +264,7 @@ model SaleItem {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   sale           Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  medicine       Medicine        @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  medicine       Medicine        @relation(fields: [medicineId], references: [id], onDelete: Cascade)
   stockMovements StockMovement[]
 
   @@index([saleId])
@@ -316,7 +316,7 @@ model Prescription {
   updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  pharmacy        Pharmacy?  @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  pharmacy        Pharmacy?  @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
   linkedMedicines Medicine[]
   sales           Sale[]
 
@@ -366,7 +366,7 @@ model Notification {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   recipient User      @relation("UserNotifications", fields: [recipientId], references: [id], onDelete: Cascade)
-  pharmacy  Pharmacy? @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  pharmacy  Pharmacy? @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
 
   @@index([recipientId, isRead, createdAt])
   @@map("pharmgo_notification")

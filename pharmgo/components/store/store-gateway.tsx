@@ -16,6 +16,15 @@ interface LoginQr {
   qr_svg: string | null;
 }
 
+interface PharmacyDetail {
+  id: string;
+  name: string;
+  location: string;
+  phone: string;
+  image_available: boolean;
+  image_url: string | null;
+}
+
 /** Gateway card: "Scan Here" QR to the pharmacy sign-in link + share tools. */
 export function StoreGateway({
   pharmacyId,
@@ -26,7 +35,7 @@ export function StoreGateway({
 }) {
   const toast = useToast();
   const [qr, setQr] = React.useState<LoginQr | null>(null);
-  const [pharmacyImageUrl, setPharmacyImageUrl] = React.useState<string | null>(null);
+  const [pharmacy, setPharmacy] = React.useState<PharmacyDetail | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -47,20 +56,21 @@ export function StoreGateway({
 
   React.useEffect(() => {
     let cancelled = false;
-    apiGet<{ image_url: string | null }>(
-      `/api/pharmacies/${pharmacyId}`,
-      { bypassCache: true },
-    )
+    apiGet<PharmacyDetail>(`/api/pharmacies/${pharmacyId}`, {
+      bypassCache: true,
+    })
       .then((d) => {
-        if (!cancelled && d.image_url) setPharmacyImageUrl(d.image_url);
+        if (!cancelled) setPharmacy(d);
       })
       .catch(() => {
-        // The pharmacy image is decorative; ignore lookup failures.
+        // The pharmacy detail is decorative; ignore lookup failures.
       });
     return () => {
       cancelled = true;
     };
   }, [pharmacyId]);
+
+  const pharmacyImageUrl = pharmacy?.image_url ?? null;
 
   const copyLink = async () => {
     if (!qr) return;
@@ -101,11 +111,23 @@ export function StoreGateway({
           <div className="flex justify-center">
             <Image
               src={pharmacyImageUrl}
-              alt={qr?.pharmacy_name ?? "Pharmacy"}
+              alt={pharmacy?.name ?? qr?.pharmacy_name ?? "Pharmacy"}
               width={64}
               height={64}
               className="h-16 w-16 rounded-2xl object-cover"
             />
+          </div>
+        ) : null}
+        {pharmacy ? (
+          <div className="space-y-0.5 text-center">
+            <p className="text-sm font-semibold">{pharmacy.name}</p>
+            {pharmacy.location || pharmacy.phone ? (
+              <p className="text-xs text-muted">
+                {[pharmacy.location, pharmacy.phone]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            ) : null}
           </div>
         ) : null}
         {error ? (

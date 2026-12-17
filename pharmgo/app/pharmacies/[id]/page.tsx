@@ -226,7 +226,7 @@ export default function PharmacyManagePage() {
   const remove = async () => {
     if (
       !window.confirm(
-        `Delete pharmacy "${pharmacy?.name}"? Pharmacies with medicines or active staff cannot be deleted.`,
+        `Delete pharmacy "${pharmacy?.name}"? All medicines, staff, and related records will be deleted.`,
       )
     ) {
       return;

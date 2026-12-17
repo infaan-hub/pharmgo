@@ -202,7 +202,7 @@ export default function MedicineDetailPage() {
         batch_no: stockForm.batch_no.trim() || undefined,
         expiry_date: stockForm.expiry_date || undefined,
       });
-      toast("Stock added â€” unit labels minted.");
+      toast("Stock added — unit labels minted.");
       setStockForm((p) => ({
         ...p,
         total_packages: "0",
@@ -311,7 +311,7 @@ export default function MedicineDetailPage() {
         title={medicine.name}
         description={[medicine.strength, medicine.brand, medicine.pharmacy_name]
           .filter(Boolean)
-          .join(" Â· ")}
+          .join(" · ")}
         actions={
           <>
             <a
@@ -341,7 +341,7 @@ export default function MedicineDetailPage() {
           <Badge tone="neutral">
             Pack of {medicine.package_size}
             {medicine.package_price
-              ? ` Â· intake TZS ${Number(medicine.package_price).toLocaleString()}`
+              ? ` · intake TZS ${Number(medicine.package_price).toLocaleString()}`
               : ""}
           </Badge>
         ) : null}
@@ -662,9 +662,9 @@ export default function MedicineDetailPage() {
                       <BarcodeIcon size={15} className="shrink-0 text-primary" />
                       <span className="min-w-0 flex-1 truncate">
                         {label.barcode}
-                        {label.quantity_multiplier !== 1 ? ` Â· pack Ã—${label.quantity_multiplier}` : ""}
-                        {label.batch_no ? ` Â· ${label.batch_no}` : ""}
-                        {label.expiry_date ? ` Â· exp ${label.expiry_date.slice(0, 10)}` : ""}
+                        {label.quantity_multiplier !== 1 ? ` · pack ×${label.quantity_multiplier}` : ""}
+                        {label.batch_no ? ` · ${label.batch_no}` : ""}
+                        {label.expiry_date ? ` · exp ${label.expiry_date.slice(0, 10)}` : ""}
                       </span>
                       {label.is_primary ? <Badge tone="primary">Primary</Badge> : null}
                       <button

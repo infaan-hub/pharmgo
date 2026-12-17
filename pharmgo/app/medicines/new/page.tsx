@@ -206,7 +206,7 @@ export default function NewMedicinePage() {
       }
       toast(
         openingQuantity > 0
-          ? `Medicine created â€” ${openingQuantity.toLocaleString()} ${form.unit_of_measure} unit(s) in stock.`
+          ? `Medicine created — ${openingQuantity.toLocaleString()} ${form.unit_of_measure} unit(s) in stock.`
           : "Medicine created. Add stock from the medicine page.",
       );
       router.push(portalHref(user?.role, `/medicines/${created.id}`));
@@ -245,7 +245,7 @@ export default function NewMedicinePage() {
                   onChange={(e) => setPharmacyId(e.target.value)}
                   required
                 >
-                  <option value="">Select a pharmacyâ€¦</option>
+                  <option value="">Select a pharmacy…</option>
                   {pharmacies.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -582,7 +582,7 @@ export default function NewMedicinePage() {
               <Textarea
                 value={form.description}
                 onChange={(e) => set({ description: e.target.value })}
-                placeholder="Uses, dosage notes, directionsâ€¦"
+                placeholder="Uses, dosage notes, directions…"
               />
             </Field>
               </>

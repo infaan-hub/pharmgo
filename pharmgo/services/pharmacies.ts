@@ -102,22 +102,9 @@ export async function updatePharmacy(
 export async function deletePharmacy(id: bigint): Promise<void> {
   const existing = await prisma.pharmacy.findUnique({ where: { id } });
   if (!existing) throw new PharmacyError("Pharmacy not found.", 404);
-  const [medicines, staff] = await Promise.all([
-    prisma.medicine.count({ where: { pharmacyId: id } }),
-    prisma.user.count({ where: { pharmacyId: id, isActive: true } }),
-  ]);
-  if (medicines > 0) {
-    throw new PharmacyError(
-      `Pharmacy has ${medicines} medicine(s). Remove them before deleting the pharmacy.`,
-      400,
-    );
-  }
-  if (staff > 0) {
-    throw new PharmacyError(
-      "Pharmacy still has active staff accounts. Reassign or disable them first.",
-      400,
-    );
-  }
+  // Dependent rows (users, medicines, categories, prescriptions,
+  // notifications, sale items referencing those medicines, ...) are
+  // removed by the database cascade rules defined in the Prisma schema.
   await prisma.pharmacy.delete({ where: { id } });
 }
 
