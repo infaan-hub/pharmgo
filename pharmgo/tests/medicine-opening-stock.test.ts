@@ -150,6 +150,79 @@ describe("opening stock for non-piece medicine units", () => {
     },
   );
 
+  it("converts strip packages to strips with per-strip and per-package pricing", async () => {
+    const expiryDate = "2035-01-01T00:00:00.000Z";
+    const response = await POST(
+      new NextRequest("https://example.test/api/medicines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Packaged strips",
+          unit_of_measure: "strip",
+          total_packages: 3,
+          package_size: 10,
+          price_per_piece: 1500,
+          price: 15000,
+          cost_price: 10000,
+          batch_no: "STRIP-01",
+          expiry_date: expiryDate,
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    const created = mocks.createMedicine.mock.calls[0]?.[0].data;
+    expect(created.quantity).toBe(30);
+    expect(created.unitOfMeasure).toBe("strip");
+    expect(Number(created.price)).toBe(1500);
+    expect(Number(created.costPrice)).toBe(1000);
+    expect(created.packageSize).toBe(10);
+    expect(Number(created.packagePrice)).toBe(15000);
+    expect(Number(created.packageCost)).toBe(10000);
+
+    expect(mocks.createMovement).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        medicineId: 44n,
+        quantity: 30,
+        movementType: "IN",
+      }),
+    });
+    expect(mocks.generateUnitBarcodes).toHaveBeenNthCalledWith(2, 30, tx);
+    const barcodes = mocks.createBarcodes.mock.calls[0]?.[0].data;
+    expect(barcodes).toHaveLength(30);
+    expect(barcodes[0]).toEqual(
+      expect.objectContaining({
+        medicineId: 44n,
+        unitId: "strip",
+        batchNo: "STRIP-01",
+        expiryDate: new Date(expiryDate),
+      }),
+    );
+  });
+
+  it("requires strips per package for packaged strip stock", async () => {
+    const response = await POST(
+      new NextRequest("https://example.test/api/medicines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "Packaged strips",
+          unit_of_measure: "strip",
+          total_packages: 2,
+          package_size: 0,
+          price_per_piece: 1500,
+          price: 15000,
+          batch_no: "STRIP-01",
+          expiry_date: "2035-01-01T00:00:00.000Z",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.generateUnitBarcodes).not.toHaveBeenCalled();
+  });
+
   it("rejects opening stock above the generation limit", async () => {
     const response = await POST(
       new NextRequest("https://example.test/api/medicines", {

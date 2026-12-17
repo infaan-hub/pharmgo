@@ -94,6 +94,17 @@ async function handlePOST(request: NextRequest) {
         ? body.unit_of_measure.trim()
         : "each";
     const pieceUnit = PIECE_UNITS.has(unitOfMeasure);
+    // Strips may also be sold as loose units; packaging conversion applies
+    // only when the client sends packaging fields.
+    const stripPackaging =
+      unitOfMeasure === "strip" &&
+      (body.package_size !== undefined ||
+        body.packageSize !== undefined ||
+        body.total_packages !== undefined ||
+        body.totalPackages !== undefined ||
+        body.price_per_piece !== undefined ||
+        body.pricePerPiece !== undefined);
+    const packagedUnit = pieceUnit || stripPackaging;
     const strength =
       typeof body.strength === "string" && body.strength.trim()
         ? body.strength.trim().slice(0, 120)
@@ -111,7 +122,7 @@ async function handlePOST(request: NextRequest) {
     let packagePrice: number | null = null;
     let packageCost: number | null = null;
 
-    if (pieceUnit) {
+    if (packagedUnit) {
       const totalPackages = Number(
         body.total_packages ?? body.totalPackages ?? 0,
       );

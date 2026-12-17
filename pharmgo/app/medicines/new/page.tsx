@@ -1,8 +1,8 @@
 "use client";
 
 // Create medicine: catalogue entry + opening stock. Piece-based units
-// (each / tablet / capsule) capture package conversion and per-piece
-// pricing; every unit can carry batch/expiry metadata at creation.
+// (each / tablet / capsule) and strips capture package conversion and
+// per-unit pricing; every unit can carry batch/expiry metadata at creation.
 // Barcode codes and label sizes are generated automatically.
 
 import * as React from "react";
@@ -27,6 +27,7 @@ import {
 import type { Pharmacy } from "@/types/api";
 
 const PIECE_UNITS = new Set(["each", "tablet", "capsule"]);
+const STRIP_UNIT = "strip";
 
 function money(value: number): string {
   return value.toLocaleString(undefined, {
@@ -105,15 +106,18 @@ export default function NewMedicinePage() {
   const unitSelected = form.unit_of_measure !== "";
   const pieceUnit =
     unitSelected && PIECE_UNITS.has(form.unit_of_measure);
+  const stripUnit = form.unit_of_measure === STRIP_UNIT;
+  const packagedUnit = pieceUnit || stripUnit;
+  const unitWord = stripUnit ? "strip" : "piece";
   const totalPackages = Math.max(0, Math.floor(Number(form.total_packages) || 0));
   const piecesPerPackage = Math.max(0, Math.floor(Number(form.package_size) || 0));
-  const openingPieces = pieceUnit ? totalPackages * piecesPerPackage : 0;
-  const openingQuantity = pieceUnit
+  const openingPieces = packagedUnit ? totalPackages * piecesPerPackage : 0;
+  const openingQuantity = packagedUnit
     ? openingPieces
     : Math.max(0, Math.floor(Number(form.quantity) || 0));
   const packageCost = Number(form.cost_price) || 0;
   const costPerPiece =
-    pieceUnit && piecesPerPackage > 0 && packageCost > 0
+    packagedUnit && piecesPerPackage > 0 && packageCost > 0
       ? packageCost / piecesPerPackage
       : 0;
 
@@ -136,7 +140,7 @@ export default function NewMedicinePage() {
         description: form.description,
         pharmacy_id: admin ? pharmacyId : undefined,
       };
-      if (pieceUnit) {
+      if (packagedUnit) {
         payload.total_packages = Number(form.total_packages) || 0;
         payload.package_size = Number(form.package_size);
         payload.price_per_piece = Number(form.price_per_piece);
@@ -247,7 +251,7 @@ export default function NewMedicinePage() {
               <Field
                 labelTone="muted"
                 label={
-                  pieceUnit
+                  packagedUnit
                     ? "Selling price per package (TZS) *"
                     : "Selling price (TZS) *"
                 }
@@ -260,20 +264,20 @@ export default function NewMedicinePage() {
                   value={form.price}
                   onChange={(e) => set({ price: e.target.value })}
                   required
-                  placeholder={pieceUnit ? "4000" : "500"}
+                  placeholder={packagedUnit ? "4000" : "500"}
                 />
               </Field>
 
               <Field
                 labelTone="muted"
                 label={
-                  pieceUnit
+                  packagedUnit
                     ? "Cost price per package (TZS)"
                     : "Cost price (TZS)"
                 }
                 hint={
-                  pieceUnit
-                    ? "Used to calculate the cost per piece."
+                  packagedUnit
+                    ? `Used to calculate the cost per ${unitWord}.`
                     : "Defaults to 70% of selling price when blank."
                 }
               >
@@ -284,7 +288,7 @@ export default function NewMedicinePage() {
                   step="0.01"
                   value={form.cost_price}
                   onChange={(e) => set({ cost_price: e.target.value })}
-                  placeholder={pieceUnit ? "2800" : "350"}
+                  placeholder={packagedUnit ? "2800" : "350"}
                 />
               </Field>
 
@@ -321,15 +325,16 @@ export default function NewMedicinePage() {
               </Field>
             </div>
 
-            {pieceUnit ? (
+            {packagedUnit ? (
               <section className="space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3 sm:p-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
                     Packaging &amp; stock
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted">
-                    Stock is counted in pieces. Tell us how many packages you
-                    received and how many pieces each package holds.
+                    Stock is counted in {stripUnit ? "strips" : "pieces"}. Tell
+                    us how many packages you received and how many{" "}
+                    {stripUnit ? "strips" : "pieces"} each package holds.
                   </p>
                 </div>
 
@@ -354,8 +359,12 @@ export default function NewMedicinePage() {
 
                   <Field
                     labelTone="muted"
-                    label="Pieces per package *"
-                    hint="Pieces inside one package."
+                    label={
+                      stripUnit
+                        ? "Strips per package *"
+                        : "Pieces per package *"
+                    }
+                    hint={`${stripUnit ? "Strips" : "Pieces"} inside one package.`}
                   >
                     <Input
                       type="number"
@@ -365,14 +374,18 @@ export default function NewMedicinePage() {
                       value={form.package_size}
                       onChange={(e) => set({ package_size: e.target.value })}
                       required
-                      placeholder="20"
+                      placeholder={stripUnit ? "10" : "20"}
                     />
                   </Field>
 
                   <Field
                     labelTone="muted"
-                    label="Price per piece (TZS) *"
-                    hint="POS selling price for one each / tablet / capsule."
+                    label={
+                      stripUnit
+                        ? "Price per strip (TZS) *"
+                        : "Price per piece (TZS) *"
+                    }
+                    hint={`POS selling price for one ${unitWord}.`}
                     className="sm:col-span-2"
                   >
                     <Input
@@ -385,7 +398,7 @@ export default function NewMedicinePage() {
                         set({ price_per_piece: e.target.value })
                       }
                       required
-                      placeholder="200"
+                      placeholder={stripUnit ? "1500" : "200"}
                     />
                   </Field>
                 </div>
@@ -394,7 +407,8 @@ export default function NewMedicinePage() {
                   <span>
                     Opening stock:{" "}
                     <strong className="text-foreground">
-                      {openingPieces.toLocaleString()} pieces
+                      {openingPieces.toLocaleString()}{" "}
+                      {stripUnit ? "strips" : "pieces"}
                     </strong>
                     {totalPackages > 0 && piecesPerPackage > 0
                       ? ` (${totalPackages} Ã— ${piecesPerPackage})`
@@ -402,7 +416,7 @@ export default function NewMedicinePage() {
                   </span>
                   {costPerPiece > 0 ? (
                     <span>
-                      Cost per piece:{" "}
+                      Cost per {unitWord}:{" "}
                       <strong className="text-foreground">
                         TZS {money(costPerPiece)}
                       </strong>
@@ -412,7 +426,7 @@ export default function NewMedicinePage() {
               </section>
             ) : null}
 
-            {unitSelected && !pieceUnit ? (
+            {unitSelected && !packagedUnit ? (
               <section className="space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3 sm:p-4">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
                   Opening stock
