@@ -395,16 +395,38 @@ export async function rejectPrescription(
 }
 
 export async function deletePrescription(user: CurrentUser, id: bigint) {
+  const role = normalizeRole(user.role);
+  if (role !== "admin" && role !== "manager") {
+    throw new PrescriptionError(
+      "Only a pharmacy manager or administrator can delete prescriptions.",
+      403,
+    );
+  }
+
   const existing = await prisma.prescription.findUnique({
     where: { id },
-    select: { id: true, userId: true, pharmacyId: true },
+    select: { id: true, userId: true, pharmacyId: true, patientName: true },
   });
-  if (!existing) throw new PrescriptionError("Prescription not found.", 404);
-  const role = normalizeRole(user.role);
-  const allowed =
+  // DELETE is idempotent: a prescription that is already gone is treated as
+  // deleted so stale pages and retries do not surface a 404.
+  if (!existing) return { deleted: false };
+
+  const canDelete =
     role === "admin" ||
-    existing.userId === user.id ||
-    (role === "manager" && user.pharmacyId !== null && existing.pharmacyId === user.pharmacyId);
-  if (!allowed) throw new PrescriptionError("Prescription not found.", 404);
-  await prisma.prescription.delete({ where: { id } });
+    (user.pharmacyId !== null && existing.pharmacyId === user.pharmacyId) ||
+    existing.userId === user.id;
+  if (!canDelete) throw new PrescriptionError("Prescription not found.", 404);
+
+  const result = await prisma.prescription.deleteMany({ where: { id } });
+  if (result.count === 0) return { deleted: false };
+
+  await recordAuditLog({
+    actorId: user.id,
+    action: "PRESCRIPTION_DELETED",
+    entityType: "PRESCRIPTION",
+    entityId: id.toString(),
+    summary: `Prescription #${id.toString()}${existing.patientName ? ` for ${existing.patientName}` : ""} permanently deleted by ${user.fullName || user.username}.`,
+  });
+
+  return { deleted: true };
 }

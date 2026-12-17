@@ -63,6 +63,7 @@ export default function PrescriptionsPage() {
   const [notesById, setNotesById] = React.useState<Record<string, string>>({});
   const [linkById, setLinkById] = React.useState<Record<string, string[]>>({});
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [deletingId, setDeletingId] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -129,13 +130,18 @@ export default function PrescriptionsPage() {
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm(`Delete prescription #${id}?`)) return;
+    const target = prescriptions.find((item) => item.id === id);
+    const label = target?.patient_name ? `#${id} (${target.patient_name})` : `#${id}`;
+    if (!window.confirm(`Permanently delete prescription ${label}? This cannot be undone.`)) return;
+    setDeletingId(id);
     try {
-      await apiDelete(`/api/prescriptions/${id}/`);
-      toast("Prescription deleted.");
+      await apiDelete(`/api/prescriptions/${id}`);
+      toast("Prescription permanently deleted.");
       await load();
     } catch (err) {
       toast(errorMessage(err), "error");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -340,13 +346,16 @@ export default function PrescriptionsPage() {
                         <Button size="sm" variant="secondary">View scan</Button>
                       </a>
                     ) : null}
-                    <button
-                      type="button"
-                      onClick={() => void remove(p.id)}
-                      className="text-xs font-semibold text-faint hover:text-danger"
-                    >
-                      Delete
-                    </button>
+                    {canDecide ? (
+                      <button
+                        type="button"
+                        disabled={deletingId === p.id}
+                        onClick={() => void remove(p.id)}
+                        className="text-xs font-semibold text-faint hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {deletingId === p.id ? "Deleting…" : "Delete"}
+                      </button>
+                    ) : null}
                   </div>
 
                   {canDecide && p.status === "pending" ? (
