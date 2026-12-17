@@ -3,17 +3,18 @@
 // Categories management: product counts, search, and CRUD controls.
 
 import * as React from "react";
+import Link from "next/link";
 import { useCategories } from "@/hooks/useCategories";
-import { apiDelete, apiPatch, apiPost, errorMessage } from "@/lib/api";
+import { apiDelete, apiPatch, errorMessage } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PlusIcon } from "@/components/ui/icons";
-import { normalizeRole } from "@/lib/auth/roles";
+import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useToast } from "@/components/ui/toast";
 
@@ -26,10 +27,6 @@ export default function CategoriesPage() {
   const { data: categories, loading, error, refresh } = useCategories();
   const [search, setSearch] = React.useState("");
 
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  const [creating, setCreating] = React.useState(false);
-  const [formError, setFormError] = React.useState<string | null>(null);
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editName, setEditName] = React.useState("");
   const [editDescription, setEditDescription] = React.useState("");
@@ -43,26 +40,6 @@ export default function CategoriesPage() {
         c.description.toLowerCase().includes(q),
     );
   }, [categories, search]);
-
-  const create = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setCreating(true);
-    setFormError(null);
-    try {
-      await apiPost("/api/categories/", {
-        name: name.trim(),
-        description: description.trim() || undefined,
-      });
-      toast("Category created.");
-      setName("");
-      setDescription("");
-      refresh();
-    } catch (err) {
-      setFormError(errorMessage(err));
-    } finally {
-      setCreating(false);
-    }
-  };
 
   const saveEdit = async (id: string) => {
     try {
@@ -95,6 +72,15 @@ export default function CategoriesPage() {
         eyebrow="Inventory"
         title="Categories"
         description="Shared platform categories are admin-managed; your pharmacy's own categories stay private to your branch."
+        actions={
+          canManage ? (
+            <Link href={portalHref(user?.role, "/categories/new")}>
+              <Button>
+                <PlusIcon size={16} /> Register category
+              </Button>
+            </Link>
+          ) : undefined
+        }
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -106,48 +92,6 @@ export default function CategoriesPage() {
           className="w-full sm:w-72"
         />
       </div>
-
-      {canManage ? (
-      <Card>
-        <CardHeader title="New category" />
-        <CardContent className="p-3 sm:p-5">
-          <form onSubmit={create} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="flex-1 space-y-1">
-              <label htmlFor="cat-name" className="text-xs font-medium text-muted">
-                Category name
-              </label>
-              <Input
-                id="cat-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                placeholder="e.g. Antibiotics"
-              />
-            </div>
-            <div className="flex-[1.5] space-y-1">
-              <label htmlFor="cat-desc" className="text-xs font-medium text-muted">
-                Description
-              </label>
-              <Input
-                id="cat-desc"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Optional"
-              />
-            </div>
-            <Button type="submit" loading={creating}>
-              <PlusIcon size={16} /> Add category
-            </Button>
-          </form>
-          <p className="mt-2 text-xs text-muted">
-            New categories belong to your pharmacy only.
-          </p>
-          {formError ? (
-            <p className="mt-2 text-sm text-danger">{formError}</p>
-          ) : null}
-        </CardContent>
-      </Card>
-      ) : null}
 
       {error ? (
         <div className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-2.5 text-sm text-danger">
@@ -166,7 +110,7 @@ export default function CategoriesPage() {
           title={categories.length === 0 ? "No categories yet" : "No matches"}
           subtitle={
             categories.length === 0
-              ? "Create your first category above."
+              ? "Register your first category to get started."
               : "Try a different search."
           }
         />
