@@ -251,16 +251,16 @@ export default function BarcodesPage() {
               <div
                 key={m.id}
                 className={cn(
-                  "barcode-paper group relative flex flex-col rounded-2xl border p-2.5 text-[#15181C] shadow-[0_6px_20px_-12px_rgba(0,0,0,0.65)] transition-all duration-150 [color-scheme:light] hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-14px_rgba(0,0,0,0.75)] sm:p-3",
+                  "group relative flex flex-col rounded-2xl border bg-gradient-to-br from-[#0E2128] via-[#123039] to-[#173D47] p-2.5 text-[#D2E2EC] shadow-[0_6px_20px_-12px_rgba(0,0,0,0.65)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-14px_rgba(0,0,0,0.75)] sm:p-3",
                   isSelected
-                    ? "border-[#0F7A55] ring-2 ring-[#0F7A55]/25"
-                    : "border-[#DFE3E6] hover:border-[#0F7A55]/45",
+                    ? "border-[#D2E2EC] ring-2 ring-[#D2E2EC]/25"
+                    : "border-[#31545E] hover:border-[#D2E2EC]/45",
                 )}
               >
                 <Link
                   href={portalHref(user?.role, `/barcodes/${m.id}`)}
                   aria-label={`Open ${m.name} label`}
-                  className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0F7A55]/60"
+                  className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D2E2EC]/60"
                 />
                 <label className="absolute right-1.5 top-1.5 z-20 cursor-pointer p-1 sm:right-2 sm:top-2">
                   <span className="sr-only">Select {m.name} for printing</span>
@@ -268,7 +268,7 @@ export default function BarcodesPage() {
                     type="checkbox"
                     checked={isSelected}
                     onChange={() => toggle(m.id)}
-                    className="h-4 w-4 cursor-pointer accent-[#0F7A55]"
+                    className="h-4 w-4 cursor-pointer accent-[#D2E2EC]"
                   />
                 </label>
 
@@ -280,10 +280,10 @@ export default function BarcodesPage() {
                     className="h-8 w-8"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-bold leading-tight tracking-[-0.01em] text-[#15181C] sm:text-[13px]">
+                    <p className="truncate text-[12px] font-bold leading-tight tracking-[-0.01em] text-[#EAF4F9] sm:text-[13px]">
                       {m.pharmacy?.name ?? "Pharm Platform"}
                     </p>
-                    <p className="mt-0.5 truncate text-[9px] font-medium leading-tight text-[#6B7280] sm:text-[10px]">
+                    <p className="mt-0.5 truncate text-[9px] font-medium leading-tight text-[#8FB0BC] sm:text-[10px]">
                       {m.pharmacy?.location?.trim() ||
                         m.category?.name ||
                         "Barcode label"}
@@ -294,18 +294,18 @@ export default function BarcodesPage() {
                 {/* Product name + price, matching the reference label row. */}
                 <div className="pointer-events-none relative z-10 mt-1 flex items-baseline justify-between gap-2">
                   <p
-                    className="min-w-0 flex-1 truncate text-[12.5px] font-bold leading-snug text-[#15181C] sm:text-[13.5px]"
+                    className="min-w-0 flex-1 truncate text-[12.5px] font-bold leading-snug text-[#F3F9FC] sm:text-[13.5px]"
                     title={m.name}
                   >
                     {m.name}
                   </p>
-                  <p className="shrink-0 font-display text-[11.5px] font-bold leading-snug tabular-nums text-[#15181C] sm:text-[13px]">
+                  <p className="shrink-0 font-display text-[11.5px] font-bold leading-snug tabular-nums text-[#D2E2EC] sm:text-[13px]">
                     {formatMoney(m.price)}
                   </p>
                 </div>
 
                 <div className="pointer-events-none relative z-10 mt-0.5 flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-[9.5px] font-medium leading-tight text-[#7B828C] sm:text-[10px]">
+                  <p className="min-w-0 truncate text-[9.5px] font-medium leading-tight text-[#8FB0BC] sm:text-[10px]">
                     {m.category?.name ?? "General"} · {m.stock} in stock
                   </p>
                   {lowStock ? (
@@ -322,20 +322,23 @@ export default function BarcodesPage() {
                   ) : null}
                 </div>
 
-                {/* Large full-width Code-128 barcode + human-readable code. */}
-                <div className="pointer-events-none relative z-10 mt-2 h-14 w-full sm:mt-2.5 sm:h-16">
-                  <BarcodeSvg code={m.barcode} />
+                {/* Large full-width Code-128 barcode + human-readable code.
+                    Kept on white paper so the bars stay crisp and scannable. */}
+                <div className="pointer-events-none relative z-10 mt-2 rounded-lg bg-white px-1.5 pb-1 pt-1.5 sm:mt-2.5">
+                  <div className="h-14 w-full sm:h-16">
+                    <BarcodeSvg code={m.barcode} />
+                  </div>
+                  <p
+                    className="mt-0.5 truncate text-center font-mono text-[10.5px] font-bold tracking-[0.06em] text-[#15181C] sm:text-[11.5px]"
+                    title={m.barcode}
+                  >
+                    {m.barcode}
+                  </p>
                 </div>
-                <p
-                  className="pointer-events-none relative z-10 mt-1 truncate text-center font-mono text-[10.5px] font-bold tracking-[0.06em] text-[#15181C] sm:text-[11.5px]"
-                  title={m.barcode}
-                >
-                  {m.barcode}
-                </p>
                 <p
                   className={cn(
                     "pointer-events-none relative z-10 mt-0.5 truncate text-center text-[8.5px] font-semibold uppercase tracking-[0.1em] sm:text-[9.5px]",
-                    expiry ? "text-[#6B7280]" : "text-[#9AA1AA]",
+                    expiry ? "text-[#8FB0BC]" : "text-[#5F7E8A]",
                   )}
                   title={`${expiryText}${batchText}`}
                 >
@@ -344,9 +347,9 @@ export default function BarcodesPage() {
                 </p>
 
                 {/* Label footer: unsold count + per-medicine PDF download. */}
-                <div className="pointer-events-none relative z-10 mt-1.5 flex items-center justify-between gap-2 border-t border-dashed border-[#DFE3E6] pt-1.5 text-[9.5px] sm:text-[10.5px]">
+                <div className="pointer-events-none relative z-10 mt-1.5 flex items-center justify-between gap-2 border-t border-dashed border-[#31545E] pt-1.5 text-[9.5px] sm:text-[10.5px]">
                   <span
-                    className="min-w-0 truncate font-medium text-[#6B7280]"
+                    className="min-w-0 truncate font-medium text-[#8FB0BC]"
                     title={`${m.barcodes.length} unsold label(s)`}
                   >
                     {m.barcodes.length} unsold
@@ -354,7 +357,7 @@ export default function BarcodesPage() {
                   <button
                     type="button"
                     disabled={printingAll || printingId !== null}
-                    className="pointer-events-auto inline-flex shrink-0 items-center gap-1 font-bold text-[#0B7A55] transition-colors hover:text-[#065F46] hover:underline disabled:opacity-60"
+                    className="pointer-events-auto inline-flex shrink-0 items-center gap-1 font-bold text-[#D2E2EC] transition-colors hover:text-white hover:underline disabled:opacity-60"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
