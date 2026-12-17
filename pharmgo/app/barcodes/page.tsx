@@ -278,7 +278,7 @@ export default function BarcodesPage() {
                     type="checkbox"
                     checked={isSelected}
                     onChange={() => toggle(m.id)}
-                    className="h-4 w-4 accent-[#4caf50]"
+                    className="h-4 w-4 accent-[#D2E2EC]"
                   />
                 </label>
 

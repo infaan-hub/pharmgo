@@ -54,10 +54,10 @@ export function DownloadAppButton({ rail = false }: { rail?: boolean }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group relative flex w-full items-center py-1.5 text-[13px] font-medium text-[#a1a1aa] transition-colors hover:text-[#4caf50] cursor-pointer"
+          className="group relative flex w-full items-center py-1.5 text-[13px] font-medium text-[#a1a1aa] transition-colors hover:text-[#D2E2EC] cursor-pointer"
         >
           <span className="flex w-[60px] shrink-0 items-center justify-center">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition-all group-hover:bg-white/10 group-hover:text-[#4caf50]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition-all group-hover:bg-white/10 group-hover:text-[#D2E2EC]">
               <span className="h-4 w-4 [&>svg]:h-4 [&>svg]:w-4">
                 <DownloadIcon size={16} />
               </span>
@@ -120,7 +120,7 @@ export function DownloadAppButton({ rail = false }: { rail?: boolean }) {
             </div>
 
             {installed ? (
-              <div className="mt-4 rounded-2xl bg-primary/10 px-4 py-3 text-sm text-green-100">
+              <div className="mt-4 rounded-2xl bg-primary/10 px-4 py-3 text-sm text-[#D2E2EC]">
                 <p className="font-semibold">You&apos;re all set</p>
                 <p className="mt-1 text-xs text-muted">
                   PharmGo is installed on this device. Open it from your home

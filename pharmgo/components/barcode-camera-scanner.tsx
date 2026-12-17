@@ -163,15 +163,15 @@ export function BarcodeCameraScanner({
         />
         <div className="pointer-events-none absolute inset-0">
           <div className="absolute inset-x-10 top-1/2 h-40 -translate-y-1/2">
-            <span className="absolute left-0 top-0 h-9 w-9 rounded-tl-xl border-l-[3px] border-t-[3px] border-[#4caf50]" />
-            <span className="absolute right-0 top-0 h-9 w-9 rounded-tr-xl border-r-[3px] border-t-[3px] border-[#4caf50]" />
-            <span className="absolute bottom-0 left-0 h-9 w-9 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#4caf50]" />
-            <span className="absolute bottom-0 right-0 h-9 w-9 rounded-br-xl border-b-[3px] border-r-[3px] border-[#4caf50]" />
-            <span className="onboarding-scanline absolute left-2 right-2 top-2 h-0.5 rounded-full bg-[#4caf50]/90 shadow-[0_0_12px_rgba(76,175,80,0.9)]" />
+            <span className="absolute left-0 top-0 h-9 w-9 rounded-tl-xl border-l-[3px] border-t-[3px] border-[#D2E2EC]" />
+            <span className="absolute right-0 top-0 h-9 w-9 rounded-tr-xl border-r-[3px] border-t-[3px] border-[#D2E2EC]" />
+            <span className="absolute bottom-0 left-0 h-9 w-9 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#D2E2EC]" />
+            <span className="absolute bottom-0 right-0 h-9 w-9 rounded-br-xl border-b-[3px] border-r-[3px] border-[#D2E2EC]" />
+            <span className="onboarding-scanline absolute left-2 right-2 top-2 h-0.5 rounded-full bg-[#D2E2EC]/90 shadow-[0_0_12px_rgba(210,226,236,0.9)]" />
           </div>
         </div>
         {busy ? (
-          <div className="absolute inset-x-0 top-0 bg-primary/90 px-3 py-1.5 text-center text-xs font-bold text-white">
+          <div className="absolute inset-x-0 top-0 bg-primary/90 px-3 py-1.5 text-center text-xs font-bold text-canvas">
             Checking…
           </div>
         ) : null}
@@ -179,7 +179,7 @@ export function BarcodeCameraScanner({
 
       {error ? <p className="text-sm text-warning">{error}</p> : null}
       {lastCode ? (
-        <p className="rounded-xl bg-primary/10 px-3 py-2 text-sm text-green-100">
+        <p className="rounded-xl bg-primary/10 px-3 py-2 text-sm text-[#D2E2EC]">
           Last scanned: <strong>{lastCode}</strong>
         </p>
       ) : null}

@@ -191,7 +191,7 @@ export default function ProfilePage() {
         <CardContent className={contentCls}>
           <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between lg:gap-5">
             <div className="flex items-center gap-2 sm:gap-3 lg:gap-4">
-              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#4caf50] bg-[#1c1c1e] text-sm font-bold text-white shadow-lg sm:h-14 sm:w-14">
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#D2E2EC] bg-[#1c1c1e] text-sm font-bold text-white shadow-lg sm:h-14 sm:w-14">
                 {user.profile_image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -207,7 +207,7 @@ export default function ProfilePage() {
                 <p className="font-display text-xs font-bold text-white sm:text-sm lg:text-base">
                   {user.full_name || user.username}
                 </p>
-                <p className="text-[10px] text-[#4caf50] sm:text-xs">
+                <p className="text-[10px] text-[#D2E2EC] sm:text-xs">
                   {roleLabel(user.role)}
                 </p>
                 <p className="mt-0.5 text-[10px] leading-snug text-muted sm:mt-1 sm:text-xs">

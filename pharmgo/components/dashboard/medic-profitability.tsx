@@ -51,10 +51,10 @@ export function MedicProfitability({
         action={
           <Link
             href={portalHref(user?.role, "/medicines")}
-            className="group inline-flex items-center gap-2 text-xs font-semibold text-white transition-colors hover:text-[#4caf50]"
+            className="group inline-flex items-center gap-2 text-xs font-semibold text-white transition-colors hover:text-[#D2E2EC]"
           >
             <span>View medicines</span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white transition-colors group-hover:bg-[#4caf50]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white transition-colors group-hover:bg-[#D2E2EC] group-hover:text-canvas">
               <ArrowRightIcon size={13} />
             </span>
           </Link>
@@ -107,7 +107,7 @@ export function MedicProfitability({
                   <td className="max-w-[220px] py-2 pl-3 pr-2 sm:py-2.5 sm:pl-5 sm:pr-3">
                     <Link
                       href={portalHref(user?.role, `/medicines/${item.medicine_id}`)}
-                      className="block truncate font-medium text-white hover:text-[#7ed784] hover:underline"
+                      className="block truncate font-medium text-white hover:text-[#D2E2EC] hover:underline"
                     >
                       {item.medicine_name}
                     </Link>

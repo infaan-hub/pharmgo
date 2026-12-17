@@ -69,7 +69,7 @@ export function DashboardHeader({
           </h1>
           {hideIntro ? null : (
             <p className="text-sm text-muted">
-              <span className="font-semibold text-[#4caf50]">
+              <span className="font-semibold text-[#D2E2EC]">
                 {greetingFor(generatedAt)}
                 {userName ? `, ${userName}` : ""} ·{" "}
               </span>
@@ -104,7 +104,7 @@ export function DashboardHeader({
                   type="button"
                   className={
                     active
-                      ? "h-7 rounded-full bg-[#4caf50] px-3 text-xs font-semibold text-white shadow-sm cursor-pointer"
+                      ? "h-7 rounded-full bg-[#D2E2EC] px-3 text-xs font-semibold text-canvas shadow-sm cursor-pointer"
                       : "h-7 rounded-full px-3 text-xs font-medium text-muted transition-colors hover:text-white cursor-pointer"
                   }
                   aria-pressed={active}

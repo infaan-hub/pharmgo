@@ -208,7 +208,7 @@ export default function PosPage() {
                 {scanSuccess ? (
                   <div
                     role="status"
-                    className="rounded-xl border border-[#4caf50]/30 bg-[#4caf50]/15 px-3.5 py-2 text-xs text-[#4caf50]"
+                    className="rounded-xl border border-[#D2E2EC]/30 bg-[#D2E2EC]/15 px-3.5 py-2 text-xs text-[#D2E2EC]"
                   >
                     {scanSuccess}
                   </div>
@@ -216,9 +216,9 @@ export default function PosPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#4caf50]/30 bg-[#4caf50]/10 px-4 py-3 text-xs text-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D2E2EC]/30 bg-[#D2E2EC]/10 px-4 py-3 text-xs text-white">
               <div>
-                <span className="font-bold text-[#4caf50]">
+                <span className="font-bold text-[#D2E2EC]">
                   Admin POS Supervision ·{" "}
                 </span>
                 Viewing all {products.length} registered medicines (view-only mode).
@@ -250,7 +250,7 @@ export default function PosPage() {
                 <div>
                   <h2 className="font-display text-lg font-bold text-white">Categories</h2>
                   <p className="text-xs text-muted">
-                    <span className="font-semibold text-[#4caf50]">
+                    <span className="font-semibold text-[#D2E2EC]">
                       {categories.length}+
                     </span>{" "}
                     Categories added this week
@@ -258,10 +258,10 @@ export default function PosPage() {
                 </div>
                 <Link
                   href={portalHref(role, "/categories")}
-                  className="group inline-flex items-center gap-2 text-xs font-semibold text-white hover:text-[#4caf50]"
+                  className="group inline-flex items-center gap-2 text-xs font-semibold text-white hover:text-[#D2E2EC]"
                 >
                   <span>View More</span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white group-hover:bg-[#4caf50]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white group-hover:bg-[#D2E2EC] group-hover:text-canvas">
                     ›
                   </span>
                 </Link>
@@ -277,7 +277,7 @@ export default function PosPage() {
                     className={cn(
                       "flex h-16 w-16 items-center justify-center rounded-full bg-[#2e2e33] text-white shadow-none transition-all",
                       category === ""
-                        ? "scale-105 text-[#4caf50] ring-2 ring-[#4caf50]"
+                        ? "scale-105 text-[#D2E2EC] ring-2 ring-[#D2E2EC]"
                         : "opacity-85 hover:scale-105 hover:opacity-100",
                     )}
                   >
@@ -286,7 +286,7 @@ export default function PosPage() {
                   <span
                     className={cn(
                       "text-[11px] font-semibold",
-                      category === "" ? "text-[#4caf50]" : "text-[#d4d4d8]",
+                      category === "" ? "text-[#D2E2EC]" : "text-[#d4d4d8]",
                     )}
                   >
                     All ({products.length})
@@ -305,11 +305,11 @@ export default function PosPage() {
                         className={cn(
                           "flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-[#2e2e33] text-white shadow-none transition-all",
                           active
-                            ? "scale-105 text-[#4caf50] ring-2 ring-[#4caf50]"
+                            ? "scale-105 text-[#D2E2EC] ring-2 ring-[#D2E2EC]"
                             : "opacity-85 hover:scale-105 hover:opacity-100",
                         )}
                       >
-                        <span className="text-lg font-bold text-[#4caf50]">
+                        <span className="text-lg font-bold text-[#D2E2EC]">
                           {cat.name.slice(0, 2).toUpperCase()}
                         </span>
                         <span className="sr-only">{idx}</span>
@@ -317,7 +317,7 @@ export default function PosPage() {
                       <span
                         className={cn(
                           "max-w-[82px] truncate text-[11px] font-semibold",
-                          active ? "text-[#4caf50]" : "text-[#d4d4d8]",
+                          active ? "text-[#D2E2EC]" : "text-[#d4d4d8]",
                         )}
                       >
                         {cat.name}
@@ -334,7 +334,7 @@ export default function PosPage() {
               <div>
                 <h2 className="font-display text-lg font-bold text-white">Popular Medicines</h2>
                 <p className="text-xs text-muted">
-                  <span className="font-semibold text-[#4caf50]">
+                  <span className="font-semibold text-[#D2E2EC]">
                     {products.length}+
                   </span>{" "}
                   items ready for instant checkout
@@ -342,10 +342,10 @@ export default function PosPage() {
               </div>
               <Link
                 href={portalHref(role, "/medicines")}
-                className="group inline-flex items-center gap-2 text-xs font-semibold text-white hover:text-[#4caf50]"
+                className="group inline-flex items-center gap-2 text-xs font-semibold text-white hover:text-[#D2E2EC]"
               >
                 <span>View More</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white group-hover:bg-[#4caf50]">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white group-hover:bg-[#D2E2EC] group-hover:text-canvas">
                   ›
                 </span>
               </Link>
@@ -432,8 +432,8 @@ export default function PosPage() {
                         out
                           ? "cursor-not-allowed opacity-55"
                           : isViewOnly
-                            ? "hover:border-[#4caf50]/45"
-                            : "cursor-pointer hover:border-[#4caf50]/45",
+                            ? "hover:border-[#D2E2EC]/45"
+                            : "cursor-pointer hover:border-[#D2E2EC]/45",
                       )}
                     >
                       <div className="absolute -top-8 left-1/2 flex h-20 w-20 -translate-x-1/2 items-center justify-center sm:-top-10 sm:h-24 sm:w-24">
@@ -448,7 +448,7 @@ export default function PosPage() {
                           />
                         ) : (
                           <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full border border-white/10 bg-[#2e2e33] text-white shadow-none sm:h-20 sm:w-20">
-                            <PillIcon size={24} className="text-[#4caf50]" />
+                            <PillIcon size={24} className="text-[#D2E2EC]" />
                             <span className="mt-0.5 text-[9px] font-semibold text-[#d4d4d8]">
                               {p.name.slice(0, 2).toUpperCase()}
                             </span>
@@ -456,7 +456,7 @@ export default function PosPage() {
                         )}
                       </div>
 
-                      <h3 className="line-clamp-1 font-display text-[13px] font-bold text-white group-hover:text-[#4caf50] sm:text-sm">
+                      <h3 className="line-clamp-1 font-display text-[13px] font-bold text-white group-hover:text-[#D2E2EC] sm:text-sm">
                         {p.name}
                       </h3>
                       <p className="mt-0.5 hidden text-[10px] font-medium text-[#71717a] sm:block">
@@ -496,10 +496,10 @@ export default function PosPage() {
           <aside className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#3c3c42] p-5 text-white shadow-none xl:sticky xl:top-20">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CartIcon size={18} className="text-[#4caf50]" />
+                <CartIcon size={18} className="text-[#D2E2EC]" />
                 <h2 className="font-display text-base font-bold text-white">Cart</h2>
                 {itemCount > 0 ? (
-                  <span className="rounded-full bg-[#4caf50] px-2 py-0.5 text-[10px] font-bold text-white">
+                  <span className="rounded-full bg-[#D2E2EC] px-2 py-0.5 text-[10px] font-bold text-canvas">
                     {itemCount}
                   </span>
                 ) : null}
@@ -507,7 +507,7 @@ export default function PosPage() {
               {cart.items.length > 0 ? (
                 <button
                   type="button"
-                  className="cursor-pointer text-[11px] font-semibold text-[#4caf50] hover:underline"
+                  className="cursor-pointer text-[11px] font-semibold text-[#D2E2EC] hover:underline"
                   onClick={() => cart.clear()}
                 >
                   Clear
@@ -587,13 +587,13 @@ export default function PosPage() {
               {cart.effectiveDiscount > 0 ? (
                 <div className="flex justify-between">
                   <dt className="text-white/60">Discount</dt>
-                  <dd className="tabular-nums text-[#7ed784]">
+                  <dd className="tabular-nums text-[#D2E2EC]">
                     -{formatMoney(cart.effectiveDiscount)}
                   </dd>
                 </div>
               ) : null}
               <div className="flex items-baseline justify-between pt-1">
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7ed784]">
+                <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#D2E2EC]">
                   Total
                 </dt>
                 <dd className="font-display text-xl font-semibold tabular-nums text-white sm:text-2xl">

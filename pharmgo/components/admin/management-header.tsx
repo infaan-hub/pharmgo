@@ -86,7 +86,7 @@ export function ManagementPharmacyHeader({
             className={cn(
               "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
               section === tab.key
-                ? "bg-primary text-white"
+                ? "bg-primary text-canvas"
                 : "bg-white/[0.06] text-muted hover:text-white",
             )}
           >

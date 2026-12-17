@@ -140,7 +140,7 @@ export function PaymentMethodPicker({
               className={cn(
                 "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border",
                 active
-                  ? "border-primary bg-primary text-white"
+                  ? "border-primary bg-primary text-canvas"
                   : "border-white/20",
               )}
             >

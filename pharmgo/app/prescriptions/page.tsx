@@ -238,7 +238,7 @@ export default function PrescriptionsPage() {
                                 : [...prev, m.id],
                             )
                           }
-                          className="h-4 w-4 accent-[#4caf50]"
+                          className="h-4 w-4 accent-[#D2E2EC]"
                         />
                         <span className="truncate">
                           {m.name}

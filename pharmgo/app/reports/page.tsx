@@ -100,7 +100,7 @@ export default function ReportsPage() {
                   onClick={() => setRange(r.value)}
                   className={cn(
                     "rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                    range === r.value ? "bg-primary text-white" : "text-muted hover:text-foreground",
+                    range === r.value ? "bg-primary text-canvas" : "text-muted hover:text-foreground",
                   )}
                 >
                   {r.label}

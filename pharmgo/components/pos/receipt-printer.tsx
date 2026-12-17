@@ -139,7 +139,7 @@ export function ReceiptPrinter({
         <div className="receipt-machine relative w-full overflow-hidden rounded-3xl border border-white/[0.08] px-3 pt-3 pb-4 print:hidden">
           <div className="flex h-10 items-center justify-between gap-3 px-1">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-primary text-white">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-primary text-canvas">
                 <PlusIcon size={14} />
               </span>
               <p className="truncate text-sm font-semibold text-white">

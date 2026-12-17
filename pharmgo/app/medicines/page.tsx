@@ -61,7 +61,7 @@ function MedicineCard({
           className="h-16 w-16 rounded-2xl object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.68)] transition-transform duration-300 group-hover:scale-110 sm:h-24 sm:w-24"
           fallback={
             <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-[0_14px_24px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover:scale-105 sm:h-24 sm:w-24">
-              <span className="text-[#4caf50]">
+              <span className="text-[#D2E2EC]">
                 <PillIcon size={24} />
               </span>
               <span className="mt-0.5 text-[9px] font-semibold text-[#d4d4d8]">
@@ -93,7 +93,7 @@ function MedicineCard({
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="cursor-pointer rounded-full bg-[#38383f] px-2 py-0.5 text-[9px] font-semibold text-white transition-colors hover:bg-[#4caf50] disabled:opacity-60 sm:px-2.5 sm:text-[10px]"
+              className="cursor-pointer rounded-full bg-[#38383f] px-2 py-0.5 text-[9px] font-semibold text-white transition-colors hover:bg-[#D2E2EC] hover:text-canvas disabled:opacity-60 sm:px-2.5 sm:text-[10px]"
             >
               {uploading ? "…" : medicine.image_url ? "Photo" : "+ Photo"}
             </button>
@@ -102,7 +102,7 @@ function MedicineCard({
       </div>
 
       <Link href={detailHref} className="block">
-        <h3 className="line-clamp-1 font-display text-sm font-bold text-white transition-colors group-hover:text-[#4caf50] sm:text-base">
+        <h3 className="line-clamp-1 font-display text-sm font-bold text-white transition-colors group-hover:text-[#D2E2EC] sm:text-base">
           {medicine.name}
         </h3>
       </Link>
@@ -126,7 +126,7 @@ function MedicineCard({
               href={`/api/barcodes/label/?barcode=${encodeURIComponent(medicine.barcode)}&name=${encodeURIComponent(medicine.name)}&price=${encodeURIComponent(medicine.price)}`}
               target="_blank"
               rel="noreferrer"
-              className="shrink-0 text-[9px] font-semibold text-[#4caf50] hover:underline sm:text-[10px]"
+              className="shrink-0 text-[9px] font-semibold text-[#D2E2EC] hover:underline sm:text-[10px]"
               title="Print Code 128 label"
             >
               Label
@@ -140,11 +140,11 @@ function MedicineCard({
           {medicine.requires_prescription ? (
             <Badge tone="warning">Rx</Badge>
           ) : (
-            <span className="text-[10px] font-semibold text-[#4caf50]">OTC</span>
+            <span className="text-[10px] font-semibold text-[#D2E2EC]">OTC</span>
           )}
           <Link
             href={detailHref}
-            className="text-[10px] font-semibold text-[#4caf50] hover:underline sm:text-[11px]"
+            className="text-[10px] font-semibold text-[#D2E2EC] hover:underline sm:text-[11px]"
           >
             Manage →
           </Link>

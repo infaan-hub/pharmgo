@@ -36,8 +36,8 @@ export function PharmacyOnboarding({
   const slides = [
     {
       icon: (
-        <span className="flex h-24 w-24 items-center justify-center rounded-[2rem] bg-primary shadow-[0_18px_40px_rgba(76,175,80,0.45)]">
-          <svg width="52" height="52" viewBox="0 0 24 24" fill="white" aria-hidden="true">
+        <span className="flex h-24 w-24 items-center justify-center rounded-[2rem] bg-primary shadow-[0_18px_40px_rgba(210,226,236,0.45)]">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="#1C1C1E" aria-hidden="true">
             <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />
           </svg>
         </span>

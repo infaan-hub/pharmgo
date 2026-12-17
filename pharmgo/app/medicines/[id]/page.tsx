@@ -470,7 +470,7 @@ export default function MedicineDetailPage() {
                     checked={form.requires_prescription}
                     onChange={(e) => set({ requires_prescription: e.target.checked })}
                     disabled={!canEdit}
-                    className="h-4 w-4 accent-[#4caf50]"
+                    className="h-4 w-4 accent-[#D2E2EC]"
                   />
                   Requires an approved prescription (Rx)
                 </label>
@@ -480,7 +480,7 @@ export default function MedicineDetailPage() {
                     checked={form.is_active}
                     onChange={(e) => set({ is_active: e.target.checked })}
                     disabled={!canEdit}
-                    className="h-4 w-4 accent-[#4caf50]"
+                    className="h-4 w-4 accent-[#D2E2EC]"
                   />
                   Active (visible at POS)
                 </label>

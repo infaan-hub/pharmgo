@@ -48,7 +48,7 @@ function DeltaPill({ change }: { change: number }) {
       className={cn(
         "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold tabular-nums",
         positive
-          ? "bg-[#4caf50]/10 text-[#7ed784]"
+          ? "bg-[#D2E2EC]/10 text-[#D2E2EC]"
           : "bg-[#e53935]/10 text-[#ff8a80]",
       )}
     >
@@ -185,7 +185,7 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
   );
   const healthy = Math.max(0, data.inventory.medicines - data.inventory.low_stock);
   const stockSegments: MiniChartSegment[] = [
-    { label: "Healthy", value: healthy, color: "#4caf50" },
+    { label: "Healthy", value: healthy, color: "#D2E2EC" },
     { label: "Low", value: lowOnly, color: "#f59e0b" },
     { label: "Out", value: data.inventory.out_of_stock, color: "#ef4444" },
   ];

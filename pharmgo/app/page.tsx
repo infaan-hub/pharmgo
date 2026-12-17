@@ -63,8 +63,8 @@ export default function PharmacyPickerPage() {
       <div className="w-full max-w-2xl space-y-6">
         <div className="space-y-3 text-center">
           <span className="inline-flex items-center gap-3 text-foreground">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FCFAEE]">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="#4CAF50" aria-hidden="true" className="h-5 w-auto max-w-[80%]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#D2E2EC]">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="#1C1C1E" aria-hidden="true" className="h-5 w-auto max-w-[80%]">
                 <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />
               </svg>
             </span>
@@ -121,7 +121,7 @@ export default function PharmacyPickerPage() {
                       className="h-12 w-12 shrink-0 rounded-[10px] object-cover"
                     />
                   ) : (
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#FCFAEE] text-primary">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#D2E2EC] text-canvas">
                       <BuildingIcon size={22} />
                     </span>
                   )}

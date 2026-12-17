@@ -497,7 +497,7 @@ export default function NewMedicinePage() {
                 onChange={(e) =>
                   set({ requires_prescription: e.target.checked })
                 }
-                className="h-4 w-4 shrink-0 accent-[#4caf50]"
+                className="h-4 w-4 shrink-0 accent-[#D2E2EC]"
               />
               Requires an approved prescription to sell (Rx)
             </label>

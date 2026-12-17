@@ -2,18 +2,18 @@
 @import "tailwindcss";
 
 @theme {
-  /* PharmGo — Dark Charcoal & #4CAF50 Marketplace Design System.
+  /* PharmGo — Dark Charcoal & Glacier Marketplace Design System.
      Obsidian matte canvas (#1c1c1e), elevated dark slate cards (#2a2a2e),
-     #4CAF50 green brand accent, circular medallions, floating
+     #D2E2EC glacier brand accent, circular medallions, floating
      product pedestals, perforated order tickets, and pill table headers. */
   --color-background: #2a2a2e;
   --color-canvas: #1c1c1e;
   --color-foreground: #f4f4f6;
 
-  --color-primary: #4caf50;
-  --color-primary-hover: #43a047;
-  --color-primary-dark: #43a047;
-  --color-primary-soft: rgba(76, 175, 80, 0.16);
+  --color-primary: #D2E2EC;
+  --color-primary-hover: #BFD4E0;
+  --color-primary-dark: #BFD4E0;
+  --color-primary-soft: rgba(210, 226, 236, 0.16);
 
   --color-muted: #9ca3af;
   --color-muted-foreground: #71717a;
@@ -21,19 +21,19 @@
 
   --color-border: #38383f;
   --color-border-hover: #52525b;
-  --color-ring: #4caf50;
+  --color-ring: #D2E2EC;
 
-  --color-accent: #4caf50;
-  --color-accent-soft: rgba(76, 175, 80, 0.16);
+  --color-accent: #D2E2EC;
+  --color-accent-soft: rgba(210, 226, 236, 0.16);
 
-  --color-success: #4caf50;
-  --color-success-soft: rgba(76, 175, 80, 0.18);
+  --color-success: #D2E2EC;
+  --color-success-soft: rgba(210, 226, 236, 0.18);
 
   --color-danger: #e53935;
   --color-danger-soft: rgba(229, 57, 53, 0.18);
 
-  --color-warning: #4caf50;
-  --color-warning-soft: rgba(76, 175, 80, 0.18);
+  --color-warning: #D2E2EC;
+  --color-warning-soft: rgba(210, 226, 236, 0.18);
 
   --color-surface: #252528;
   --color-surface-subtle: #242429;
@@ -76,8 +76,8 @@ html {
 body {
   @apply bg-canvas text-foreground antialiased;
   background-image:
-    radial-gradient(circle at 92% 92%, rgba(76, 175, 80, 0.16), transparent 45%),
-    radial-gradient(circle at 8% 10%, rgba(76, 175, 80, 0.08), transparent 38%);
+    radial-gradient(circle at 92% 92%, rgba(210, 226, 236, 0.16), transparent 45%),
+    radial-gradient(circle at 8% 10%, rgba(210, 226, 236, 0.08), transparent 38%);
   background-attachment: fixed;
   min-width: 320px;
   min-height: 100dvh;
@@ -103,14 +103,14 @@ body {
     --tw-gradient-to: #222226 var(--tw-gradient-to-position) !important;
   }
   .bg-teal-50 {
-    background-color: rgba(76, 175, 80, 0.16) !important;
+    background-color: rgba(210, 226, 236, 0.16) !important;
   }
   .text-teal-900,
   .text-teal-700 {
-    color: #4caf50 !important;
+    color: #D2E2EC !important;
   }
   .border-teal-300 {
-    border-color: rgba(76, 175, 80, 0.45) !important;
+    border-color: rgba(210, 226, 236, 0.45) !important;
   }
 }
 

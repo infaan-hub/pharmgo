@@ -176,8 +176,8 @@ export function Sidebar({
     >
       <div className="flex h-full flex-col">
         <div className="flex h-20 shrink-0 items-center gap-3 px-5">
-          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FCFAEE]">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="#4CAF50" aria-hidden="true" className="h-6 w-auto max-w-[80%]">
+          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D2E2EC]">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="#1C1C1E" aria-hidden="true" className="h-6 w-auto max-w-[80%]">
               <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />
             </svg>
           </div>
@@ -185,7 +185,7 @@ export function Sidebar({
             <span className="block truncate font-display text-base font-extrabold tracking-tight text-white">
               PharmGo
             </span>
-            <span className="block truncate text-[11px] font-medium text-[#4caf50]">
+            <span className="block truncate text-[11px] font-medium text-[#D2E2EC]">
               {portalSubtitle}
             </span>
           </div>
@@ -221,7 +221,7 @@ export function Sidebar({
                           className={cn(
                             "flex h-9 w-9 items-center justify-center rounded-xl transition-all",
                             active
-                              ? "bg-[#252528] text-[#4caf50] shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
+                              ? "bg-[#252528] text-[#D2E2EC] shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
                               : "text-white/90 group-hover:bg-white/10 group-hover:text-white",
                           )}
                         >
@@ -230,14 +230,14 @@ export function Sidebar({
                           </span>
                         </span>
                         {active ? (
-                          <span className="absolute -right-1 h-2.5 w-2.5 rounded-full bg-[#4caf50] ring-2 ring-[#252528]" />
+                          <span className="absolute -right-1 h-2.5 w-2.5 rounded-full bg-[#D2E2EC] ring-2 ring-[#252528]" />
                         ) : null}
                       </span>
                       <span
                         className={cn(
                           "ml-3.5 flex-1 truncate transition-colors",
                           active
-                            ? "font-semibold text-[#4caf50]"
+                            ? "font-semibold text-[#D2E2EC]"
                             : "text-[#a1a1aa] group-hover:text-white",
                         )}
                       >
@@ -252,7 +252,7 @@ export function Sidebar({
                         <span
                           className={cn(
                             "mr-1 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums",
-                            active ? "bg-[#4caf50] text-white" : "bg-[#38383f] text-white",
+                            active ? "bg-[#D2E2EC] text-canvas" : "bg-[#38383f] text-white",
                           )}
                         >
                           {cartCount}
@@ -303,10 +303,10 @@ export function Sidebar({
                   )}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="group relative flex items-center py-1.5 text-[13px] font-medium text-[#a1a1aa] transition-colors hover:text-[#4caf50]"
+                  className="group relative flex items-center py-1.5 text-[13px] font-medium text-[#a1a1aa] transition-colors hover:text-[#D2E2EC]"
                 >
                   <span className="flex w-[60px] shrink-0 items-center justify-center">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition-all group-hover:bg-white/10 group-hover:text-[#4caf50]">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition-all group-hover:bg-white/10 group-hover:text-[#D2E2EC]">
                       <span className="h-4 w-4 [&>svg]:h-4 [&>svg]:w-4">
                         <ChatIcon size={16} />
                       </span>
@@ -341,7 +341,7 @@ export function Sidebar({
                 <p className="truncate text-[13px] font-semibold text-white">
                   {userName}
                 </p>
-                <p className="truncate text-[11px] text-[#4caf50]">
+                <p className="truncate text-[11px] text-[#D2E2EC]">
                   {roleLabel(role)}
                 </p>
               </div>

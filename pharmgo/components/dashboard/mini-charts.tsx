@@ -18,7 +18,7 @@ function normalise(values: number[]): number[] {
  */
 export function Sparkline({
   values,
-  color = "#4CAF50",
+  color = "#D2E2EC",
   variant = "area",
   label,
   className,
@@ -101,7 +101,7 @@ export function Sparkline({
 /** Compact bar chart for order counts and other discrete series. */
 export function MiniBars({
   values,
-  color = "#4CAF50",
+  color = "#D2E2EC",
   label,
   className,
 }: {

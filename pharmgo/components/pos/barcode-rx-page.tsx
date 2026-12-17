@@ -243,7 +243,7 @@ function RxCapturePanel({
               className={cn(
                 "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors",
                 mode === "camera"
-                  ? "bg-primary text-white shadow-sm"
+                  ? "bg-primary text-canvas shadow-sm"
                   : "text-muted hover:text-foreground",
               )}
             >
@@ -257,7 +257,7 @@ function RxCapturePanel({
               className={cn(
                 "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors",
                 mode === "statement"
-                  ? "bg-primary text-white shadow-sm"
+                  ? "bg-primary text-canvas shadow-sm"
                   : "text-muted hover:text-foreground",
               )}
             >
@@ -372,7 +372,7 @@ function RxCapturePanel({
                   type="checkbox"
                   checked={agreed}
                   onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#4caf50]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#D2E2EC]"
                   disabled={submitting}
                 />
                 <span>

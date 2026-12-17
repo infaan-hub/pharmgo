@@ -6,7 +6,7 @@
  *   - public/icon-192.png  192x192  rounded + transparent corners, maskable
  *   - public/icon-512.png  512x512  rounded + transparent corners, maskable
  *
- * Design mirrors app/icon.svg: primary (#4caf50) tile with a white health "plus".
+ * Design mirrors app/icon.svg: Glacier (#D2E2EC) tile with a dark health "plus".
  * Maskable icons keep the mark inside the center safe zone.
  *
  * Run: npm run icons
@@ -17,8 +17,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const BG = [0x4c, 0xaf, 0x50]; // --color-primary (marketplace green)
-const MARK = [0xff, 0xff, 0xff];
+const BG = [0xd2, 0xe2, 0xec]; // --color-primary (Glacier)
+const MARK = [0x1c, 0x1c, 0x1e];
 
 /* ------------------------------- PNG encoding ------------------------------ */
 

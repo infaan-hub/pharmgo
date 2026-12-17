@@ -23,8 +23,8 @@ function variantStyles(
 ) {
   return cn(
     {
-      primary: "bg-primary text-white shadow-sm hover:bg-primary-hover",
-      default: "bg-primary text-white shadow-sm hover:bg-primary-hover",
+      primary: "bg-primary text-canvas shadow-sm hover:bg-primary-hover",
+      default: "bg-primary text-canvas shadow-sm hover:bg-primary-hover",
       secondary:
         "border border-white/10 bg-[#38383f] text-foreground shadow-sm hover:border-white/20 hover:bg-[#46464f]",
       ghost:

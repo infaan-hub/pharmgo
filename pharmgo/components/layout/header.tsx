@@ -74,7 +74,7 @@ export function Header({
           {role && role !== "viewer" ? (
             <Link
               href={portalHref(role, "/pos")}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4caf50] px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#43a047]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D2E2EC] px-3.5 text-xs font-semibold text-canvas shadow-sm transition-colors hover:bg-[#BFD4E0]"
             >
               <span>Cart / POS</span>
               {cartCount > 0 ? (
@@ -94,9 +94,9 @@ export function Header({
                 <p className="text-xs font-semibold text-white">
                   {user.full_name || user.username}
                 </p>
-                <p className="text-[10px] text-[#4caf50]">{roleLabel(role)}</p>
+                <p className="text-[10px] text-[#D2E2EC]">{roleLabel(role)}</p>
               </div>
-              <div className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-[#4caf50] text-[11px] font-bold text-white">
+              <div className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-[#D2E2EC] text-[11px] font-bold text-canvas">
                 {user.profile_image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img

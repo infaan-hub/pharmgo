@@ -52,7 +52,7 @@ export function QuantityStepper({
         disabled={value <= min}
         onClick={() => onChange(Math.max(min, value - 1))}
         className={cn(
-          "flex items-center justify-center rounded-full bg-primary text-white transition hover:bg-primary-dark disabled:opacity-35",
+          "flex items-center justify-center rounded-full bg-primary text-canvas transition hover:bg-primary-dark disabled:opacity-35",
           btn,
         )}
       >
@@ -67,7 +67,7 @@ export function QuantityStepper({
         disabled={max !== undefined && value >= max}
         onClick={() => onChange(max !== undefined ? Math.min(max, value + 1) : value + 1)}
         className={cn(
-          "flex items-center justify-center rounded-full bg-primary text-white transition hover:bg-primary-dark disabled:opacity-35",
+          "flex items-center justify-center rounded-full bg-primary text-canvas transition hover:bg-primary-dark disabled:opacity-35",
           btn,
         )}
       >

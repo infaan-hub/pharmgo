@@ -7,10 +7,10 @@ export type Tone = "neutral" | "success" | "warning" | "danger" | "primary";
 
 const TONES: Record<Tone, string> = {
   neutral: "border-white/10 bg-[#38383f] text-foreground",
-  success: "border-transparent bg-[#4caf50] text-white shadow-sm",
-  warning: "border-transparent bg-[#4caf50] text-white shadow-sm",
+  success: "border-transparent bg-[#D2E2EC] text-canvas shadow-sm",
+  warning: "border-transparent bg-[#D2E2EC] text-canvas shadow-sm",
   danger: "border-transparent bg-[#e53935] text-white shadow-sm",
-  primary: "border-[#4caf50]/35 bg-[#4caf50]/15 text-[#4caf50]",
+  primary: "border-[#D2E2EC]/35 bg-[#D2E2EC]/15 text-[#D2E2EC]",
 };
 
 export function Badge({
