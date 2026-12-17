@@ -243,10 +243,10 @@ export default function PosPage() {
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-display text-lg font-bold text-white">Popular Medicines</h2>
+                <h2 className="font-display text-lg font-bold text-white">All Medicines</h2>
                 <p className="text-xs text-muted">
                   <span className="font-semibold text-[#D2E2EC]">
-                    {products.length}+
+                    {products.length}
                   </span>{" "}
                   items ready for instant checkout
                 </p>
