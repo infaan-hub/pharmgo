@@ -15,6 +15,7 @@ import { SkeletonText } from "@/components/ui/skeleton";
 import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
 import { PrinterIcon } from "@/components/ui/icons";
 import { formatBusinessDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Paginated, StockMovement } from "@/types/api";
 
 const TYPES = [
@@ -28,6 +29,10 @@ const TYPES = [
   "ADJUSTMENT_IN",
   "ADJUSTMENT_OUT",
 ] as const;
+
+// Compact the ledger cells on phones while keeping the desktop density.
+const headCell = "max-sm:h-9 max-sm:px-2.5";
+const bodyCell = "max-sm:px-2.5 max-sm:py-2";
 
 export default function StockMovementsPage() {
   const [rows, setRows] = React.useState<StockMovement[]>([]);
@@ -99,7 +104,7 @@ export default function StockMovementsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-6">
+    <div className="mx-auto w-full max-w-[1400px] space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Inventory"
         title="Stock movements"
@@ -150,28 +155,33 @@ export default function StockMovementsPage() {
           <EmptyState title="No movements found" subtitle="Stock activity will appear here once sales and adjustments happen." />
         ) : (
           <>
-            <Table>
+            <Table className="max-sm:text-xs">
               <TableHead>
-                <Th>Date</Th><Th>Medicine</Th><Th>Type</Th><Th>Quantity</Th><Th>By</Th><Th>Reference / notes</Th>
+                <Th className={headCell}>Date</Th>
+                <Th className={headCell}>Medicine</Th>
+                <Th className={headCell}>Type</Th>
+                <Th className={headCell}>Quantity</Th>
+                <Th className={headCell}>By</Th>
+                <Th className={headCell}>Reference / notes</Th>
               </TableHead>
               <tbody>
                 {rows.map((m) => (
                   <TableRow key={m.id}>
-                    <Td className="whitespace-nowrap text-muted">
+                    <Td className={cn(bodyCell, "whitespace-nowrap text-muted")}>
                       {formatBusinessDateTime(m.date)}
                     </Td>
-                    <Td>
+                    <Td className={bodyCell}>
                       <span className="font-medium text-foreground">{m.medicine_name ?? "Medicine"}</span>
                       <span className="block text-xs text-faint">{m.medicine_barcode}</span>
                     </Td>
-                    <Td>
+                    <Td className={bodyCell}>
                       <Badge tone={toneFor(m.movement_type)}>
                         {m.movement_type.replace(/_/g, " ")}
                       </Badge>
                     </Td>
-                    <Td className="font-semibold">{m.quantity}</Td>
-                    <Td>{m.performed_by_name ?? "—"}</Td>
-                    <Td className="text-muted">
+                    <Td className={cn(bodyCell, "font-semibold")}>{m.quantity}</Td>
+                    <Td className={bodyCell}>{m.performed_by_name ?? "—"}</Td>
+                    <Td className={cn(bodyCell, "text-muted")}>
                       {[m.reference, m.notes].filter(Boolean).join(" · ") || "—"}
                     </Td>
                   </TableRow>
