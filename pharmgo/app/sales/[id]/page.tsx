@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
+import { formatPackageSummary } from "@/lib/package-quantity";
 import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
 import type { SaleDTO } from "@/types/api";
@@ -110,17 +111,31 @@ export default function SaleDetailPage() {
               <Th>Medicine</Th><Th>Qty</Th><Th>Unit price</Th><Th className="text-right">Total</Th>
             </TableHead>
             <tbody>
-              {sale.items.map((item) => (
+              {sale.items.map((item) => {
+                const packageSummary = formatPackageSummary(
+                  item.quantity,
+                  item.package_size,
+                  item.unit_of_measure,
+                );
+                return (
                 <TableRow key={item.id}>
                   <Td>
                     <span className="font-medium text-foreground">{item.medicine_name ?? "Medicine"}</span>
                     <span className="block text-xs text-faint">{item.barcode}</span>
                   </Td>
-                  <Td>{item.quantity}</Td>
+                  <Td>
+                    {item.quantity}
+                    {packageSummary ? (
+                      <span className="block text-xs font-medium text-primary">
+                        {packageSummary}
+                      </span>
+                    ) : null}
+                  </Td>
                   <Td>{formatMoney(item.price)}</Td>
                   <Td className="text-right font-semibold">{formatMoney(item.total)}</Td>
                 </TableRow>
-              ))}
+                );
+              })}
             </tbody>
           </Table>
           <CardContent className="space-y-1.5 border-t border-white/[0.07] py-4 text-sm">

@@ -12,10 +12,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/lib/format";
+import {
+  formatPackageSummary,
+  formatUnitQuantity,
+} from "@/lib/package-quantity";
 import { useToast } from "@/components/ui/toast";
 
 interface LookupResponse {
-  medicine: { id: string; name: string; unitOfMeasure: string };
+  medicine: {
+    id: string;
+    name: string;
+    unitOfMeasure: string;
+    packageSize?: number | null;
+  };
   packaging: { quantityMultiplier: number; isPrimary: boolean };
 }
 
@@ -44,7 +53,9 @@ export function BarcodeCameraPage() {
       }
       if (
         found &&
-        ["each", "tablet", "capsule"].includes(found.medicine.unitOfMeasure) &&
+        ["each", "tablet", "capsule", "strip"].includes(
+          found.medicine.unitOfMeasure,
+        ) &&
         !found.packaging.isPrimary &&
         found.packaging.quantityMultiplier === 1
       ) {
@@ -146,40 +157,51 @@ export function BarcodeCameraPage() {
                 No scans yet. Point the camera at a unit label.
               </p>
             ) : (
-              [...cart.scans].reverse().map((scan, idx) => (
-                <div
-                  key={`${scan.barcode}-${idx}`}
-                  className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {scan.pending ? "Checking…" : scan.medicineName}
-                    </p>
-                    <p className="truncate text-xs text-faint">
-                      {scan.barcode}
-                      {scan.quantityMultiplier !== 1
-                        ? ` · pack ×${scan.quantityMultiplier}`
-                        : ""}
-                      {scan.requiresPrescription ? " · Rx" : ""}
-                    </p>
-                  </div>
-                  {scan.pending ? (
-                    <Badge tone="warning">Checking</Badge>
-                  ) : (
-                    <span className="text-sm font-semibold text-foreground">
-                      {formatMoney(scan.price)}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${scan.barcode}`}
-                    onClick={() => cart.removeScan(scan.barcode)}
-                    className="rounded-lg px-2 py-1 text-xs font-semibold text-faint hover:bg-danger/10 hover:text-danger"
+              [...cart.scans].reverse().map((scan, idx) => {
+                const packageSummary =
+                  scan.quantityMultiplier !== 1
+                    ? formatPackageSummary(
+                        scan.quantityMultiplier,
+                        scan.packageSize,
+                        scan.unitOfMeasure,
+                      )
+                    : null;
+                return (
+                  <div
+                    key={`${scan.barcode}-${idx}`}
+                    className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2.5"
                   >
-                    Remove
-                  </button>
-                </div>
-              ))
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {scan.pending ? "Checking…" : scan.medicineName}
+                      </p>
+                      <p className="truncate text-xs text-faint">
+                        {scan.barcode}
+                        {scan.quantityMultiplier !== 1
+                          ? ` · ${formatUnitQuantity(scan.quantityMultiplier, scan.unitOfMeasure)}`
+                          : ""}
+                        {packageSummary ? ` · ${packageSummary}` : ""}
+                        {scan.requiresPrescription ? " · Rx" : ""}
+                      </p>
+                    </div>
+                    {scan.pending ? (
+                      <Badge tone="warning">Checking</Badge>
+                    ) : (
+                      <span className="text-sm font-semibold text-foreground">
+                        {formatMoney(scan.price)}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${scan.barcode}`}
+                      onClick={() => cart.removeScan(scan.barcode)}
+                      className="rounded-lg px-2 py-1 text-xs font-semibold text-faint hover:bg-danger/10 hover:text-danger"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })
             )}
           </CardContent>
         </Card>

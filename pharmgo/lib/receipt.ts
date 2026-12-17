@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/format";
+import { formatPackageSummary } from "@/lib/package-quantity";
 import { BUSINESS_TIME_ZONE } from "@/lib/timezone";
 
 export interface ReceiptItem {
@@ -7,6 +8,8 @@ export interface ReceiptItem {
   price: number;
   quantity: number;
   lineTotal: number;
+  unitOfMeasure?: string | null;
+  packageSize?: number | null;
 }
 
 export interface ReceiptInput {
@@ -49,6 +52,12 @@ export function generateReceipt(input: ReceiptInput): string {
   lines.push("----------------------------------------");
   for (const item of input.items) {
     lines.push(`${item.productName} x${item.quantity}`);
+    const packageSummary = formatPackageSummary(
+      item.quantity,
+      item.packageSize,
+      item.unitOfMeasure,
+    );
+    if (packageSummary) lines.push(`  = ${packageSummary}`);
     lines.push(
       `  ${formatMoney(item.price)} x ${item.quantity} = ${formatMoney(item.lineTotal)}`,
     );

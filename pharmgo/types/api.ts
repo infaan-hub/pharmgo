@@ -100,6 +100,8 @@ export interface SaleItemDTO {
   quantity: number;
   price: string;
   total: string;
+  unit_of_measure: string | null;
+  package_size: number | null;
 }
 
 export interface SaleDTO {

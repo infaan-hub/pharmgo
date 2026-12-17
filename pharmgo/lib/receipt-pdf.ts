@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
+import { formatPackageSummary } from "@/lib/package-quantity";
 import type { SaleDTO } from "@/types/api";
 
 const MM_TO_PT = 72 / 25.4;
@@ -48,6 +49,14 @@ export async function createReceiptPdf(sale: SaleDTO): Promise<Blob> {
 
   for (const item of sale.items) {
     entries.push(...wrap(item.medicine_name ?? "Medicine").map((text) => ({ text })));
+    const packageSummary = formatPackageSummary(
+      item.quantity,
+      item.package_size,
+      item.unit_of_measure,
+    );
+    if (packageSummary) {
+      entries.push(...wrap(`  = ${packageSummary}`).map((text) => ({ text })));
+    }
     entries.push({
       text: `  ${item.quantity} x ${formatMoney(item.price)} = ${formatMoney(item.total)}`,
     });

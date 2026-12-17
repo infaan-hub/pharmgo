@@ -64,7 +64,13 @@ function saleDTO(sale: {
     quantity: number;
     price: Prisma.Decimal;
     total: Prisma.Decimal;
-    medicine?: { name: string; barcode: string; pharmacyId: bigint | null } | null;
+    medicine?: {
+      name: string;
+      barcode: string;
+      pharmacyId: bigint | null;
+      unitOfMeasure?: string | null;
+      packageSize?: number | null;
+    } | null;
   }>;
 }) {
   return {
@@ -98,6 +104,8 @@ function saleDTO(sale: {
       quantity: i.quantity,
       price: String(i.price),
       total: String(i.total),
+      unit_of_measure: i.medicine?.unitOfMeasure ?? null,
+      package_size: i.medicine?.packageSize ?? null,
     })),
   };
 }
@@ -153,7 +161,13 @@ export async function listSales(
         items: {
           include: {
             medicine: {
-              select: { name: true, barcode: true, pharmacyId: true },
+              select: {
+                name: true,
+                barcode: true,
+                pharmacyId: true,
+                unitOfMeasure: true,
+                packageSize: true,
+              },
             },
           },
         },
@@ -180,7 +194,15 @@ async function loadAccessibleSale(user: CurrentUser, saleId: bigint) {
       user: { select: { fullName: true, username: true, pharmacyId: true } },
       items: {
         include: {
-          medicine: { select: { name: true, barcode: true, pharmacyId: true } },
+          medicine: {
+            select: {
+              name: true,
+              barcode: true,
+              pharmacyId: true,
+              unitOfMeasure: true,
+              packageSize: true,
+            },
+          },
         },
         orderBy: { id: "asc" },
       },
@@ -236,7 +258,17 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
         where: { idempotencyKey },
         include: {
           items: {
-            include: { medicine: { select: { name: true, barcode: true, pharmacyId: true } } },
+            include: {
+              medicine: {
+                select: {
+                  name: true,
+                  barcode: true,
+                  pharmacyId: true,
+                  unitOfMeasure: true,
+                  packageSize: true,
+                },
+              },
+            },
           },
         },
       })
@@ -255,6 +287,8 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
             price: Number(i.price),
             quantity: i.quantity,
             lineTotal: Number(i.total),
+            unitOfMeasure: i.medicine.unitOfMeasure,
+            packageSize: i.medicine.packageSize,
           })),
           subtotal: Number(existing.totalAmount),
           discount: Number(existing.discount),
@@ -317,6 +351,8 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
       quantity: number;
       price: Prisma.Decimal;
       total: Prisma.Decimal;
+      unitOfMeasure: string | null;
+      packageSize: number | null;
     }> = [];
     let scannedLines: ResolvedScannedBarcode[] = [];
 
@@ -352,6 +388,8 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
           quantity: scan.quantityMultiplier,
           price: scan.unitPrice,
           total: scan.unitPrice.times(scan.quantityMultiplier),
+          unitOfMeasure: null,
+          packageSize: null,
         });
       }
     } else {
@@ -381,8 +419,16 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
         price: true,
         pharmacyId: true,
         requiresPrescription: true,
+        unitOfMeasure: true,
+        packageSize: true,
       },
     });
+
+    for (const line of lines) {
+      const medicine = medicines.find((m) => m.id === line.medicineId);
+      line.unitOfMeasure = medicine?.unitOfMeasure ?? null;
+      line.packageSize = medicine?.packageSize ?? null;
+    }
 
     for (const [pidStr, qty] of requestedQuantities.entries()) {
       const medicine = medicines.find((p) => p.id === BigInt(pidStr));
@@ -455,6 +501,8 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
           quantity,
           price,
           total: price.times(quantity),
+          unitOfMeasure: medicine.unitOfMeasure,
+          packageSize: medicine.packageSize,
         });
       }
     }
@@ -614,6 +662,8 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
       price: Number(line.price),
       quantity: line.quantity,
       lineTotal: Number(line.total),
+      unitOfMeasure: line.unitOfMeasure,
+      packageSize: line.packageSize,
     })),
     subtotal: saleSubtotal,
     discount: saleDiscount,
@@ -637,7 +687,15 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
       user: { select: { fullName: true, username: true, pharmacyId: true } },
       items: {
         include: {
-          medicine: { select: { name: true, barcode: true, pharmacyId: true } },
+          medicine: {
+            select: {
+              name: true,
+              barcode: true,
+              pharmacyId: true,
+              unitOfMeasure: true,
+              packageSize: true,
+            },
+          },
         },
       },
     },

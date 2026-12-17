@@ -18,6 +18,9 @@ export interface MarketPosScan {
   unitPrice: number;
   quantityMultiplier: number;
   unitId: string | null;
+  /** Package-count display metadata captured from lookup. */
+  unitOfMeasure?: string | null;
+  packageSize?: number | null;
   batchNo?: string | null;
   expiryDate?: string | null;
   requiresPrescription?: boolean;
@@ -40,6 +43,8 @@ export interface MarketPosGroup {
   unitPrice: number;
   quantityMultiplier: number;
   quantity: number;
+  unitOfMeasure: string | null;
+  packageSize: number | null;
   total: number;
   scans: MarketPosScan[];
 }
@@ -74,6 +79,7 @@ interface BarcodeLookupResponse {
     id: string;
     name: string;
     unitOfMeasure: string;
+    packageSize?: number | null;
     unitPrice: string;
     price: string;
     isActive: boolean;
@@ -361,6 +367,8 @@ export function useMarketPosCart() {
                   unitPrice,
                   quantityMultiplier: multiplier,
                   unitId: found.packaging.unitId,
+                  unitOfMeasure: found.medicine.unitOfMeasure,
+                  packageSize: found.medicine.packageSize ?? null,
                   batchNo: found.batchNo,
                   expiryDate: found.expiryDate,
                   requiresPrescription: found.medicine.requiresPrescription,
@@ -431,6 +439,8 @@ export function useMarketPosCart() {
         unitPrice: scan.unitPrice,
         quantityMultiplier: scan.quantityMultiplier,
         quantity: 0,
+        unitOfMeasure: scan.unitOfMeasure ?? null,
+        packageSize: scan.packageSize ?? null,
         total: 0,
         scans: [],
       };

@@ -35,7 +35,15 @@ async function handleGET(
       where: { id: saleId },
       include: {
         items: {
-          include: { medicine: { select: { name: true } } },
+          include: {
+            medicine: {
+              select: {
+                name: true,
+                unitOfMeasure: true,
+                packageSize: true,
+              },
+            },
+          },
         },
       },
     });
@@ -51,6 +59,8 @@ async function handleGET(
             price: Number(i.price),
             quantity: i.quantity,
             lineTotal: Number(i.total),
+            unitOfMeasure: i.medicine.unitOfMeasure,
+            packageSize: i.medicine.packageSize,
           })),
           subtotal: Number(saleFull.totalAmount),
           discount: Number(saleFull.discount),

@@ -13,6 +13,10 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CheckIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
+import {
+  formatPackageSummary,
+  formatUnitQuantity,
+} from "@/lib/package-quantity";
 import { useToast } from "@/components/ui/toast";
 import { errorMessage } from "@/lib/api";
 
@@ -89,43 +93,61 @@ export function BarcodeCartPage() {
               subtitle={`${cart.settled.length} settled${cart.pendingCount ? ` · ${cart.pendingCount} checking…` : ""}`}
             />
             <CardContent className="space-y-2 py-3">
-              {cart.groups.map((group) => (
-                <div key={`${group.medicineId}:${group.quantityMultiplier}`} className="rounded-xl bg-white/[0.03] px-4 py-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="min-w-0 truncate font-medium text-foreground">
-                      {group.medicineName}
-                    </p>
-                    <span className="font-semibold text-foreground">
-                      {formatMoney(group.total)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-faint">
-                    {group.quantity} unit(s) · {formatMoney(group.unitPrice)} each
-                    {group.quantityMultiplier !== 1 ? ` · pack ×${group.quantityMultiplier}` : ""}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {group.scans.map((s) => (
-                      <span
-                        key={s.barcode}
-                        className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] py-1 pl-2.5 pr-1 text-[11px] text-muted"
-                      >
-                        {s.barcode}
-                        <button
-                          type="button"
-                          aria-label={`Remove ${s.barcode}`}
-                          onClick={() => cart.removeScan(s.barcode)}
-                          className="rounded-full px-1.5 text-faint hover:text-danger"
-                        >
-                          ×
-                        </button>
+              {cart.groups.map((group) => {
+                const unitLabel = formatUnitQuantity(
+                  group.quantity,
+                  group.unitOfMeasure,
+                );
+                const packageSummary = formatPackageSummary(
+                  group.quantity,
+                  group.packageSize,
+                  group.unitOfMeasure,
+                );
+                return (
+                  <div
+                    key={`${group.medicineId}:${group.quantityMultiplier}`}
+                    className="rounded-xl bg-white/[0.03] px-4 py-3"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="min-w-0 truncate font-medium text-foreground">
+                        {group.medicineName}
+                      </p>
+                      <span className="font-semibold text-foreground">
+                        {formatMoney(group.total)}
                       </span>
-                    ))}
-                    {group.scans.some((s) => s.requiresPrescription) ? (
-                      <Badge tone="warning">Rx — prescription required</Badge>
+                    </div>
+                    <p className="mt-0.5 text-xs text-faint">
+                      {unitLabel} · {formatMoney(group.unitPrice)} each
+                    </p>
+                    {packageSummary ? (
+                      <p className="mt-1.5 inline-flex items-center rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                        {packageSummary}
+                      </p>
                     ) : null}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {group.scans.map((s) => (
+                        <span
+                          key={s.barcode}
+                          className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] py-1 pl-2.5 pr-1 text-[11px] text-muted"
+                        >
+                          {s.barcode}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${s.barcode}`}
+                            onClick={() => cart.removeScan(s.barcode)}
+                            className="rounded-full px-1.5 text-faint hover:text-danger"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      {group.scans.some((s) => s.requiresPrescription) ? (
+                        <Badge tone="warning">Rx — prescription required</Badge>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
               {cart.pendingCount > 0 ? (
                 <p className="text-xs text-warning">
                   {cart.pendingCount} scan(s) still checking — checkout waits for them.

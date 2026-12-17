@@ -15,6 +15,7 @@ import {
   XIcon,
 } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
+import { formatPackageSummary } from "@/lib/package-quantity";
 import { createReceiptPdf } from "@/lib/receipt-pdf";
 import { saveBlob } from "@/lib/download";
 import { useToast } from "@/components/ui/toast";
@@ -273,24 +274,36 @@ export function ReceiptPrinter({
                 <div className="my-3.5 border-t border-dashed border-neutral-300" />
 
                 <ul className="space-y-2">
-                  {sale.items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-start justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium leading-snug text-neutral-900">
-                          {item.medicine_name ?? "Medicine"}
-                        </p>
-                        <p className="text-[10px] text-neutral-500">
-                          {item.quantity} × {formatMoney(item.price)}
-                        </p>
-                      </div>
-                      <span className="shrink-0 font-medium tabular-nums text-neutral-900">
-                        {formatMoney(item.total)}
-                      </span>
-                    </li>
-                  ))}
+                  {sale.items.map((item) => {
+                    const packageSummary = formatPackageSummary(
+                      item.quantity,
+                      item.package_size,
+                      item.unit_of_measure,
+                    );
+                    return (
+                      <li
+                        key={item.id}
+                        className="flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium leading-snug text-neutral-900">
+                            {item.medicine_name ?? "Medicine"}
+                          </p>
+                          {packageSummary ? (
+                            <p className="text-[10px] font-medium text-neutral-700">
+                              = {packageSummary}
+                            </p>
+                          ) : null}
+                          <p className="text-[10px] text-neutral-500">
+                            {item.quantity} × {formatMoney(item.price)}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-medium tabular-nums text-neutral-900">
+                          {formatMoney(item.total)}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
 
                 <div className="my-3.5 border-t border-dashed border-neutral-300" />
@@ -375,10 +388,14 @@ function defaultReceiptText(sale: SaleDTO): string {
     "PHARM PLATFORM PHARMACY",
     `Receipt #${sale.id}${sale.control_number ? ` · Control ${sale.control_number}` : ""}`,
     "----------------------------------------",
-    ...sale.items.map(
-      (item) =>
-        `${item.medicine_name ?? "Medicine"} x${item.quantity} — ${formatMoney(item.total)}`,
-    ),
+    ...sale.items.map((item) => {
+      const packageSummary = formatPackageSummary(
+        item.quantity,
+        item.package_size,
+        item.unit_of_measure,
+      );
+      return `${item.medicine_name ?? "Medicine"} x${item.quantity}${packageSummary ? ` = ${packageSummary}` : ""} — ${formatMoney(item.total)}`;
+    }),
     "----------------------------------------",
     `TOTAL: ${formatMoney(sale.grand_total)}`,
     `Payment: ${sale.payment_method}${sale.payment_status ? ` (${sale.payment_status})` : ""}`,
