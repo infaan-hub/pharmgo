@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { DownloadIcon, XIcon, CheckIcon } from "@/components/ui/icons";
 
@@ -97,11 +98,14 @@ export function DownloadAppButton({ rail = false }: { rail?: boolean }) {
           >
             <div className="mb-1 flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="white" aria-hidden="true">
-                    <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />
-                  </svg>
-                </div>
+                <Image
+                  src="/icon-192.png"
+                  alt=""
+                  aria-hidden="true"
+                  width={48}
+                  height={48}
+                  className="rounded-2xl"
+                />
                 <div>
                   <p className="font-display text-lg font-semibold text-foreground">
                     PharmGo App

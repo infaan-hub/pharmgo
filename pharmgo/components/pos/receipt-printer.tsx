@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useAuth } from "@/components/auth/auth-provider";
 import { portalHref } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
@@ -139,12 +140,13 @@ export function ReceiptPrinter({
         <div className="receipt-machine relative w-full overflow-hidden rounded-3xl border border-white/[0.08] px-3 pt-3 pb-4 print:hidden">
           <div className="flex h-10 items-center justify-between gap-3 px-1">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-primary text-canvas">
-                <PlusIcon size={14} />
-              </span>
-              <p className="truncate text-sm font-semibold text-white">
-                PharmGo POS
-              </p>
+              <Image
+                src="/pharm-platform-logo.png"
+                alt="Pharm Platform"
+                width={978}
+                height={329}
+                className="h-7 w-auto max-w-[130px] object-contain object-left"
+              />
             </div>
             <Link
               href={portalHref(user?.role, "/pos")}
@@ -253,9 +255,13 @@ export function ReceiptPrinter({
                 style={{ clipPath: receiptClipPath }}
               >
                 <header className="text-center">
-                  <h2 className="text-[13px] font-semibold tracking-[0.08em] text-neutral-900">
-                    PHARMGO PHARMACY
-                  </h2>
+                  <Image
+                    src="/pharm-platform-logo.png"
+                    alt="Pharm Platform"
+                    width={978}
+                    height={329}
+                    className="mx-auto h-10 w-auto max-w-[190px] object-contain"
+                  />
                   <div className="mt-2 space-y-0.5 text-[10px] text-neutral-500">
                     <p>
                       Receipt #{sale.id}
@@ -372,7 +378,7 @@ export function ReceiptPrinter({
 
 function defaultReceiptText(sale: SaleDTO): string {
   const lines = [
-    "PHARMGO PHARMACY",
+    "PHARM PLATFORM PHARMACY",
     `Receipt #${sale.id}${sale.control_number ? ` · Control ${sale.control_number}` : ""}`,
     "----------------------------------------",
     ...sale.items.map(

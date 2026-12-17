@@ -4,6 +4,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BuildingIcon, ArrowRightIcon, SearchIcon } from "@/components/ui/icons";
@@ -62,16 +63,14 @@ export default function PharmacyPickerPage() {
     <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
       <div className="w-full max-w-2xl space-y-6">
         <div className="space-y-3 text-center">
-          <span className="inline-flex items-center gap-3 text-foreground">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#D2E2EC]">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="#1C1C1E" aria-hidden="true" className="h-5 w-auto max-w-[80%]">
-                <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />
-              </svg>
-            </span>
-            <span className="font-display text-lg font-extrabold tracking-tight text-white">
-              PharmGo
-            </span>
-          </span>
+          <Image
+            src="/pharm-platform-logo.png"
+            alt="Pharm Platform"
+            width={978}
+            height={329}
+            priority
+            className="mx-auto h-16 w-auto max-w-full object-contain"
+          />
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">
               Choose your pharmacy

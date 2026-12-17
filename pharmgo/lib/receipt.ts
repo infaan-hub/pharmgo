@@ -37,7 +37,7 @@ export function generateReceipt(input: ReceiptInput): string {
   }).format(input.createdAt);
 
   const lines: string[] = [];
-  lines.push("PHARMGO PHARMACY");
+  lines.push("PHARM PLATFORM PHARMACY");
   if (input.pharmacyName) lines.push(input.pharmacyName);
   lines.push("Trusted Medicine, Delivered with Care");
   lines.push("----------------------------------------");
@@ -64,6 +64,6 @@ export function generateReceipt(input: ReceiptInput): string {
   );
   lines.push("----------------------------------------");
   lines.push("Thank you — get well soon.");
-  lines.push("PharmGo Pharmacy");
+  lines.push("Pharm Platform Pharmacy");
   return lines.join("\n");
 }

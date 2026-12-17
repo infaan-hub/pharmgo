@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useNotifications } from "@/components/notifications/notifications-provider";
@@ -176,15 +177,15 @@ export function Sidebar({
     >
       <div className="flex h-full flex-col">
         <div className="flex h-20 shrink-0 items-center gap-3 px-5">
-          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D2E2EC]">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="#1C1C1E" aria-hidden="true" className="h-6 w-auto max-w-[80%]">
-              <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z" />
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <span className="block truncate font-display text-base font-extrabold tracking-tight text-white">
-              PharmGo
-            </span>
+          <div className="min-w-0 flex-1">
+            <Image
+              src="/pharm-platform-logo.png"
+              alt="Pharm Platform"
+              width={978}
+              height={329}
+              priority
+              className="h-10 w-auto max-w-[175px] object-contain object-left"
+            />
             <span className="block truncate text-[11px] font-medium text-[#D2E2EC]">
               {portalSubtitle}
             </span>
