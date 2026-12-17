@@ -147,6 +147,44 @@ describe("opening stock for non-piece medicine units", () => {
       });
       expect(mocks.createBarcodes.mock.calls[0]?.[0].data).toHaveLength(2);
       expect(mocks.generateUnitBarcodes).toHaveBeenNthCalledWith(2, 2, tx);
+      const created = mocks.createMedicine.mock.calls[0]?.[0].data;
+      expect(Number(created.price)).toBe(250);
+      expect(Number(created.costPrice)).toBe(150);
+    },
+  );
+
+  it.each(["each", "tablet", "capsule"])(
+    "keeps per-unit selling price and splits package cost for packaged %s stock",
+    async (unit) => {
+      const expiryDate = "2035-01-01T00:00:00.000Z";
+      const response = await POST(
+        new NextRequest("https://example.test/api/medicines", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "Packaged units",
+            unit_of_measure: unit,
+            total_packages: 2,
+            package_size: 10,
+            price_per_piece: 200,
+            price: 2000,
+            package_price: 2000,
+            cost_price: 1400,
+            batch_no: "PACK-01",
+            expiry_date: expiryDate,
+          }),
+        }),
+      );
+
+      expect(response.status).toBe(201);
+      const created = mocks.createMedicine.mock.calls[0]?.[0].data;
+      expect(created.quantity).toBe(20);
+      expect(created.unitOfMeasure).toBe(unit);
+      expect(Number(created.price)).toBe(200);
+      expect(Number(created.costPrice)).toBe(140);
+      expect(created.packageSize).toBe(10);
+      expect(Number(created.packagePrice)).toBe(2000);
+      expect(Number(created.packageCost)).toBe(1400);
     },
   );
 
