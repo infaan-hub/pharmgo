@@ -356,7 +356,19 @@ export async function listAllBarcodes(pharmacyId?: bigint) {
       barcodeLabelSize: true,
       price: true,
       quantity: true,
+      batchNo: true,
+      expiryDate: true,
       category: { select: { id: true, name: true } },
+      pharmacy: {
+        select: {
+          id: true,
+          name: true,
+          location: true,
+          imageName: true,
+          imageContentType: true,
+          updatedAt: true,
+        },
+      },
       barcodes: {
         where: { soldAt: null },
         select: barcodeSelect,
@@ -366,26 +378,48 @@ export async function listAllBarcodes(pharmacyId?: bigint) {
     orderBy: { name: "asc" },
   });
 
-  return medicines.map((m) => ({
-    id: m.id.toString(),
-    name: m.name,
-    barcode: m.barcode,
-    barcodeLabelSize: m.barcodeLabelSize,
-    price: String(m.price),
-    stock: m.quantity,
-    category: m.category
-      ? { id: m.category.id.toString(), name: m.category.name }
-      : null,
-    barcodes: m.barcodes.map((b) => ({
-      id: b.id,
-      barcode: b.barcode,
-      unitId: b.unitId,
-      quantityMultiplier: Number(b.quantityMultiplier),
-      isPrimary: b.isPrimary,
-      batchNo: b.batchNo,
-      expiryDate: b.expiryDate?.toISOString() ?? null,
-    })),
-  }));
+  return medicines.map((m) => {
+    const earliestUnsoldExpiry =
+      m.barcodes.find((b) => b.expiryDate)?.expiryDate ?? null;
+    const expiryDate = m.expiryDate ?? earliestUnsoldExpiry;
+    const hasPharmacyImage = Boolean(
+      m.pharmacy &&
+        (m.pharmacy.imageName || m.pharmacy.imageContentType),
+    );
+
+    return {
+      id: m.id.toString(),
+      name: m.name,
+      barcode: m.barcode,
+      barcodeLabelSize: m.barcodeLabelSize,
+      price: String(m.price),
+      stock: m.quantity,
+      batchNo: m.batchNo,
+      expiryDate: expiryDate?.toISOString() ?? null,
+      category: m.category
+        ? { id: m.category.id.toString(), name: m.category.name }
+        : null,
+      pharmacy: m.pharmacy
+        ? {
+            id: m.pharmacy.id.toString(),
+            name: m.pharmacy.name,
+            location: m.pharmacy.location,
+            imageUrl: hasPharmacyImage
+              ? `/api/pharmacies/${m.pharmacy.id.toString()}/image?v=${m.pharmacy.updatedAt.getTime()}`
+              : null,
+          }
+        : null,
+      barcodes: m.barcodes.map((b) => ({
+        id: b.id,
+        barcode: b.barcode,
+        unitId: b.unitId,
+        quantityMultiplier: Number(b.quantityMultiplier),
+        isPrimary: b.isPrimary,
+        batchNo: b.batchNo,
+        expiryDate: b.expiryDate?.toISOString() ?? null,
+      })),
+    };
+  });
 }
 
 export interface CreateMedicineBarcodeInput {

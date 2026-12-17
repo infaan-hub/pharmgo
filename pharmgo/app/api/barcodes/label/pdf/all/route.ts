@@ -9,8 +9,10 @@ import { prisma } from "@/lib/db";
 import { resolvePharmacyScope } from "@/lib/pharmacy-access";
 import {
   barcodeLabelPdfResponse,
+  labelLogoFromImage,
   renderBarcodeLabelPdf,
   type LabelItem,
+  type LabelLogo,
 } from "@/lib/barcode-label-pdf";
 import { withRls } from "@/lib/rls";
 
@@ -53,7 +55,15 @@ async function handlePOST(request: NextRequest) {
         barcode: true,
         price: true,
         barcodeLabelSize: true,
-        pharmacy: { select: { name: true } },
+        batchNo: true,
+        expiryDate: true,
+        pharmacy: {
+          select: {
+            id: true,
+            name: true,
+            location: true,
+          },
+        },
         barcodes: {
           where: { soldAt: null },
           select: {
@@ -61,7 +71,7 @@ async function handlePOST(request: NextRequest) {
             batchNo: true,
             expiryDate: true,
           },
-          orderBy: { createdAt: "asc" },
+          orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
           take: 200,
         },
       },
@@ -69,23 +79,62 @@ async function handlePOST(request: NextRequest) {
       take: 500,
     });
 
+    // Load each pharmacy's logo bytes once instead of per medicine.
+    const pharmacyIds = Array.from(
+      new Set(
+        medicines
+          .map((m) => m.pharmacy?.id)
+          .filter((id): id is bigint => typeof id === "bigint"),
+      ),
+    );
+    const logos = new Map<string, LabelLogo | null>();
+    if (pharmacyIds.length > 0) {
+      const pharmacies = await prisma.pharmacy.findMany({
+        where: { id: { in: pharmacyIds } },
+        select: { id: true, imageData: true },
+      });
+      for (const pharmacy of pharmacies) {
+        logos.set(
+          pharmacy.id.toString(),
+          labelLogoFromImage(pharmacy.imageData),
+        );
+      }
+    }
+
     const items: LabelItem[] = [];
     for (const m of medicines) {
+      const pharmacyKey = m.pharmacy?.id.toString() ?? null;
+      const pharmacyFields = {
+        pharmacyId: pharmacyKey,
+        pharmacyName: m.pharmacy?.name ?? null,
+        pharmacyLocation: m.pharmacy?.location ?? null,
+        pharmacyLogo: pharmacyKey ? logos.get(pharmacyKey) ?? null : null,
+      };
+      const earliestUnsoldExpiry =
+        m.barcodes.find((b) => b.expiryDate)?.expiryDate ?? null;
+      const medicineExpiry = (m.expiryDate ?? earliestUnsoldExpiry)
+        ?.toISOString()
+        .slice(0, 10) ?? null;
       items.push({
         barcode: m.barcode,
-        name: m.pharmacy?.name ? `${m.pharmacy.name} — ${m.name}` : m.name,
+        name: m.name,
         price: String(m.price),
         size: m.barcodeLabelSize,
+        batchNo: m.batchNo,
+        expiryDate: medicineExpiry,
+        ...pharmacyFields,
       });
       for (const b of m.barcodes) {
         if (b.barcode === m.barcode) continue;
         items.push({
           barcode: b.barcode,
-          name: m.pharmacy?.name ? `${m.pharmacy.name} — ${m.name}` : m.name,
+          name: m.name,
           price: String(m.price),
           size: m.barcodeLabelSize,
-          batchNo: b.batchNo,
-          expiryDate: b.expiryDate?.toISOString().slice(0, 10) ?? null,
+          batchNo: b.batchNo ?? m.batchNo,
+          expiryDate:
+            b.expiryDate?.toISOString().slice(0, 10) ?? medicineExpiry,
+          ...pharmacyFields,
         });
         if (items.length >= MAX_LABELS) break;
       }

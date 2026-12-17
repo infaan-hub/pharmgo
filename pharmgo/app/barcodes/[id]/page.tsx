@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarcodeIcon, CheckIcon, CopyIcon, DownloadIcon } from "@/components/ui/icons";
+import { PharmacyLogoBadge } from "@/components/barcode-label";
 import { formatMoney } from "@/lib/format";
 import { downloadAuthorizedFile, saveBlob } from "@/lib/download";
 import { useToast } from "@/components/ui/toast";
@@ -31,6 +32,13 @@ interface StudioBarcode {
   expiryDate: string | null;
 }
 
+interface StudioPharmacy {
+  id: string;
+  name: string;
+  location: string;
+  imageUrl: string | null;
+}
+
 interface StudioMedicine {
   id: string;
   name: string;
@@ -38,7 +46,10 @@ interface StudioMedicine {
   barcodeLabelSize?: string;
   price: string;
   stock: number;
+  batchNo?: string | null;
+  expiryDate?: string | null;
   category: { id: string; name: string } | null;
+  pharmacy?: StudioPharmacy | null;
   barcodes: StudioBarcode[];
 }
 
@@ -169,8 +180,11 @@ export default function MedicineBarcodesPage() {
         price: medicine.price,
       });
       if (medicine.barcodeLabelSize) qs.set("size", medicine.barcodeLabelSize);
-      if (label.batchNo) qs.set("batch_no", label.batchNo);
-      if (label.expiryDate) qs.set("expiry_date", label.expiryDate.slice(0, 10));
+      if (medicine.pharmacy?.id) qs.set("pharmacy_id", medicine.pharmacy.id);
+      const batchNo = label.batchNo ?? medicine.batchNo;
+      if (batchNo) qs.set("batch_no", batchNo);
+      const expiryDate = label.expiryDate ?? medicine.expiryDate;
+      if (expiryDate) qs.set("expiry_date", expiryDate.slice(0, 10));
       const { blob, filename } = await downloadAuthorizedFile(
         `/api/barcodes/label/?${qs.toString()}`,
       );
@@ -253,7 +267,26 @@ export default function MedicineBarcodesPage() {
           </CardContent>
         </Card>
       ) : (
-        <Card>
+        <>
+          {medicine.pharmacy ? (
+            <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-border bg-surface-subtle px-3 py-2">
+              <PharmacyLogoBadge
+                imageUrl={medicine.pharmacy.imageUrl}
+                alt={medicine.pharmacy.name}
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {medicine.pharmacy.name}
+                </p>
+                {medicine.pharmacy.location ? (
+                  <p className="truncate text-[11px] text-muted">
+                    {medicine.pharmacy.location}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          <Card>
           <CardHeader
             title={`${rows.length} available piece label(s)`}
             subtitle={`${formatMoney(medicine.price)} per unit | ${medicine.category?.name ?? "General"}`}
@@ -319,6 +352,7 @@ export default function MedicineBarcodesPage() {
             )}
           </CardContent>
         </Card>
+        </>
       )}
     </div>
   );
