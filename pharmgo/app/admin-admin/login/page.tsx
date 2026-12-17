@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { LoginForm } from "@/components/auth/login-form";
 import { BrandLogo } from "@/components/ui/brand-logo";
+import { Button } from "@/components/ui/button";
 
 export default function AdminLoginPage() {
   return (
@@ -27,6 +29,12 @@ export default function AdminLoginPage() {
         <div className="rounded-[22px] border border-border bg-[#2a2a2e] p-6 shadow-card">
           <LoginForm adminOnly />
         </div>
+
+        <Link href="/" className="block">
+          <Button variant="secondary" className="w-full">
+            Choose pharmacy
+          </Button>
+        </Link>
 
         <p className="text-center text-xs text-muted">
           Pharmacy managers and dispensers use their own pharmacy sign-in page.
