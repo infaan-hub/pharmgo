@@ -251,7 +251,7 @@ export default function BarcodesPage() {
               <div
                 key={m.id}
                 className={cn(
-                  "group relative flex flex-col rounded-2xl border bg-gradient-to-br from-[#DCE9F1] via-[#CBDDE8] to-[#B6CDDB] p-2.5 text-[#10262E] shadow-[0_6px_20px_-12px_rgba(0,0,0,0.65)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-14px_rgba(0,0,0,0.75)] sm:p-3",
+                  "group relative flex flex-col rounded-2xl border bg-gradient-to-br from-[#DCE9F1] via-[#CBDDE8] to-[#B6CDDB] p-1.5 shadow-[0_6px_20px_-12px_rgba(0,0,0,0.65)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-14px_rgba(0,0,0,0.75)] sm:p-2",
                   isSelected
                     ? "border-[#2B5563] ring-2 ring-[#2B5563]/25"
                     : "border-[#93AEBC] hover:border-[#2B5563]/60",
@@ -262,7 +262,7 @@ export default function BarcodesPage() {
                   aria-label={`Open ${m.name} label`}
                   className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2B5563]/60"
                 />
-                <label className="absolute right-1.5 top-1.5 z-20 cursor-pointer p-1 sm:right-2 sm:top-2">
+                <label className="absolute right-2 top-2 z-20 cursor-pointer p-1 sm:right-2.5 sm:top-2.5">
                   <span className="sr-only">Select {m.name} for printing</span>
                   <input
                     type="checkbox"
@@ -272,104 +272,104 @@ export default function BarcodesPage() {
                   />
                 </label>
 
-                {/* Pharmacy identity: circular logo badge + name/location. */}
-                <div className="pointer-events-none relative z-10 flex min-w-0 items-center gap-2 pr-6">
-                  <PharmacyLogoBadge
-                    imageUrl={m.pharmacy?.imageUrl}
-                    alt={m.pharmacy?.name ?? "Pharmacy logo"}
-                    className="h-8 w-8"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-bold leading-tight tracking-[-0.01em] text-[#10262E] sm:text-[13px]">
-                      {m.pharmacy?.name ?? "Pharm Platform"}
+                {/* White paper label nested inside the glacier card frame. */}
+                <div className="pointer-events-none relative z-10 flex flex-col rounded-xl bg-white p-2 text-[#15181C] sm:p-2.5">
+                  {/* Pharmacy identity: circular logo badge + name/location. */}
+                  <div className="pointer-events-none relative z-10 flex min-w-0 items-center gap-2 pr-6">
+                    <PharmacyLogoBadge
+                      imageUrl={m.pharmacy?.imageUrl}
+                      alt={m.pharmacy?.name ?? "Pharmacy logo"}
+                      className="h-8 w-8"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12px] font-bold leading-tight tracking-[-0.01em] text-[#15181C] sm:text-[13px]">
+                        {m.pharmacy?.name ?? "Pharm Platform"}
+                      </p>
+                      <p className="mt-0.5 truncate text-[9px] font-medium leading-tight text-[#6B7280] sm:text-[10px]">
+                        {m.pharmacy?.location?.trim() ||
+                          m.category?.name ||
+                          "Barcode label"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Product name + price, matching the reference label row. */}
+                  <div className="pointer-events-none relative z-10 mt-1 flex items-baseline justify-between gap-2">
+                    <p
+                      className="min-w-0 flex-1 truncate text-[12.5px] font-bold leading-snug text-[#15181C] sm:text-[13.5px]"
+                      title={m.name}
+                    >
+                      {m.name}
                     </p>
-                    <p className="mt-0.5 truncate text-[9px] font-medium leading-tight text-[#3E5A66] sm:text-[10px]">
-                      {m.pharmacy?.location?.trim() ||
-                        m.category?.name ||
-                        "Barcode label"}
+                    <p className="shrink-0 font-display text-[11.5px] font-bold leading-snug tabular-nums text-[#15181C] sm:text-[13px]">
+                      {formatMoney(m.price)}
                     </p>
                   </div>
-                </div>
 
-                {/* Product name + price, matching the reference label row. */}
-                <div className="pointer-events-none relative z-10 mt-1 flex items-baseline justify-between gap-2">
-                  <p
-                    className="min-w-0 flex-1 truncate text-[12.5px] font-bold leading-snug text-[#10262E] sm:text-[13.5px]"
-                    title={m.name}
-                  >
-                    {m.name}
-                  </p>
-                  <p className="shrink-0 font-display text-[11.5px] font-bold leading-snug tabular-nums text-[#10262E] sm:text-[13px]">
-                    {formatMoney(m.price)}
-                  </p>
-                </div>
+                  <div className="pointer-events-none relative z-10 mt-0.5 flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-[9.5px] font-medium leading-tight text-[#7B828C] sm:text-[10px]">
+                      {m.category?.name ?? "General"} · {m.stock} in stock
+                    </p>
+                    {lowStock ? (
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full border px-1.5 py-px text-[8.5px] font-bold uppercase leading-tight tracking-wide sm:text-[9px]",
+                          m.stock === 0
+                            ? "border-[#F5C2C0] bg-[#FDECEC] text-[#B42318]"
+                            : "border-[#F2D3A7] bg-[#FFF4E5] text-[#B54708]",
+                        )}
+                      >
+                        {m.stock} left
+                      </span>
+                    ) : null}
+                  </div>
 
-                <div className="pointer-events-none relative z-10 mt-0.5 flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-[9.5px] font-medium leading-tight text-[#3E5A66] sm:text-[10px]">
-                    {m.category?.name ?? "General"} · {m.stock} in stock
-                  </p>
-                  {lowStock ? (
-                    <span
-                      className={cn(
-                        "shrink-0 rounded-full border px-1.5 py-px text-[8.5px] font-bold uppercase leading-tight tracking-wide sm:text-[9px]",
-                        m.stock === 0
-                          ? "border-[#F5C2C0] bg-[#FDECEC] text-[#B42318]"
-                          : "border-[#F2D3A7] bg-[#FFF4E5] text-[#B54708]",
-                      )}
-                    >
-                      {m.stock} left
-                    </span>
-                  ) : null}
-                </div>
-
-                {/* Large full-width Code-128 barcode + human-readable code.
-                    Kept on white paper so the bars stay crisp and scannable. */}
-                <div className="pointer-events-none relative z-10 mt-2 rounded-lg bg-white px-1.5 pb-1 pt-1.5 sm:mt-2.5">
-                  <div className="h-14 w-full sm:h-16">
+                  {/* Large full-width Code-128 barcode + human-readable code. */}
+                  <div className="pointer-events-none relative z-10 mt-2 h-14 w-full sm:mt-2.5 sm:h-16">
                     <BarcodeSvg code={m.barcode} />
                   </div>
                   <p
-                    className="mt-0.5 truncate text-center font-mono text-[10.5px] font-bold tracking-[0.06em] text-[#15181C] sm:text-[11.5px]"
+                    className="pointer-events-none relative z-10 mt-1 truncate text-center font-mono text-[10.5px] font-bold tracking-[0.06em] text-[#15181C] sm:text-[11.5px]"
                     title={m.barcode}
                   >
                     {m.barcode}
                   </p>
-                </div>
-                <p
-                  className={cn(
-                    "pointer-events-none relative z-10 mt-0.5 truncate text-center text-[8.5px] font-semibold uppercase tracking-[0.1em] sm:text-[9.5px]",
-                    expiry ? "text-[#3E5A66]" : "text-[#6B8794]",
-                  )}
-                  title={`${expiryText}${batchText}`}
-                >
-                  {expiryText}
-                  {batchText}
-                </p>
+                  <p
+                    className={cn(
+                      "pointer-events-none relative z-10 mt-0.5 truncate text-center text-[8.5px] font-semibold uppercase tracking-[0.1em] sm:text-[9.5px]",
+                      expiry ? "text-[#6B7280]" : "text-[#9AA1AA]",
+                    )}
+                    title={`${expiryText}${batchText}`}
+                  >
+                    {expiryText}
+                    {batchText}
+                  </p>
 
-                {/* Label footer: unsold count + per-medicine PDF download. */}
-                <div className="pointer-events-none relative z-10 mt-1.5 flex items-center justify-between gap-2 border-t border-dashed border-[#93AEBC] pt-1.5 text-[9.5px] sm:text-[10.5px]">
-                  <span
-                    className="min-w-0 truncate font-medium text-[#3E5A66]"
-                    title={`${m.barcodes.length} unsold label(s)`}
-                  >
-                    {m.barcodes.length} unsold
-                  </span>
-                  <button
-                    type="button"
-                    disabled={printingAll || printingId !== null}
-                    className="pointer-events-auto inline-flex shrink-0 items-center gap-1 font-bold text-[#0F4C5C] transition-colors hover:text-[#08313C] hover:underline disabled:opacity-60"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      void printPdf([m.id], {
-                        filename: `barcode-labels-${m.barcode}.pdf`,
-                        cardId: m.id,
-                      });
-                    }}
-                  >
-                    <DownloadIcon size={12} />
-                    {printingId === m.id ? "Preparing…" : "All barcodes"}
-                  </button>
+                  {/* Label footer: unsold count + per-medicine PDF download. */}
+                  <div className="pointer-events-none relative z-10 mt-1.5 flex items-center justify-between gap-2 border-t border-dashed border-[#DFE3E6] pt-1.5 text-[9.5px] sm:text-[10.5px]">
+                    <span
+                      className="min-w-0 truncate font-medium text-[#6B7280]"
+                      title={`${m.barcodes.length} unsold label(s)`}
+                    >
+                      {m.barcodes.length} unsold
+                    </span>
+                    <button
+                      type="button"
+                      disabled={printingAll || printingId !== null}
+                      className="pointer-events-auto inline-flex shrink-0 items-center gap-1 font-bold text-[#0B7A55] transition-colors hover:text-[#065F46] hover:underline disabled:opacity-60"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        void printPdf([m.id], {
+                          filename: `barcode-labels-${m.barcode}.pdf`,
+                          cardId: m.id,
+                        });
+                      }}
+                    >
+                      <DownloadIcon size={12} />
+                      {printingId === m.id ? "Preparing…" : "All barcodes"}
+                    </button>
+                  </div>
                 </div>
               </div>
             );
