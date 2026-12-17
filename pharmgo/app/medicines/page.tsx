@@ -180,9 +180,8 @@ export default function MedicinesPage() {
   const [page, setPage] = React.useState(1);
   const [uploadingId, setUploadingId] = React.useState<string | null>(null);
   const admin = isAdminRole(user?.role);
-  const canViewExpired = ["manager", "dispenser"].includes(
-    normalizeRole(user?.role),
-  );
+  const canViewExpired =
+    admin || ["manager", "dispenser"].includes(normalizeRole(user?.role));
   const canManage = ["admin", "manager", "dispenser"].includes(
     (user?.role ?? "").toLowerCase(),
   );

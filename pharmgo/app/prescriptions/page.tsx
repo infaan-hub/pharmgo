@@ -41,7 +41,8 @@ export default function PrescriptionsPage() {
   const canDecide = role === "manager" || role === "admin";
   const isManagerPage = pathname.startsWith("/manager/prescriptions");
   const isDispenserPage = pathname.startsWith("/dispenser/prescriptions");
-  const canUpload = role !== "manager" && !isManagerPage && !isDispenserPage;
+  const canUpload =
+    role !== "manager" && role !== "admin" && !isManagerPage && !isDispenserPage;
 
   const [prescriptions, setPrescriptions] = React.useState<PrescriptionDTO[]>([]);
   const [loading, setLoading] = React.useState(true);

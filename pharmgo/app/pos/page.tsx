@@ -1,7 +1,7 @@
 "use client";
 
 // Unified catalogue POS terminal: pill search, scan-to-cart bar,
-// circular category row, floating product medallion cards (or table),
+// floating product medallion cards (or table),
 // and the perforated order-ticket panel.
 
 import * as React from "react";
@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { usePosCart } from "@/hooks/usePosCart";
 import { useProducts } from "@/hooks/useProducts";
-import { useCategories } from "@/hooks/useCategories";
 import { PaymentCheckoutFields } from "@/components/pos/checkout-fields";
 import { QuantityStepper } from "@/components/pos/pos-ui";
 import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
@@ -42,7 +41,6 @@ export default function PosPage() {
   const cart = usePosCart();
   const [search, setSearch] = React.useState("");
   const [debouncedSearch, setDebouncedSearch] = React.useState("");
-  const [category, setCategory] = React.useState("");
   const [scanOpen, setScanOpen] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards");
   const [scanValue, setScanValue] = React.useState("");
@@ -61,10 +59,8 @@ export default function PosPage() {
 
   const { data, loading, error, refresh } = useProducts({
     search: debouncedSearch || undefined,
-    category: category || undefined,
     page_size: 100,
   });
-  const { data: categories } = useCategories();
   const products = data?.results ?? [];
   const itemCount = cart.items
     .filter((i) => !i.pending)
@@ -119,12 +115,12 @@ export default function PosPage() {
           !hideOrderTicket && "xl:grid-cols-[minmax(0,1.58fr)_390px] xl:items-start",
         )}
       >
-        {/* LEFT: pill search, scanner bar, circular categories, products */}
+        {/* LEFT: pill search, scanner bar, products */}
         <div className="space-y-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex flex-1 items-center">
               <Input
-                placeholder="Search medicines, categories, or barcode…"
+                placeholder="Search medicines or barcode…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-11 w-full rounded-full border-white/10 bg-[#141416] pr-12 pl-5 text-sm text-white placeholder:text-[#71717a]"
@@ -244,91 +240,6 @@ export default function PosPage() {
             </div>
           ) : null}
 
-          {categories.length > 0 ? (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-white">Categories</h2>
-                  <p className="text-xs text-muted">
-                    <span className="font-semibold text-[#D2E2EC]">
-                      {categories.length}+
-                    </span>{" "}
-                    Categories added this week
-                  </p>
-                </div>
-                <Link
-                  href={portalHref(role, "/categories")}
-                  className="group inline-flex items-center gap-2 text-xs font-semibold text-white hover:text-[#D2E2EC]"
-                >
-                  <span>View More</span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white group-hover:bg-[#D2E2EC] group-hover:text-canvas">
-                    ›
-                  </span>
-                </Link>
-              </div>
-
-              <div className="flex items-center gap-3.5 overflow-x-auto pb-1.5">
-                <button
-                  type="button"
-                  onClick={() => setCategory("")}
-                  className="flex shrink-0 flex-col items-center gap-1.5 cursor-pointer"
-                >
-                  <span
-                    className={cn(
-                      "flex h-16 w-16 items-center justify-center rounded-full bg-[#2e2e33] text-white shadow-none transition-all",
-                      category === ""
-                        ? "scale-105 text-[#D2E2EC] ring-2 ring-[#D2E2EC]"
-                        : "opacity-85 hover:scale-105 hover:opacity-100",
-                    )}
-                  >
-                    <PillIcon size={24} />
-                  </span>
-                  <span
-                    className={cn(
-                      "text-[11px] font-semibold",
-                      category === "" ? "text-[#D2E2EC]" : "text-[#d4d4d8]",
-                    )}
-                  >
-                    All ({products.length})
-                  </span>
-                </button>
-                {categories.map((cat, idx) => {
-                  const active = category === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setCategory(active ? "" : cat.id)}
-                      className="flex shrink-0 flex-col items-center gap-1.5 cursor-pointer"
-                    >
-                      <span
-                        className={cn(
-                          "flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-[#2e2e33] text-white shadow-none transition-all",
-                          active
-                            ? "scale-105 text-[#D2E2EC] ring-2 ring-[#D2E2EC]"
-                            : "opacity-85 hover:scale-105 hover:opacity-100",
-                        )}
-                      >
-                        <span className="text-lg font-bold text-[#D2E2EC]">
-                          {cat.name.slice(0, 2).toUpperCase()}
-                        </span>
-                        <span className="sr-only">{idx}</span>
-                      </span>
-                      <span
-                        className={cn(
-                          "max-w-[82px] truncate text-[11px] font-semibold",
-                          active ? "text-[#D2E2EC]" : "text-[#d4d4d8]",
-                        )}
-                      >
-                        {cat.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -369,7 +280,7 @@ export default function PosPage() {
             ) : products.length === 0 ? (
               <EmptyState
                 title="No medicines found"
-                description="Try clearing your search or category filter."
+                description="Try clearing your search."
               />
             ) : viewMode === "table" ? (
               <Table>

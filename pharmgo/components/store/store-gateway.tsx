@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { apiGet, errorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -25,6 +26,7 @@ export function StoreGateway({
 }) {
   const toast = useToast();
   const [qr, setQr] = React.useState<LoginQr | null>(null);
+  const [pharmacyImageUrl, setPharmacyImageUrl] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -37,6 +39,23 @@ export function StoreGateway({
       })
       .catch((err) => {
         if (!cancelled) setError(errorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pharmacyId]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    apiGet<{ image_url: string | null }>(
+      `/api/pharmacies/${pharmacyId}`,
+      { bypassCache: true },
+    )
+      .then((d) => {
+        if (!cancelled && d.image_url) setPharmacyImageUrl(d.image_url);
+      })
+      .catch(() => {
+        // The pharmacy image is decorative; ignore lookup failures.
       });
     return () => {
       cancelled = true;
@@ -78,6 +97,17 @@ export function StoreGateway({
         compact={compact}
         className={compact ? "space-y-3" : "space-y-4 py-4"}
       >
+        {pharmacyImageUrl ? (
+          <div className="flex justify-center">
+            <Image
+              src={pharmacyImageUrl}
+              alt={qr?.pharmacy_name ?? "Pharmacy"}
+              width={64}
+              height={64}
+              className="h-16 w-16 rounded-2xl object-cover"
+            />
+          </div>
+        ) : null}
         {error ? (
           <p className="text-sm text-warning">{error}</p>
         ) : qr?.qr_svg ? (

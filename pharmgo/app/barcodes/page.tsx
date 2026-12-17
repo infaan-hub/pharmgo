@@ -60,9 +60,8 @@ export default function BarcodesPage() {
   const { user } = useAuth();
   const toast = useToast();
   const admin = isAdminRole(user?.role);
-  const canViewExpired = ["manager", "dispenser"].includes(
-    normalizeRole(user?.role),
-  );
+  const canViewExpired =
+    admin || ["manager", "dispenser"].includes(normalizeRole(user?.role));
   const { pharmacyId: scopePharmacyId, setPharmacyId: setScopePharmacyId } =
     usePharmacyScope();
   const [medicines, setMedicines] = React.useState<StudioMedicine[]>([]);
