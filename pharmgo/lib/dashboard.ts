@@ -19,6 +19,7 @@ import {
   saleScopeWhere,
 } from "@/lib/pharmacy-access";
 import type { CurrentUser } from "@/lib/auth/request";
+import { normalizeRole } from "@/lib/auth/roles";
 
 function num(value: Prisma.Decimal | number | string | null | undefined): number {
   if (value === null || value === undefined) return 0;
@@ -304,6 +305,52 @@ export async function getDashboardOverview(
   const pctChange = (cur: number, prev: number) =>
     prev === 0 ? (cur === 0 ? 0 : 100) : Math.round(((cur - prev) / prev) * 10000) / 100;
 
+  // Admin: rank pharmacies by confirmed revenue in the period.
+  const isAdmin = normalizeRole(user.role) === "admin";
+  let topPharmacies: Array<{
+    pharmacy_id: string | null;
+    name: string;
+    revenue: number;
+    sales: number;
+  }> = [];
+  if (isAdmin) {
+    const rows = await prisma.sale.findMany({
+      where: revenueWhere(period.start, period.end, saleScope),
+      select: { finalAmount: true, user: { select: { pharmacyId: true } } },
+      take: 10000,
+    });
+    const byPharmacy = new Map<string, { revenue: number; sales: number }>();
+    for (const row of rows) {
+      const key = row.user?.pharmacyId?.toString() ?? "unassigned";
+      const entry = byPharmacy.get(key) ?? { revenue: 0, sales: 0 };
+      entry.revenue += num(row.finalAmount);
+      entry.sales += 1;
+      byPharmacy.set(key, entry);
+    }
+    const pharmacyIds = [...byPharmacy.keys()]
+      .filter((k) => k !== "unassigned")
+      .map((k) => BigInt(k));
+    const pharmacies = pharmacyIds.length
+      ? await prisma.pharmacy.findMany({
+          where: { id: { in: pharmacyIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const nameById = new Map(pharmacies.map((p) => [p.id.toString(), p.name]));
+    topPharmacies = [...byPharmacy.entries()]
+      .map(([key, value]) => ({
+        pharmacy_id: key === "unassigned" ? null : key,
+        name:
+          key === "unassigned"
+            ? "Unassigned"
+            : (nameById.get(key) ?? "Pharmacy"),
+        revenue: Math.round(value.revenue * 100) / 100,
+        sales: value.sales,
+      }))
+      .sort((a, b) => b.revenue - a.revenue || b.sales - a.sales)
+      .slice(0, 5);
+  }
+
   return {
     range,
     generated_at: new Date().toISOString(),
@@ -348,6 +395,7 @@ export async function getDashboardOverview(
         revenue: num(t._sum.total),
       };
     }),
+    top_pharmacies: topPharmacies,
     profitability,
     recent_sales: recentSales.map((s) => ({
       id: s.id.toString(),

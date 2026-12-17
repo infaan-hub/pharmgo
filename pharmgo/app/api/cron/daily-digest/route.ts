@@ -1,15 +1,18 @@
 // GET /api/cron/daily-digest — scheduler (daily 00:05 Africa/Dar_es_Salaam,
-// i.e. 21:05 UTC) sending yesterday's sales digest + daily low-stock
-// summary to every active pharmacy manager/dispenser, plus ended-
-// subscription alerts and (Mondays) the weekly digest to admins.
+// i.e. 21:05 UTC) sending yesterday's sales digest + daily low-stock,
+// expiry, and dead-stock summaries to every active pharmacy
+// manager/dispenser, plus ended-subscription alerts and (Mondays) the
+// weekly digest to admins.
 // Protected by CRON_SECRET. Lazy sign-in sweeps remain as fallback.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import {
+  sweepDailyExpiryDigest,
   sweepDailyLowStockDigest,
   sweepDailySalesDigest,
+  sweepDeadStockDigest,
   sweepEndedSubscriptionAdminAlerts,
   sweepWeeklyAdminDigest,
 } from "@/lib/notifications";
@@ -35,6 +38,8 @@ export async function GET(request: Request) {
   for (const member of staff) {
     await sweepDailySalesDigest(member).catch(() => undefined);
     await sweepDailyLowStockDigest(member).catch(() => undefined);
+    await sweepDailyExpiryDigest(member).catch(() => undefined);
+    await sweepDeadStockDigest(member).catch(() => undefined);
     processed += 1;
   }
 

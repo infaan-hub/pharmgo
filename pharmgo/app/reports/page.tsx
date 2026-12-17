@@ -14,7 +14,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHead, Th, Td, TableRow } from "@/components/ui/table";
 import { PrinterIcon } from "@/components/ui/icons";
-import { formatMoney } from "@/lib/format";
+import { formatBusinessDateTime, formatMoney } from "@/lib/format";
 import { isAdminRole } from "@/lib/auth/roles";
 import { usePharmacyScope } from "@/hooks/usePharmacyScope";
 import type { Pharmacy, ReportsResponse } from "@/types/api";
@@ -213,6 +213,46 @@ export default function ReportsPage() {
               )}
             </Card>
           </div>
+
+          {report.dead_stock ? (
+            <Card className="mt-4">
+              <CardHeader
+                title="Dead stock"
+                subtitle={`In stock but unsold for ${report.dead_stock.threshold_days}+ days. Managers are notified daily when it exists.`}
+                action={
+                  <Badge tone={report.dead_stock.totals.count > 0 ? "warning" : "success"}>
+                    {report.dead_stock.totals.count} item(s) ·{" "}
+                    {formatMoney(report.dead_stock.totals.stock_value)}
+                  </Badge>
+                }
+              />
+              {report.dead_stock.items.length === 0 ? (
+                <EmptyState
+                  title="No dead stock"
+                  subtitle="Every in-stock medicine sold recently."
+                />
+              ) : (
+                <Table>
+                  <TableHead>
+                    <Th>Medicine</Th><Th>Barcode</Th><Th>Stock</Th><Th>Value</Th><Th className="text-right">Last sold</Th>
+                  </TableHead>
+                  <tbody>
+                    {report.dead_stock.items.map((row) => (
+                      <TableRow key={row.medicine_id}>
+                        <Td className="font-medium text-foreground">{row.medicine_name}</Td>
+                        <Td className="font-mono text-xs text-muted">{row.barcode}</Td>
+                        <Td>{row.stock}</Td>
+                        <Td className="font-semibold">{formatMoney(row.stock_value)}</Td>
+                        <Td className="text-right text-muted">
+                          {row.last_sold_at ? formatBusinessDateTime(row.last_sold_at) : "Never sold"}
+                        </Td>
+                      </TableRow>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
+            </Card>
+          ) : null}
 
         </>
       ) : null}

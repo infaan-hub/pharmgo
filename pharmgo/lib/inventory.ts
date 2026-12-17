@@ -7,3 +7,6 @@ export const REORDER_LEVEL = 20;
 
 /** Medicines expiring within this many days raise a warning. */
 export const EXPIRY_WARNING_DAYS = 30;
+
+/** In-stock medicines with no sale in this many days count as dead stock. */
+export const DEAD_STOCK_DAYS = 60;

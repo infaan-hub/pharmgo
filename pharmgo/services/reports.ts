@@ -2,7 +2,8 @@ import { prisma } from "@/lib/db";
 import { getDashboardOverview } from "@/lib/dashboard";
 import { buildDashboardPeriod, type DashboardRange } from "@/lib/dashboard-range";
 import { normalizeRole } from "@/lib/auth/roles";
-import { resolvePharmacyScope, saleScopeWhere } from "@/lib/pharmacy-access";
+import { medicineScopeWhere, resolvePharmacyScope, saleScopeWhere } from "@/lib/pharmacy-access";
+import { DEAD_STOCK_DAYS } from "@/lib/inventory";
 import type { CurrentUser } from "@/lib/auth/request";
 import { Prisma } from "@prisma/client";
 
@@ -64,6 +65,62 @@ export async function getReports(
     byCashier.set(key, row);
   }
 
+  // Dead stock: in-stock medicines with no sale in the last N days.
+  const medScope = medicineScopeWhere(user, requestedPharmacyId);
+  const cutoff = new Date(Date.now() - DEAD_STOCK_DAYS * 86_400_000);
+  const inStock = await prisma.medicine.findMany({
+    where: { ...medScope, isActive: true, quantity: { gt: 0 } },
+    select: {
+      id: true,
+      name: true,
+      barcode: true,
+      quantity: true,
+      price: true,
+      costPrice: true,
+    },
+    orderBy: { name: "asc" },
+  });
+  const lastSold =
+    inStock.length > 0
+      ? await prisma.saleItem.groupBy({
+          by: ["medicineId"],
+          where: {
+            medicineId: { in: inStock.map((m) => m.id) },
+            sale: { status: { not: "cancelled" } },
+          },
+          _max: { createdAt: true },
+        })
+      : [];
+  const lastSoldById = new Map(
+    lastSold.map((r) => [r.medicineId.toString(), r._max.createdAt]),
+  );
+  const deadAll = inStock
+    .filter((m) => {
+      const at = lastSoldById.get(m.id.toString());
+      return !at || at.getTime() < cutoff.getTime();
+    })
+    .map((m) => ({
+      medicine_id: m.id.toString(),
+      medicine_name: m.name,
+      barcode: m.barcode,
+      stock: m.quantity,
+      price: num(m.price),
+      stock_value: num(m.costPrice) * m.quantity,
+      last_sold_at:
+        lastSoldById.get(m.id.toString())?.toISOString() ?? null,
+    }))
+    .sort((a, b) => b.stock_value - a.stock_value);
+  const deadStock = {
+    threshold_days: DEAD_STOCK_DAYS,
+    items: deadAll.slice(0, 100),
+    totals: {
+      count: deadAll.length,
+      units: deadAll.reduce((s, i) => s + i.stock, 0),
+      stock_value:
+        Math.round(deadAll.reduce((s, i) => s + i.stock_value, 0) * 100) / 100,
+    },
+  };
+
   return {
     range,
     period: overview.period,
@@ -82,6 +139,7 @@ export async function getReports(
     trend: overview.trend,
     top_sellers: overview.top_sellers,
     profitability: overview.profitability,
+    dead_stock: deadStock,
     cashier_activity: Array.from(byCashier.values()).sort(
       (a, b) => b.revenue - a.revenue,
     ),

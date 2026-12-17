@@ -243,6 +243,12 @@ export interface DashboardOverview {
     quantity: number;
     revenue: number;
   }>;
+  top_pharmacies?: Array<{
+    pharmacy_id: string | null;
+    name: string;
+    revenue: number;
+    sales: number;
+  }>;
   profitability: {
     items: Array<{
       medicine_id: string;
@@ -325,4 +331,21 @@ export interface ReportsResponse extends DashboardOverview {
     sales_count: number;
     revenue: number;
   }>;
+  dead_stock?: {
+    threshold_days: number;
+    items: Array<{
+      medicine_id: string;
+      medicine_name: string;
+      barcode: string;
+      stock: number;
+      price: number;
+      stock_value: number;
+      last_sold_at: string | null;
+    }>;
+    totals: {
+      count: number;
+      units: number;
+      stock_value: number;
+    };
+  };
 }

@@ -9,7 +9,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma, runUnrestricted } from "@/lib/db";
 import { sendPushToUser } from "@/lib/push";
-import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
+import { LOW_STOCK_THRESHOLD, EXPIRY_WARNING_DAYS, DEAD_STOCK_DAYS } from "@/lib/inventory";
 import { formatBusinessDate, formatBusinessDateTime, formatMoney } from "@/lib/format";
 import {
   effectiveSubscriptionEnd,
@@ -414,6 +414,91 @@ export async function sweepDailyLowStockDigest(user: {
     body: `${lowCount} active medicine(s) at your pharmacy are at or below the low-stock threshold. Review stock today.`,
     linkPath: "/stock/movements",
     dedupeKey: `LOW_STOCK_DIGEST:${user.id.toString()}:${businessDateKey(new Date())}`,
+    dedupeOnce: true,
+  }).catch(() => undefined);
+}
+
+/** Morning expiry summary: expired stock plus stock expiring soon. */
+export async function sweepDailyExpiryDigest(user: {
+  id: bigint;
+  role: string;
+  pharmacyId: bigint | null;
+}): Promise<void> {
+  if (!user.pharmacyId) return;
+  const role = normalizeRole(user.role);
+  if (role !== "manager" && role !== "dispenser") return;
+  const now = new Date();
+  const soon = new Date(now.getTime() + EXPIRY_WARNING_DAYS * 86_400_000);
+  const [expired, expiring] = await Promise.all([
+    prisma.medicine.count({
+      where: {
+        pharmacyId: user.pharmacyId,
+        isActive: true,
+        expiryDate: { lt: now },
+      },
+    }),
+    prisma.medicine.count({
+      where: {
+        pharmacyId: user.pharmacyId,
+        isActive: true,
+        expiryDate: { gte: now, lte: soon },
+      },
+    }),
+  ]);
+  if (expired === 0 && expiring === 0) return;
+  await createNotification({
+    recipientId: user.id,
+    pharmacyId: user.pharmacyId,
+    type: "EXPIRY_DIGEST",
+    severity: expired > 0 ? "critical" : "warning",
+    title: `${expired} expired · ${expiring} expiring within ${EXPIRY_WARNING_DAYS} days`,
+    body:
+      expired > 0
+        ? `${expired} medicine(s) at your pharmacy are already expired and ${expiring} expire within ${EXPIRY_WARNING_DAYS} days. Pull expired stock today.`
+        : `${expiring} medicine(s) at your pharmacy expire within ${EXPIRY_WARNING_DAYS} days. Plan usage or return them to the supplier.`,
+    linkPath: "/medicines/expired",
+    dedupeKey: `EXPIRY_DIGEST:${user.id.toString()}:${businessDateKey(now)}`,
+    dedupeOnce: true,
+  }).catch(() => undefined);
+}
+
+/** Dead-stock summary for managers: in stock but unsold for a long time. */
+export async function sweepDeadStockDigest(user: {
+  id: bigint;
+  role: string;
+  pharmacyId: bigint | null;
+}): Promise<void> {
+  if (!user.pharmacyId) return;
+  if (normalizeRole(user.role) !== "manager") return;
+  const cutoff = new Date(Date.now() - DEAD_STOCK_DAYS * 86_400_000);
+  const inStock = await prisma.medicine.findMany({
+    where: {
+      pharmacyId: user.pharmacyId,
+      isActive: true,
+      quantity: { gt: 0 },
+    },
+    select: { id: true },
+  });
+  if (inStock.length === 0) return;
+  const soldRecently = await prisma.saleItem.groupBy({
+    by: ["medicineId"],
+    where: {
+      medicineId: { in: inStock.map((m) => m.id) },
+      createdAt: { gte: cutoff },
+      sale: { status: { not: "cancelled" } },
+    },
+  });
+  const deadCount = inStock.length - soldRecently.length;
+  if (deadCount === 0) return;
+  await createNotification({
+    recipientId: user.id,
+    pharmacyId: user.pharmacyId,
+    type: "DEAD_STOCK_DIGEST",
+    severity: "info",
+    title: `${deadCount} medicine(s) with no sales in ${DEAD_STOCK_DAYS} days`,
+    body: `${deadCount} in-stock medicine(s) at your pharmacy have not sold in ${DEAD_STOCK_DAYS} days. Review the dead-stock report and discount or return them.`,
+    linkPath: "/reports",
+    dedupeKey: `DEAD_STOCK_DIGEST:${user.id.toString()}:${businessDateKey(new Date())}`,
     dedupeOnce: true,
   }).catch(() => undefined);
 }

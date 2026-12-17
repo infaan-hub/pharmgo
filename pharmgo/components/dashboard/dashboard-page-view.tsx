@@ -123,6 +123,7 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
   const hideIntro = variant === "manager" || variant === "dispenser";
   const hideActivitySections = variant === "manager" || variant === "dispenser";
   const compactLayout = variant === "admin";
+  const showMargin = variant === "admin" || variant === "manager";
 
   const scopedPharmacyId =
     variant === "admin" && scopePharmacyId !== "all"
@@ -274,6 +275,42 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
     </Panel>
   );
 
+  const topPharmaciesPanel = (
+    <Panel title="Top selling pharmacies" subtitle="By confirmed revenue this period">
+      <CardContent className="py-4">
+        {(data.top_pharmacies ?? []).length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted">No sales yet.</p>
+        ) : (
+          <ol className="space-y-3">
+            {(data.top_pharmacies ?? []).map((item, idx) => (
+              <li key={item.pharmacy_id ?? "unassigned"} className="flex items-center gap-3 text-sm">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
+                  {idx + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={
+                      item.pharmacy_id
+                        ? `/pharmacies/${item.pharmacy_id}`
+                        : portalHref(user?.role, "/sales")
+                    }
+                    className="truncate font-medium text-foreground hover:text-primary"
+                  >
+                    {item.name}
+                  </Link>
+                  <p className="text-xs text-faint">{formatCount(item.sales)} sale(s)</p>
+                </div>
+                <span className="font-semibold tabular-nums text-foreground">
+                  {formatMoney(item.revenue)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </CardContent>
+    </Panel>
+  );
+
   const stockActivityPanel = (
     <Panel title="Stock activity" subtitle="Latest movements">
       <CardContent className="py-4">
@@ -341,7 +378,12 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
           </>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
+        <div
+          className={cn(
+            "grid grid-cols-2 gap-2.5 sm:gap-3.5",
+            showMargin ? "xl:grid-cols-5" : "xl:grid-cols-4",
+          )}
+        >
           <KpiCard
             label="Net sales"
             value={formatMoneyAdaptive(data.metrics.revenue)}
@@ -397,6 +439,34 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
               <span>{formatCount(data.inventory.units_in_stock)} units on hand</span>
             }
           />
+          {showMargin ? (
+            <KpiCard
+              label="Profit margin"
+              value={`${data.metrics.gross_margin_pct}%`}
+              title={`${formatMoney(data.metrics.gross_profit)} gross profit`}
+              delta={data.metrics.profit_change_pct}
+              chart={
+                <div className="space-y-2">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{
+                        width: `${Math.min(100, Math.max(0, data.metrics.gross_margin_pct))}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-faint sm:text-[11px]">
+                    Gross profit ÷ net sales
+                  </p>
+                </div>
+              }
+              footer={
+                <>
+                  {formatMoney(data.metrics.gross_profit)} gross profit · {comparisonLabel}
+                </>
+              }
+            />
+          ) : null}
         </div>
 
         {variant === "manager" ? (
@@ -470,8 +540,9 @@ export function DashboardPageView({ variant }: { variant: DashboardVariant }) {
         {inventoryPanel}
 
         {hideActivitySections ? null : compactLayout ? (
-          <div className="grid gap-3 sm:gap-5 xl:grid-cols-2">
+          <div className="grid gap-3 sm:gap-5 xl:grid-cols-3">
             {topSellersPanel}
+            {topPharmaciesPanel}
             {stockActivityPanel}
           </div>
         ) : (
