@@ -75,6 +75,16 @@ function scopeWhere(user: CurrentUser): Prisma.PrescriptionWhereInput {
   return { userId: user.id };
 }
 
+export async function getPrescription(user: CurrentUser, id: bigint) {
+  const row = await prisma.prescription.findFirst({
+    where: { id, ...scopeWhere(user) },
+    include,
+    omit: { imageData: true, image: true },
+  });
+  if (!row) throw new PrescriptionError("Prescription not found.", 404);
+  return prescriptionDTO(row);
+}
+
 export async function listPrescriptions(
   user: CurrentUser,
   query: { page?: string; page_size?: string; status?: string; pharmacy_id?: string },

@@ -4,6 +4,7 @@
 // link medicines so POS checkout can sell Rx items against them.
 
 import * as React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
@@ -23,7 +24,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { formatBusinessDateTime } from "@/lib/format";
-import { normalizeRole } from "@/lib/auth/roles";
+import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
 import type { Paginated, PrescriptionDTO } from "@/types/api";
 import { cn } from "@/lib/utils";
@@ -327,9 +328,16 @@ export default function PrescriptionsPage() {
 
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {p.image_url ? (
-                      <a href={p.image_url} target="_blank" rel="noreferrer">
-                        <Button size="sm" variant="secondary">View scan</Button>
-                      </a>
+                      <Link
+                        href={portalHref(
+                          user?.role,
+                          `/prescriptions/image/${p.id}`,
+                        )}
+                      >
+                        <Button size="sm" variant="secondary">
+                          View scan
+                        </Button>
+                      </Link>
                     ) : null}
                     {canDecide ? (
                       <button
