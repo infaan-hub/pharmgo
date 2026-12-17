@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useNotifications } from "@/components/notifications/notifications-provider";
@@ -32,6 +31,7 @@ import {
 } from "@/lib/auth/roles";
 import { SUPPORT_WHATSAPP_NUMBER } from "@/lib/support";
 import { DownloadAppButton } from "@/components/layout/download-app";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { readPosCartCount } from "@/hooks/usePosCart";
 import { readMarketPosScanCount } from "@/hooks/useMarketPosCart";
 import { cn } from "@/lib/utils";
@@ -177,18 +177,16 @@ export function Sidebar({
     >
       <div className="flex h-full flex-col">
         <div className="flex h-20 shrink-0 items-center gap-3 px-5">
-          <div className="min-w-0 flex-1">
-            <Image
-              src="/pharm-platform-logo.png"
-              alt="Pharm Platform"
-              width={978}
-              height={329}
-              priority
-              className="h-10 w-auto max-w-[175px] object-contain object-left"
-            />
-            <span className="block truncate text-[11px] font-medium text-[#D2E2EC]">
-              {portalSubtitle}
-            </span>
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <BrandLogo size={36} priority />
+            <div className="min-w-0">
+              <span className="block truncate font-display text-sm font-extrabold tracking-tight text-white">
+                Pharm Platform
+              </span>
+              <span className="block truncate text-[11px] font-medium text-[#D2E2EC]">
+                {portalSubtitle}
+              </span>
+            </div>
           </div>
           <button
             type="button"

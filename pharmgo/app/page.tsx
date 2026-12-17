@@ -4,9 +4,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { BuildingIcon, ArrowRightIcon, SearchIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { defaultHomeForRole } from "@/lib/auth/roles";
@@ -63,14 +63,12 @@ export default function PharmacyPickerPage() {
     <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
       <div className="w-full max-w-2xl space-y-6">
         <div className="space-y-3 text-center">
-          <Image
-            src="/pharm-platform-logo.png"
-            alt="Pharm Platform"
-            width={978}
-            height={329}
-            priority
-            className="mx-auto h-16 w-auto max-w-full object-contain"
-          />
+          <div className="flex flex-col items-center gap-2">
+            <BrandLogo size={72} priority />
+            <span className="font-display text-base font-extrabold tracking-tight text-foreground">
+              Pharm Platform
+            </span>
+          </div>
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">
               Choose your pharmacy

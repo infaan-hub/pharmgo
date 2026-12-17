@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { DownloadIcon, XIcon, CheckIcon } from "@/components/ui/icons";
 
@@ -98,14 +98,7 @@ export function DownloadAppButton({ rail = false }: { rail?: boolean }) {
           >
             <div className="mb-1 flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <Image
-                  src="/icon-192.png"
-                  alt=""
-                  aria-hidden="true"
-                  width={48}
-                  height={48}
-                  className="rounded-2xl"
-                />
+                <BrandLogo size={48} />
                 <div>
                   <p className="font-display text-lg font-semibold text-foreground">
                     PharmGo App

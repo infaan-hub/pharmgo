@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import {
   BarcodeIcon,
@@ -37,13 +37,9 @@ export function PharmacyOnboarding({
   const slides = [
     {
       icon: (
-        <Image
-          src="/icon-192.png"
-          alt=""
-          aria-hidden="true"
-          width={96}
-          height={96}
-          className="rounded-[2rem] shadow-[0_18px_40px_rgba(210,226,236,0.45)]"
+        <BrandLogo
+          size={96}
+          className="shadow-[0_18px_40px_rgba(210,226,236,0.45)]"
         />
       ),
       title: "Welcome to PharmGo",

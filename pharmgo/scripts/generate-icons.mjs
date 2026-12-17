@@ -1,6 +1,6 @@
 /**
- * Generate app icons and the cropped Pharm Platform wordmark from the
- * source JPEGs in the project root.
+ * Generate app icons, the circular Pharm Platform logo badge, and the
+ * cropped Pharm Platform wordmark from the source JPEGs in the project root.
  *
  * Run: npm run icons
  */
@@ -13,14 +13,23 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = join(ROOT, "public");
 const ICON_SOURCE = join(ROOT, "Pharm_platform_App icon.jpeg");
 const LOGO_SOURCE = join(ROOT, "pharm-platform-logo.jpeg");
+const CREAM = { r: 252, g: 251, b: 246 };
+const CIRCLE_SIZE = 512;
+const CIRCLE_LOGO_FILE = join(PUBLIC, "pharm-platform-logo-circle.png");
+
 const ICON_FILES = [
-  { file: join(ROOT, "app", "apple-icon.png"), size: 180 },
-  { file: join(PUBLIC, "apple-touch-icon.png"), size: 180 },
-  { file: join(PUBLIC, "favicon-16x16.png"), size: 16 },
-  { file: join(PUBLIC, "favicon-32x32.png"), size: 32 },
-  { file: join(PUBLIC, "icon-192.png"), size: 192 },
-  { file: join(PUBLIC, "icon-512.png"), size: 512 },
-  { file: join(PUBLIC, "icon-maskable-512.png"), size: 512, maskable: true },
+  { file: join(ROOT, "app", "apple-icon.png"), size: 180, style: "opaque" },
+  { file: join(PUBLIC, "apple-touch-icon.png"), size: 180, style: "opaque" },
+  { file: join(PUBLIC, "favicon-16x16.png"), size: 16, style: "circle" },
+  { file: join(PUBLIC, "favicon-32x32.png"), size: 32, style: "circle" },
+  { file: join(PUBLIC, "icon-192.png"), size: 192, style: "circle" },
+  { file: join(PUBLIC, "icon-512.png"), size: 512, style: "circle" },
+  {
+    file: join(PUBLIC, "icon-maskable-512.png"),
+    size: 512,
+    style: "opaque",
+    scale: 0.76,
+  },
 ];
 
 function encodeIco(images) {
@@ -44,7 +53,45 @@ function encodeIco(images) {
   return Buffer.concat([header, ...entries, ...images.map(({ data }) => data)]);
 }
 
-async function generateIcons() {
+function circleBadgeSvg(size) {
+  const radius = Math.round(size * 0.484);
+  const stroke = Math.max(2, Math.round(size * 0.0234));
+  return Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">` +
+      `<defs><linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">` +
+      `<stop offset="0" stop-color="#12DDE8"/>` +
+      `<stop offset="1" stop-color="#0B63F6"/>` +
+      `</linearGradient></defs>` +
+      `<circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="#FCFBF6" ` +
+      `stroke="url(#ring)" stroke-width="${stroke}"/>` +
+      `</svg>`,
+  );
+}
+
+/** Build the circular Pharm Platform mark used everywhere in the UI. */
+async function buildCircleLogo() {
+  const ribbon = await sharp(ICON_SOURCE)
+    .extract({ left: 221, top: 196, width: 860, height: 860 })
+    .resize(330, 330, { fit: "cover" })
+    .png()
+    .toBuffer();
+  return sharp({
+    create: {
+      width: CIRCLE_SIZE,
+      height: CIRCLE_SIZE,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite([
+      { input: circleBadgeSvg(CIRCLE_SIZE) },
+      { input: ribbon, left: 91, top: 91 },
+    ])
+    .png()
+    .toBuffer();
+}
+
+async function generateIcons(circleLogo) {
   const source = sharp(ICON_SOURCE);
   const metadata = await source.metadata();
   if (metadata.width !== metadata.height) {
@@ -52,27 +99,32 @@ async function generateIcons() {
   }
 
   const icoImages = [];
-  for (const { file, size, maskable } of ICON_FILES) {
-    let imageSource = source.clone();
-    if (maskable) {
-      const safeSize = Math.round(size * 0.82);
-      const padding = Math.floor((size - safeSize) / 2);
-      imageSource = imageSource
-        .resize(safeSize, safeSize, {
-          fit: "contain",
-          background: { r: 252, g: 251, b: 246 },
-        })
-        .extend({
-          top: padding,
-          bottom: size - safeSize - padding,
-          left: padding,
-          right: size - safeSize - padding,
-          background: { r: 252, g: 251, b: 246 },
-        });
+  for (const { file, size, style, scale = 0.92 } of ICON_FILES) {
+    let image;
+    if (style === "circle") {
+      image = await sharp(circleLogo)
+        .resize(size, size, { fit: "contain" })
+        .png()
+        .toBuffer();
     } else {
-      imageSource = imageSource.resize(size, size, { fit: "cover" });
+      const badgeSize = Math.round(size * scale);
+      const inset = Math.floor((size - badgeSize) / 2);
+      const badge = await sharp(circleLogo)
+        .resize(badgeSize, badgeSize, { fit: "contain" })
+        .png()
+        .toBuffer();
+      image = await sharp({
+        create: {
+          width: size,
+          height: size,
+          channels: 4,
+          background: { ...CREAM, alpha: 1 },
+        },
+      })
+        .composite([{ input: badge, left: inset, top: inset }])
+        .png()
+        .toBuffer();
     }
-    const image = await imageSource.png().toBuffer();
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, image);
     if (size === 16 || size === 32) icoImages.push({ size, data: image });
@@ -94,7 +146,10 @@ async function generateWordmark() {
 }
 
 async function main() {
-  await generateIcons();
+  const circleLogo = await buildCircleLogo();
+  writeFileSync(CIRCLE_LOGO_FILE, circleLogo);
+  console.log(`wrote ${CIRCLE_LOGO_FILE.replace(ROOT, ".")} (${CIRCLE_SIZE}x${CIRCLE_SIZE})`);
+  await generateIcons(circleLogo);
   await generateWordmark();
 }
 

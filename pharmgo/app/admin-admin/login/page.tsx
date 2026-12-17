@@ -1,21 +1,19 @@
 "use client";
 
-import Image from "next/image";
 import { LoginForm } from "@/components/auth/login-form";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 export default function AdminLoginPage() {
   return (
     <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
       <div className="w-full max-w-[380px] space-y-6">
         <div className="space-y-3 text-center">
-          <Image
-            src="/pharm-platform-logo.png"
-            alt="Pharm Platform"
-            width={978}
-            height={329}
-            priority
-            className="mx-auto h-16 w-auto max-w-full object-contain"
-          />
+          <div className="flex flex-col items-center gap-2">
+            <BrandLogo size={64} priority />
+            <span className="font-display text-base font-extrabold tracking-tight text-foreground">
+              Pharm Platform
+            </span>
+          </div>
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">
               Administrator sign-in

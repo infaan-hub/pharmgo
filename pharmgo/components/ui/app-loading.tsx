@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 export function AppLoading({ label = "Loading.." }: { label?: string }) {
   return (
@@ -8,14 +8,7 @@ export function AppLoading({ label = "Loading.." }: { label?: string }) {
       aria-live="polite"
     >
       <div className="flex flex-col items-center gap-4 text-center">
-        <Image
-          src="/icon-192.png"
-          alt=""
-          aria-hidden="true"
-          width={44}
-          height={44}
-          className="animate-pulse rounded-2xl"
-        />
+        <BrandLogo size={44} className="animate-pulse" />
         <p className="text-xs font-medium text-muted">{label}</p>
       </div>
     </div>

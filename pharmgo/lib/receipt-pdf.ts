@@ -33,7 +33,7 @@ function wrap(text: string, maxLength = 43): string[] {
 }
 
 export async function createReceiptPdf(sale: SaleDTO): Promise<Blob> {
-  const logoResponse = await fetch("/pharm-platform-logo.png");
+  const logoResponse = await fetch("/pharm-platform-logo-circle.png");
   if (!logoResponse.ok) {
     throw new Error("Could not load the Pharm Platform logo for the receipt.");
   }
@@ -69,18 +69,27 @@ export async function createReceiptPdf(sale: SaleDTO): Promise<Blob> {
   document.setTitle(`PharmGo receipt ${sale.id}`);
   document.setSubject("Pharmacy sale receipt");
   const logo = await document.embedPng(logoBytes);
-  const logoWidth = 112;
-  const logoHeight = logoWidth * (logo.height / logo.width);
-  const pageHeight = MARGIN * 2 + logoHeight + 8 + entries.length * LINE_HEIGHT;
+  const logoSize = 42;
+  const pageHeight =
+    MARGIN * 2 + logoSize + 28 + entries.length * LINE_HEIGHT;
   const page = document.addPage([PAGE_WIDTH, pageHeight]);
   const regular = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
+  const brand = "PHARM PLATFORM";
+  const brandWidth = bold.widthOfTextAtSize(brand, 10);
 
   page.drawImage(logo, {
-    x: (PAGE_WIDTH - logoWidth) / 2,
-    y: pageHeight - MARGIN - logoHeight,
-    width: logoWidth,
-    height: logoHeight,
+    x: (PAGE_WIDTH - logoSize) / 2,
+    y: pageHeight - MARGIN - logoSize,
+    width: logoSize,
+    height: logoSize,
+  });
+  page.drawText(brand, {
+    x: (PAGE_WIDTH - brandWidth) / 2,
+    y: pageHeight - MARGIN - logoSize - 12,
+    size: 10,
+    font: bold,
+    color: rgb(0.1, 0.1, 0.1),
   });
 
   entries.forEach((entry, index) => {
@@ -89,9 +98,9 @@ export async function createReceiptPdf(sale: SaleDTO): Promise<Blob> {
       y:
         pageHeight -
         MARGIN -
-        logoHeight -
-        8 -
-        (index + 1) * LINE_HEIGHT,
+        logoSize -
+        28 -
+        index * LINE_HEIGHT,
       size: entry.size ?? 8,
       font: entry.bold ? bold : regular,
       color: rgb(0.1, 0.1, 0.1),

@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useAuth } from "@/components/auth/auth-provider";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { portalHref } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
 import {
@@ -140,13 +140,10 @@ export function ReceiptPrinter({
         <div className="receipt-machine relative w-full overflow-hidden rounded-3xl border border-white/[0.08] px-3 pt-3 pb-4 print:hidden">
           <div className="flex h-10 items-center justify-between gap-3 px-1">
             <div className="flex min-w-0 items-center gap-2">
-              <Image
-                src="/pharm-platform-logo.png"
-                alt="Pharm Platform"
-                width={978}
-                height={329}
-                className="h-7 w-auto max-w-[130px] object-contain object-left"
-              />
+              <BrandLogo size={28} />
+              <span className="truncate text-xs font-semibold text-white">
+                Pharm Platform
+              </span>
             </div>
             <Link
               href={portalHref(user?.role, "/pos")}
@@ -254,14 +251,11 @@ export function ReceiptPrinter({
                 className="receipt-paper relative mx-auto w-full px-6 pt-6 pb-8 font-mono text-[11px] leading-relaxed text-neutral-900 shadow-[0_16px_30px_-18px_rgba(0,0,0,0.8)] sm:text-[12px]"
                 style={{ clipPath: receiptClipPath }}
               >
-                <header className="text-center">
-                  <Image
-                    src="/pharm-platform-logo.png"
-                    alt="Pharm Platform"
-                    width={978}
-                    height={329}
-                    className="mx-auto h-10 w-auto max-w-[190px] object-contain"
-                  />
+                <header className="flex flex-col items-center text-center">
+                  <BrandLogo size={40} />
+                  <p className="mt-1.5 text-[10px] font-semibold tracking-[0.18em] text-neutral-800 uppercase">
+                    Pharm Platform
+                  </p>
                   <div className="mt-2 space-y-0.5 text-[10px] text-neutral-500">
                     <p>
                       Receipt #{sale.id}
