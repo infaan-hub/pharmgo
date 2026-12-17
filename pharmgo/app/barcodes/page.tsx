@@ -324,7 +324,7 @@ export default function BarcodesPage() {
 
                 {/* Large full-width Code-128 barcode + human-readable code.
                     Kept on white paper so the bars stay crisp and scannable. */}
-                <div className="pointer-events-none relative z-10 mt-2 rounded-lg bg-white px-1.5 pb-1 pt-1.5 sm:mt-2.5">
+                <div className="barcode-paper pointer-events-none relative z-10 mt-2 rounded-lg px-1.5 pb-1 pt-1.5 sm:mt-2.5">
                   <div className="h-14 w-full sm:h-16">
                     <BarcodeSvg code={m.barcode} />
                   </div>
