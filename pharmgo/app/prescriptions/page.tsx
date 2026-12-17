@@ -272,40 +272,24 @@ export default function PrescriptionsPage() {
         </Card>
         ) : null}
 
-        <div
-          className={
-            isManagerPage
-              ? "grid grid-cols-2 items-start gap-2 sm:gap-3 lg:grid-cols-3"
-              : "space-y-3"
-          }
-        >
+        <div className="grid grid-cols-2 items-start gap-2 sm:gap-3 lg:grid-cols-4">
           {loading ? (
-            isManagerPage ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <Card key={i} className="min-w-0">
-                  <CardContent className="space-y-3 py-4">
-                    <SkeletonText className="h-6" />
-                    <SkeletonText className="h-16" />
-                    <SkeletonText className="h-8" />
-                  </CardContent>
-                </Card>
-              ))
-            ) : (
-              <Card>
-                <CardContent className="space-y-3 py-5">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <SkeletonText key={i} className="h-24" />
-                  ))}
+            Array.from({ length: 6 }).map((_, i) => (
+              <Card key={i} className="min-w-0">
+                <CardContent className="space-y-3 py-4">
+                  <SkeletonText className="h-6" />
+                  <SkeletonText className="h-16" />
+                  <SkeletonText className="h-8" />
                 </CardContent>
               </Card>
-            )
+            ))
           ) : prescriptions.length === 0 ? (
-            <Card className={isManagerPage ? "col-span-full" : undefined}>
+            <Card className="col-span-full">
               <EmptyState title="No prescriptions" subtitle="Uploaded prescriptions awaiting review will appear here." />
             </Card>
           ) : (
             prescriptions.map((p) => (
-              <Card key={p.id} className={isManagerPage ? "min-w-0" : undefined}>
+              <Card key={p.id} className="min-w-0">
                 <CardContent className="py-4">
                   <div
                     className={
