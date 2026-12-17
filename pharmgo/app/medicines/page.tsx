@@ -21,7 +21,7 @@ import { PillIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
 import { MedicineImage } from "@/components/medicine-image";
 import { useToast } from "@/components/ui/toast";
 import { formatCount, formatMoney } from "@/lib/format";
-import { isAdminRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, normalizeRole, portalHref } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import {
   appendImageFile,
@@ -180,6 +180,9 @@ export default function MedicinesPage() {
   const [page, setPage] = React.useState(1);
   const [uploadingId, setUploadingId] = React.useState<string | null>(null);
   const admin = isAdminRole(user?.role);
+  const canViewExpired = ["manager", "dispenser"].includes(
+    normalizeRole(user?.role),
+  );
   const canManage = ["admin", "manager", "dispenser"].includes(
     (user?.role ?? "").toLowerCase(),
   );
@@ -250,11 +253,20 @@ export default function MedicinesPage() {
         title="Medicines"
         description="Your pharmacy's catalogue with cost, price, stock, and barcodes."
         actions={
-          <Link href={`${portalHref(user?.role, "/medicines")}/new`}>
-            <Button size="sm">
-              <PlusIcon size={16} /> Add medicine
-            </Button>
-          </Link>
+          <>
+            {canViewExpired ? (
+              <Link href={portalHref(user?.role, "/medicines/expired")}>
+                <Button variant="secondary" size="sm">
+                  Expired medicines
+                </Button>
+              </Link>
+            ) : null}
+            <Link href={`${portalHref(user?.role, "/medicines")}/new`}>
+              <Button size="sm">
+                <PlusIcon size={16} /> Add medicine
+              </Button>
+            </Link>
+          </>
         }
       />
 

@@ -65,6 +65,7 @@ async function handleGET(request: NextRequest) {
           search: sp.get("search") ?? undefined,
           ordering: sp.get("ordering") ?? undefined,
           includeInactive: sp.get("include_inactive") === "true",
+          expired: sp.get("expired") === "true",
         },
         request.nextUrl.origin,
       ),

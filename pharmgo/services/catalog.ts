@@ -97,12 +97,19 @@ export function categoryDTO(c: {
   };
 }
 
-const ORDERABLE_FIELDS = new Set(["name", "price", "quantity", "created_at"]);
+const ORDERABLE_FIELDS = new Set([
+  "name",
+  "price",
+  "quantity",
+  "created_at",
+  "expiry_date",
+]);
 const FIELD_MAP: Record<string, string> = {
   name: "name",
   price: "price",
   quantity: "quantity",
   created_at: "createdAt",
+  expiry_date: "expiryDate",
 };
 
 export interface MedicineQuery {
@@ -114,6 +121,7 @@ export interface MedicineQuery {
   search?: string;
   ordering?: string;
   includeInactive?: boolean;
+  expired?: boolean;
 }
 
 export async function listMedicines(
@@ -131,6 +139,7 @@ export async function listMedicines(
     ...medicineScopeWhere(user, requestedPharmacyId),
   };
   if (!query.includeInactive) where.isActive = true;
+  if (query.expired) where.expiryDate = { lte: new Date() };
   if (query.category && /^\d+$/.test(query.category)) {
     where.categoryId = BigInt(query.category);
   }
@@ -178,6 +187,15 @@ export async function listMedicines(
     pagination,
     origin,
     "/api/medicines",
+    {
+      category: query.category || undefined,
+      pharmacy_id: query.pharmacy_id || undefined,
+      requires_prescription: query.requires_prescription || undefined,
+      search: query.search || undefined,
+      ordering: query.ordering || undefined,
+      include_inactive: query.includeInactive ? "true" : undefined,
+      expired: query.expired ? "true" : undefined,
+    },
   );
 }
 

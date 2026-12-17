@@ -16,7 +16,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarcodeIcon, DownloadIcon, SearchIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
-import { isAdminRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, normalizeRole, portalHref } from "@/lib/auth/roles";
 import { usePharmacyScope } from "@/hooks/usePharmacyScope";
 import { useToast } from "@/components/ui/toast";
 import { downloadAuthorizedFile, saveBlob } from "@/lib/download";
@@ -80,6 +80,9 @@ export default function BarcodesPage() {
   const { user } = useAuth();
   const toast = useToast();
   const admin = isAdminRole(user?.role);
+  const canViewExpired = ["manager", "dispenser"].includes(
+    normalizeRole(user?.role),
+  );
   const { pharmacyId: scopePharmacyId, setPharmacyId: setScopePharmacyId } =
     usePharmacyScope();
   const [medicines, setMedicines] = React.useState<StudioMedicine[]>([]);
@@ -176,20 +179,29 @@ export default function BarcodesPage() {
         title="Label print studio"
         description="Code-128 shelf & sticker labels (30×20 / 40×25 mm) for primary codes and every unsold unit/pack label."
         actions={
-          <Button
-            loading={printingAll}
-            disabled={printingId !== null}
-            onClick={() =>
-              void printPdf(selected.size ? Array.from(selected) : undefined, {
-                filename: selected.size
-                  ? "barcode-labels-selected.pdf"
-                  : "barcode-labels-all.pdf",
-              })
-            }
-          >
-            <DownloadIcon size={16} />
-            {selected.size ? `Download selected (${selected.size})` : "All barcodes"}
-          </Button>
+          <>
+            {canViewExpired ? (
+              <Link href={portalHref(user?.role, "/barcodes/expired")}>
+                <Button variant="secondary" size="sm">
+                  Expired units
+                </Button>
+              </Link>
+            ) : null}
+            <Button
+              loading={printingAll}
+              disabled={printingId !== null}
+              onClick={() =>
+                void printPdf(selected.size ? Array.from(selected) : undefined, {
+                  filename: selected.size
+                    ? "barcode-labels-selected.pdf"
+                    : "barcode-labels-all.pdf",
+                })
+              }
+            >
+              <DownloadIcon size={16} />
+              {selected.size ? `Download selected (${selected.size})` : "All barcodes"}
+            </Button>
+          </>
         }
       />
 
