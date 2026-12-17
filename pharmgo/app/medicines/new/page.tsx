@@ -34,6 +34,12 @@ const INNER_UNIT_LABELS: Record<string, { one: string; many: string }> = {
   capsule: { one: "capsule", many: "capsules" },
   strip: { one: "strip", many: "strips" },
 };
+const OUTER_UNIT_LABELS: Record<string, { one: string; many: string }> = {
+  bottle: { one: "bottle", many: "bottles" },
+  ml: { one: "ml", many: "ml" },
+  box: { one: "box", many: "boxes" },
+  pack: { one: "pack", many: "packs" },
+};
 
 function unitLabel(unit: string): string {
   return unit || "unit";
@@ -120,6 +126,8 @@ export default function NewMedicinePage() {
   const priceUnit = unitLabel(form.unit_of_measure);
   const innerUnit =
     INNER_UNIT_LABELS[form.unit_of_measure] ?? { one: "unit", many: "units" };
+  const outerUnit =
+    OUTER_UNIT_LABELS[form.unit_of_measure] ?? { one: priceUnit, many: priceUnit };
   const totalPackages = Math.max(0, Math.floor(Number(form.total_packages) || 0));
   const piecesPerPackage = Math.max(0, Math.floor(Number(form.package_size) || 0));
   const openingPieces = packagedUnit ? totalPackages * piecesPerPackage : 0;
@@ -277,55 +285,6 @@ export default function NewMedicinePage() {
                 />
               </Field>
 
-              <Field
-                labelTone="muted"
-                label={
-                  unitSelected
-                    ? `Selling price per ${priceUnit} (TZS) *`
-                    : "Selling price (TZS) *"
-                }
-                hint={
-                  unitSelected
-                    ? `POS selling price for one ${priceUnit}.`
-                    : undefined
-                }
-              >
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  value={form.price}
-                  onChange={(e) => set({ price: e.target.value })}
-                  required
-                  placeholder={
-                    packagedUnit ? (stripUnit ? "1500" : "200") : "500"
-                  }
-                />
-              </Field>
-
-              <Field
-                labelTone="muted"
-                label={
-                  packagedUnit
-                    ? "Cost price per package (TZS)"
-                    : unitSelected
-                      ? `Cost price per ${priceUnit} (TZS)`
-                      : "Cost price (TZS)"
-                }
-                hint={costHint}
-              >
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  value={form.cost_price}
-                  onChange={(e) => set({ cost_price: e.target.value })}
-                  placeholder={packagedUnit ? "2800" : "350"}
-                />
-              </Field>
-
               <Field labelTone="muted" label="Category">
                 <Select
                   value={form.category_id}
@@ -359,17 +318,59 @@ export default function NewMedicinePage() {
               </Field>
             </div>
 
+            {!unitSelected ? (
+              <p className="rounded-xl border border-dashed border-white/10 px-3 py-2.5 text-xs text-muted">
+                Select a unit of measure to set the selling price, cost price,
+                and opening stock.
+              </p>
+            ) : null}
+
             {packagedUnit ? (
               <section className="space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3 sm:p-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                    Packaging &amp; stock
+                    Pricing, packaging &amp; stock
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted">
-                    Stock is counted in {innerUnit.many}. Selling price above is
-                    per {priceUnit}; cost is entered per package and divided
-                    across the {innerUnit.many}.
+                    Stock is counted in {innerUnit.many}. Selling price is per{" "}
+                    {priceUnit}; cost is entered per package and divided across
+                    the {innerUnit.many}.
                   </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                  <Field
+                    labelTone="muted"
+                    label={`Selling price per ${priceUnit} (TZS) *`}
+                    hint={`POS selling price for one ${priceUnit}.`}
+                  >
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={form.price}
+                      onChange={(e) => set({ price: e.target.value })}
+                      required
+                      placeholder={stripUnit ? "1500" : "200"}
+                    />
+                  </Field>
+
+                  <Field
+                    labelTone="muted"
+                    label="Cost price per package (TZS)"
+                    hint={costHint}
+                  >
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={form.cost_price}
+                      onChange={(e) => set({ cost_price: e.target.value })}
+                      placeholder="2800"
+                    />
+                  </Field>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
@@ -447,12 +448,54 @@ export default function NewMedicinePage() {
 
             {unitSelected && !packagedUnit ? (
               <section className="space-y-3 rounded-2xl border border-primary/20 bg-primary/[0.04] p-3 sm:p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                  Opening stock
-                </p>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                    Pricing &amp; opening stock
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    Stock is counted in {outerUnit.many}. Selling and cost price
+                    are per {priceUnit}.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                  <Field
+                    labelTone="muted"
+                    label={`Selling price per ${priceUnit} (TZS) *`}
+                    hint={`POS selling price for one ${priceUnit}.`}
+                  >
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={form.price}
+                      onChange={(e) => set({ price: e.target.value })}
+                      required
+                      placeholder="500"
+                    />
+                  </Field>
+
+                  <Field
+                    labelTone="muted"
+                    label={`Cost price per ${priceUnit} (TZS)`}
+                    hint={costHint}
+                  >
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={form.cost_price}
+                      onChange={(e) => set({ cost_price: e.target.value })}
+                      placeholder="350"
+                    />
+                  </Field>
+                </div>
+
                 <Field
                   labelTone="muted"
-                  label={`Units received (${form.unit_of_measure})`}
+                  label={`Quantity received (${form.unit_of_measure})`}
                   hint={`Stock and one barcode label per ${priceUnit}. Enter 0 if no stock is being received yet.`}
                 >
                   <Input
@@ -469,8 +512,8 @@ export default function NewMedicinePage() {
                 <p className="text-[11px] text-muted">
                   Opening stock:{" "}
                   <strong className="text-foreground">
-                    {openingQuantity.toLocaleString()} {form.unit_of_measure}{" "}
-                    unit(s)
+                    {openingQuantity.toLocaleString()}{" "}
+                    {openingQuantity === 1 ? outerUnit.one : outerUnit.many}
                   </strong>
                 </p>
               </section>
