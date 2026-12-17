@@ -73,11 +73,20 @@ export default function SalesPage() {
 
   return (
     <div className="mobile-zoom-panel mx-auto w-full max-w-[1400px] space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-foreground">Sales</h1>
-        <p className="mt-1 text-sm text-muted">
-          Completed POS sales for your pharmacy. Managers can cancel a sale to restock it.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-foreground">Sales</h1>
+          <p className="mt-1 text-sm text-muted">
+            Completed POS sales for your pharmacy. Managers can cancel a sale to restock it.
+          </p>
+        </div>
+        {canCancel ? (
+          <Link href={portalHref(user?.role, "/sales/return")}>
+            <Button size="sm" variant="secondary">
+              Sale returns/refunds
+            </Button>
+          </Link>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -92,6 +101,7 @@ export default function SalesPage() {
           <option value="">All statuses</option>
           <option value="completed">Completed</option>
           <option value="pending_payment">Pending payment</option>
+          <option value="refunded">Refunded</option>
           <option value="cancelled">Cancelled</option>
         </Select>
         {admin ? (
@@ -170,7 +180,7 @@ export default function SalesPage() {
                       <Link href={portalHref(user?.role, `/receipt/${sale.id}`)}>
                         <Button size="sm" variant="ghost">Receipt</Button>
                       </Link>
-                      {canCancel && sale.status !== "cancelled" ? (
+                      {canCancel && sale.status !== "cancelled" && sale.status !== "refunded" ? (
                         <Button size="sm" variant="danger" onClick={() => void cancel(sale.id)}>
                           Cancel
                         </Button>

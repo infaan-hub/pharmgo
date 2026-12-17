@@ -126,6 +126,27 @@ export interface SaleDTO {
   receipt?: string | null;
 }
 
+export interface SaleReturnLabel {
+  id: string;
+  barcode: string;
+  legacy_barcode: string | null;
+  batch_no: string | null;
+  expiry_date: string | null;
+  sold: boolean;
+}
+
+export interface SaleReturnItem extends SaleItemDTO {
+  returned: boolean;
+  labels: SaleReturnLabel[];
+}
+
+export interface SaleReturnState {
+  sale: SaleDTO;
+  items: SaleReturnItem[];
+  refunded: boolean;
+  fully_returned: boolean;
+}
+
 export interface StockMovement {
   id: string;
   medicine_id: string;

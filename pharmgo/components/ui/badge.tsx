@@ -38,7 +38,7 @@ export function Badge({
 export function statusTone(status: string | null | undefined): Tone {
   const s = (status ?? "").toLowerCase();
   if (["confirmed", "completed", "delivered", "approved", "active"].includes(s)) return "success";
-  if (["pending", "pending_payment", "in_progress", "open"].includes(s)) return "warning";
+  if (["pending", "pending_payment", "in_progress", "open", "refunded"].includes(s)) return "warning";
   if (["cancelled", "failed", "rejected", "out_of_stock", "expired"].includes(s)) return "danger";
   return "neutral";
 }

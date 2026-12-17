@@ -714,6 +714,12 @@ export async function cancelSale(user: CurrentUser, saleId: bigint) {
   if (existing.status === "cancelled") {
     throw new CheckoutError("This sale is already cancelled.", 400);
   }
+  if (existing.status === "refunded") {
+    throw new CheckoutError(
+      "This sale was refunded; it cannot be cancelled.",
+      400,
+    );
+  }
 
   await prisma.$transaction(async (tx) => {
     for (const item of existing.items) {
@@ -765,4 +771,228 @@ export async function cancelSale(user: CurrentUser, saleId: bigint) {
   }).catch(() => undefined);
 
   return getSaleDetail(user, saleId);
+}
+
+// ---------------------------------------------------------------------------
+// Returns / refunds
+// ---------------------------------------------------------------------------
+
+export interface SaleReturnLabel {
+  id: string;
+  barcode: string;
+  legacy_barcode: string | null;
+  batch_no: string | null;
+  expiry_date: string | null;
+  sold: boolean;
+}
+
+export interface SaleReturnItem {
+  id: string;
+  medicine_id: string;
+  medicine_name: string | null;
+  barcode: string | null;
+  quantity: number;
+  price: string;
+  total: string;
+  unit_of_measure: string | null;
+  package_size: number | null;
+  returned: boolean;
+  labels: SaleReturnLabel[];
+}
+
+export interface SaleReturnState {
+  sale: ReturnType<typeof saleDTO>;
+  items: SaleReturnItem[];
+  refunded: boolean;
+  fully_returned: boolean;
+}
+
+function returnReference(saleId: bigint, saleItemId: bigint): string {
+  return `SALE-${saleId.toString()}-RETURN-${saleItemId.toString()}`;
+}
+
+/** One sale with its sold unit labels and per-item return status. */
+export async function getSaleReturnState(
+  user: CurrentUser,
+  saleId: bigint,
+): Promise<SaleReturnState> {
+  const sale = await loadAccessibleSale(user, saleId);
+  const [labels, restocks] = await Promise.all([
+    prisma.medicineBarcode.findMany({
+      where: { saleId },
+      select: {
+        id: true,
+        barcode: true,
+        legacyBarcode: true,
+        medicineId: true,
+        batchNo: true,
+        expiryDate: true,
+        soldAt: true,
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.stockMovement.findMany({
+      where: { reference: { startsWith: `SALE-${saleId.toString()}-RETURN-` } },
+      select: { reference: true },
+    }),
+  ]);
+  const returnedRefs = new Set(restocks.map((r) => r.reference));
+  const items: SaleReturnItem[] = sale.items.map((item) => ({
+    id: item.id.toString(),
+    medicine_id: item.medicineId.toString(),
+    medicine_name: item.medicine.name,
+    barcode: item.medicine.barcode,
+    quantity: item.quantity,
+    price: String(item.price),
+    total: String(item.total),
+    unit_of_measure: item.medicine.unitOfMeasure ?? null,
+    package_size: item.medicine.packageSize ?? null,
+    returned: returnedRefs.has(returnReference(saleId, item.id)),
+    labels: labels
+      .filter((l) => l.medicineId === item.medicineId)
+      .map((l) => ({
+        id: l.id,
+        barcode: l.barcode,
+        legacy_barcode: l.legacyBarcode,
+        batch_no: l.batchNo,
+        expiry_date: l.expiryDate ? l.expiryDate.toISOString() : null,
+        sold: l.soldAt !== null,
+      })),
+  }));
+  const refunded = sale.status === "refunded";
+  return {
+    sale: saleDTO(sale),
+    items,
+    refunded,
+    fully_returned: refunded && items.every((i) => i.returned),
+  };
+}
+
+/** Find a sale by its receipt control number for the return flow. */
+export async function lookupSaleForReturn(
+  user: CurrentUser,
+  controlNumber: string,
+): Promise<SaleReturnState> {
+  const term = controlNumber.trim();
+  if (!term) throw new CheckoutError("Enter the receipt control number.", 400);
+  const sale = await prisma.sale.findFirst({
+    where: { controlNumber: term, ...saleScopeWhere(user) },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (!sale) {
+    throw new CheckoutError("No sale matches that control number.", 404);
+  }
+  return getSaleReturnState(user, sale.id);
+}
+
+/** Confirm the refund for a sale. Idempotent; items are restocked later. */
+export async function confirmSaleRefund(
+  user: CurrentUser,
+  saleId: bigint,
+): Promise<SaleReturnState> {
+  const sale = await loadAccessibleSale(user, saleId);
+  if (sale.status === "cancelled") {
+    throw new CheckoutError(
+      "This sale was cancelled and cannot be refunded.",
+      400,
+    );
+  }
+  if (sale.status !== "refunded") {
+    await prisma.sale.update({
+      where: { id: saleId },
+      data: { status: "refunded" },
+    });
+    await recordAuditLog({
+      actorId: user.id,
+      action: "POS_SALE_REFUNDED",
+      entityType: "SALE",
+      entityId: saleId.toString(),
+      summary: `Sale #${saleId.toString()} refunded by ${user.fullName || user.username}.`,
+    });
+    const pharmacyId =
+      user.pharmacyId ??
+      sale.items.find((i) => i.medicine.pharmacyId)?.medicine.pharmacyId ??
+      null;
+    await notifyPharmacyUsers(pharmacyId, ["manager"], {
+      type: "SALE_REFUNDED",
+      severity: "warning",
+      title: "Sale refunded",
+      body: `Sale #${saleId.toString()} was refunded by ${user.fullName || user.username}. Items are restocked as they are returned.`,
+      linkPath: `/sales/${saleId.toString()}`,
+      entityType: "SALE",
+      entityId: saleId.toString(),
+      dedupeKeyBase: `SALE_REFUNDED:${saleId.toString()}`,
+      excludeUserId: user.id,
+    }).catch(() => undefined);
+  }
+  return getSaleReturnState(user, saleId);
+}
+
+/**
+ * Return one sale item to stock after a refund: quantity back on the
+ * medicine, an IN movement tagged with the return reference, and the
+ * item's sold unit labels released to unsold stock.
+ */
+export async function returnSaleItem(
+  user: CurrentUser,
+  saleId: bigint,
+  saleItemId: bigint,
+): Promise<SaleReturnState> {
+  const sale = await loadAccessibleSale(user, saleId);
+  if (sale.status === "cancelled") {
+    throw new CheckoutError(
+      "This sale was cancelled; its items were already restocked.",
+      400,
+    );
+  }
+  if (sale.status !== "refunded") {
+    throw new CheckoutError(
+      "Confirm the refund before returning items to stock.",
+      400,
+    );
+  }
+  const item = sale.items.find((i) => i.id === saleItemId);
+  if (!item) throw new CheckoutError("Sale item not found.", 404);
+  const reference = returnReference(saleId, item.id);
+
+  await prisma.$transaction(async (tx) => {
+    const already = await tx.stockMovement.findFirst({
+      where: { reference },
+      select: { id: true },
+    });
+    if (already) {
+      throw new CheckoutError("This item was already returned to stock.", 400);
+    }
+    await tx.medicine.update({
+      where: { id: item.medicineId },
+      data: { quantity: { increment: item.quantity } },
+    });
+    await tx.stockMovement.create({
+      data: {
+        medicineId: item.medicineId,
+        saleItemId: item.id,
+        quantity: item.quantity,
+        movementType: "IN",
+        performedById: user.id,
+        reference,
+        notes: "Sale return — restocked",
+      },
+    });
+    // Release this medicine's sold unit labels back to unsold stock.
+    await tx.medicineBarcode.updateMany({
+      where: { saleId, medicineId: item.medicineId },
+      data: { soldAt: null, saleId: null },
+    });
+  });
+
+  await recordAuditLog({
+    actorId: user.id,
+    action: "POS_SALE_RETURNED_TO_STOCK",
+    entityType: "SALE",
+    entityId: saleId.toString(),
+    summary: `Sale #${saleId.toString()} item ${item.id.toString()} (${item.medicine.name} ×${item.quantity}) returned to stock by ${user.fullName || user.username}.`,
+  });
+
+  return getSaleReturnState(user, saleId);
 }
