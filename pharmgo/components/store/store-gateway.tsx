@@ -45,6 +45,41 @@ async function imageToDataUrl(url: string): Promise<string | null> {
   }
 }
 
+/** Rasterize the card SVG onto a canvas and encode it as a JPG blob. */
+async function svgToJpegBlob(
+  svg: string,
+  width: number,
+  height: number,
+): Promise<Blob | null> {
+  const url = URL.createObjectURL(
+    new Blob([svg], { type: "image/svg+xml" }),
+  );
+  try {
+    const img = document.createElement("img");
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () =>
+        reject(new Error("Could not render the gateway card."));
+      img.src = url;
+    });
+    const scale = 2; // sharp text and QR modules in the exported JPG
+    const canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    // JPEG has no transparency; the card is white-backed.
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve) =>
+      canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.92),
+    );
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Gateway card: "Scan Here" QR to the pharmacy sign-in link + share tools. */
 export function StoreGateway({
   pharmacyId,
@@ -107,11 +142,11 @@ export function StoreGateway({
       toast("QR image unavailable right now.", "error");
       return;
     }
-    // Export the whole gateway card, not just the bare QR square.
+    // Export the whole gateway card as a JPG, matching the on-screen card.
     const imageDataUrl = pharmacyImageUrl
       ? await imageToDataUrl(pharmacyImageUrl)
       : null;
-    const svg = buildGatewayCardSvg({
+    const card = buildGatewayCardSvg({
       pharmacyName: pharmacy?.name ?? qr.pharmacy_name,
       locationLine: [pharmacy?.location, pharmacy?.phone]
         .filter(Boolean)
@@ -120,11 +155,17 @@ export function StoreGateway({
       qrSvg: qr.qr_svg,
       imageDataUrl,
     });
-    const blob = new Blob([svg], { type: "image/svg+xml" });
+    const blob = await svgToJpegBlob(card.svg, card.width, card.height).catch(
+      () => null,
+    );
+    if (!blob) {
+      toast("Could not build the gateway card image.", "error");
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `pharmacy-${pharmacyId}-gateway-card.svg`;
+    a.download = `pharmacy-${pharmacyId}-gateway-card.jpg`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
