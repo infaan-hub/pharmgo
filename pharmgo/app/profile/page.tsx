@@ -47,7 +47,18 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = React.useState<string | null>(null);
   const [pharmacy, setPharmacy] = React.useState<Pharmacy | null>(null);
   const [pushBusy, setPushBusy] = React.useState(false);
+  const [appMode, setAppMode] = React.useState<string | null>(null);
   const photoRef = React.useRef<HTMLInputElement>(null);
+
+  // Shows whether the device launched us as an installed app (standalone)
+  // or as a browser page - handy when testing "Add to Home Screen".
+  React.useEffect(() => {
+    const standalone =
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true;
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    setAppMode(`${standalone ? "installed" : "browser"}${ios ? " · iOS" : ""}`);
+  }, []);
 
   React.useEffect(() => {
     if (user) {
@@ -173,9 +184,14 @@ export default function ProfilePage() {
   return (
     <div className="mobile-zoom-panel mx-auto max-w-[1040px] space-y-2.5 sm:space-y-4 lg:space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
-          My Profile
-        </h1>
+        <div>
+          <h1 className="font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
+            My Profile
+          </h1>
+          {appMode ? (
+            <p className="text-[10px] text-faint sm:text-xs">App mode: {appMode}</p>
+          ) : null}
+        </div>
         <Button
           size="sm"
           variant="secondary"

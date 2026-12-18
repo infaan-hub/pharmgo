@@ -8,23 +8,16 @@ import { CartIcon, HomeIcon, PillIcon } from "@/components/ui/icons";
 import { portalHref } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 
-/** Glass bottom navigation shown only in the installed app at phone widths. */
+/** Glass bottom navigation shown at phone widths, in the installed app and
+ *  in mobile browsers alike (browser chrome cannot be hidden from a page). */
 export function useAppNavBarShown(): boolean {
   const [shown, setShown] = React.useState(false);
   React.useEffect(() => {
     const query = window.matchMedia("(max-width: 1023px)");
-    const standaloneQuery = window.matchMedia("(display-mode: standalone)");
-    const navStandalone =
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-    const sync = () =>
-      setShown(query.matches && (standaloneQuery.matches || navStandalone));
+    const sync = () => setShown(query.matches);
     sync();
     query.addEventListener("change", sync);
-    standaloneQuery.addEventListener("change", sync);
-    return () => {
-      query.removeEventListener("change", sync);
-      standaloneQuery.removeEventListener("change", sync);
-    };
+    return () => query.removeEventListener("change", sync);
   }, []);
   return shown;
 }
