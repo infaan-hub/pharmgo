@@ -31,6 +31,7 @@ export async function GET(
     start_url: startUrl,
     scope: "/",
     display: "standalone",
+    display_override: ["standalone", "minimal-ui", "browser"],
     background_color: "#141519",
     theme_color: "#D2E2EC",
     icons: [
@@ -48,7 +49,7 @@ export async function GET(
   return NextResponse.json(manifest, {
     headers: {
       "Content-Type": "application/manifest+json",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "public, max-age=0, must-revalidate",
       Location: `${env.publicUrl}${startUrl}`,
     },
   });
