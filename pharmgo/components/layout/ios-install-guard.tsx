@@ -4,11 +4,13 @@ import * as React from "react";
 import { XIcon } from "@/components/ui/icons";
 
 /**
- * iOS in-app browsers (WhatsApp/Instagram/Chrome) cannot install PWAs —
- * guide the user to Safari. Renders nothing elsewhere.
+ * iOS browsers cannot hide Safari's buttons on their own. In Safari (and in
+ * in-app browsers such as WhatsApp/Instagram) this guides the user to
+ * install PharmGo so it runs full screen. Renders nothing elsewhere or once
+ * installed.
  */
 export function IosInstallGuard() {
-  const [visible, setVisible] = React.useState(false);
+  const [mode, setMode] = React.useState<"safari" | "in-app" | null>(null);
 
   React.useEffect(() => {
     const ua = navigator.userAgent;
@@ -16,11 +18,12 @@ export function IosInstallGuard() {
     const isStandalone =
       window.matchMedia?.("(display-mode: standalone)").matches ||
       (navigator as unknown as { standalone?: boolean }).standalone === true;
+    if (!isIos || isStandalone) return;
     const inAppBrowser = /CriOS|FxiOS|Instagram|FBAN|FBAV|WhatsApp/i.test(ua);
-    if (isIos && !isStandalone && inAppBrowser) setVisible(true);
+    setMode(inAppBrowser ? "in-app" : "safari");
   }, []);
 
-  if (!visible) return null;
+  if (!mode) return null;
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[70] px-4 pb-4 print:hidden">
@@ -28,19 +31,33 @@ export function IosInstallGuard() {
         <button
           type="button"
           aria-label="Dismiss"
-          onClick={() => setVisible(false)}
+          onClick={() => setMode(null)}
           className="absolute right-3 top-3 rounded-full p-1 text-faint hover:bg-white/[0.07] hover:text-foreground"
         >
           <XIcon size={15} />
         </button>
-        <p className="pr-6 text-sm font-semibold text-foreground">
-          Open this link in Safari to install the app
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
-          This in-app browser can&apos;t add PharmGo to your home screen. Tap
-          Safari (or Share → Open in Safari), then Share → “Add to Home
-          Screen” so the installed app works without browser buttons.
-        </p>
+        {mode === "safari" ? (
+          <>
+            <p className="pr-6 text-sm font-semibold text-foreground">
+              Install PharmGo to hide the Safari buttons
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Tap Share → “Add to Home Screen”. Opened from the home screen,
+              PharmGo runs full screen without Safari&apos;s toolbar.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="pr-6 text-sm font-semibold text-foreground">
+              Open this link in Safari to install the app
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              This in-app browser can&apos;t add PharmGo to your home screen.
+              Tap Safari (or Share → Open in Safari), then Share → “Add to
+              Home Screen” so the installed app works without browser buttons.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
