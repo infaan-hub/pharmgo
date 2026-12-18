@@ -13,14 +13,11 @@ export default function HomePage() {
       <div className="w-full max-w-xl space-y-7 text-center">
         <div className="flex flex-col items-center gap-2">
           <BrandLogo size={64} priority />
-          <span className="font-display text-base font-extrabold tracking-tight text-foreground">
-            Pharm Platform
-          </span>
         </div>
 
         <div className="space-y-3">
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Modern pharmacy POS & inventory
+            Pharm Platform
           </h1>
           <p className="text-sm leading-relaxed text-muted sm:text-base">
             Pharm Platform runs your pharmacy end to end: point of sale, stock
