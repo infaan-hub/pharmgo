@@ -6,8 +6,6 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "PharmGo",
     short_name: "PharmGo",
-    description:
-      "Pharmacy POS, barcode inventory, prescription verification, and sales analytics.",
     id: "/",
     start_url: "/",
     scope: "/",
