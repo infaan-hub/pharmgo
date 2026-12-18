@@ -486,10 +486,10 @@ export default function PharmacyManagePage() {
             <p className="text-sm font-medium text-foreground">Add staff account</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Full name" labelTone="muted">
-                <Input value={staffForm.full_name} onChange={(e) => setStaffForm((p) => ({ ...p, full_name: e.target.value }))} required placeholder="Fatma Ali" />
+                <Input value={staffForm.full_name} onChange={(e) => setStaffForm((p) => ({ ...p, full_name: e.target.value }))} required placeholder="Full name" />
               </Field>
               <Field label="Username" labelTone="muted">
-                <Input value={staffForm.username} onChange={(e) => setStaffForm((p) => ({ ...p, username: e.target.value }))} required placeholder="fatma.manager" />
+                <Input value={staffForm.username} onChange={(e) => setStaffForm((p) => ({ ...p, username: e.target.value }))} required placeholder="Username" />
               </Field>
               <Field label="Email" labelTone="muted">
                 <Input type="email" value={staffForm.email} onChange={(e) => setStaffForm((p) => ({ ...p, email: e.target.value }))} required />

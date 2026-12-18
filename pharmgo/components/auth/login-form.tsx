@@ -81,12 +81,12 @@ export function LoginForm({
         </div>
       ) : null}
 
-      <Field label="Username or email">
+      <Field label="Username">
         <Input
           autoComplete="username"
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
-          placeholder="e.g. fatma.manager"
+          placeholder="Username"
           required
         />
       </Field>
@@ -96,7 +96,7 @@ export function LoginForm({
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Your password"
+          placeholder="Password"
           required
         />
       </Field>
@@ -109,10 +109,6 @@ export function LoginForm({
             : "Sign in"}
       </Button>
 
-      <p className="text-center text-xs leading-relaxed text-faint">
-        Access is limited to assigned pharmacy staff. After 10 failed
-        attempts an account is locked until an administrator unblocks it.
-      </p>
     </form>
   );
 }

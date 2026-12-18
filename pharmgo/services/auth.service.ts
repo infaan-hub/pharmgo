@@ -260,12 +260,7 @@ export async function loginUser(
   }
 
   const user = await prisma.user.findFirst({
-    where: {
-      OR: [
-        { username: { equals: identifier, mode: "insensitive" } },
-        { email: { equals: identifier, mode: "insensitive" } },
-      ],
-    },
+    where: { username: { equals: identifier, mode: "insensitive" } },
   });
 
   if (

@@ -190,16 +190,16 @@ export default function UsersPage() {
             <form onSubmit={create} className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Full name" labelTone="muted">
-              <Input value={form.full_name} onChange={(e) => set({ full_name: e.target.value })} required placeholder="Fatma Ali" />
+              <Input value={form.full_name} onChange={(e) => set({ full_name: e.target.value })} required placeholder="Full name" />
             </Field>
             <Field label="Username" labelTone="muted">
-              <Input value={form.username} onChange={(e) => set({ username: e.target.value })} required placeholder="fatma.manager" />
+              <Input value={form.username} onChange={(e) => set({ username: e.target.value })} required placeholder="Username" />
             </Field>
             <Field label="Email" labelTone="muted">
-              <Input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} required placeholder="fatma@pharmacy.tz" />
+              <Input type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} required placeholder="Email" />
             </Field>
             <Field label="Phone" labelTone="muted">
-              <Input value={form.phone} onChange={(e) => set({ phone: e.target.value })} required placeholder="07XX XXX XXX" />
+              <Input value={form.phone} onChange={(e) => set({ phone: e.target.value })} required placeholder="Phone number" />
             </Field>
             <Field label="Temporary password" labelTone="muted">
               <Input type="password" value={form.password} onChange={(e) => set({ password: e.target.value })} required autoComplete="new-password" />
