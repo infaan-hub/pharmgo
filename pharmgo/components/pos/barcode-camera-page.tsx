@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarcodeCameraScanner, errorBuzz } from "@/components/barcode-camera-scanner";
+import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { useMarketPosCart } from "@/hooks/useMarketPosCart";
 import { apiGet } from "@/lib/api";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -81,10 +81,11 @@ export function BarcodeCameraPage() {
       }, 1500);
     } catch (err) {
       handlingRef.current = false;
-      errorBuzz();
       const message = err instanceof Error ? err.message : "Scan failed.";
       setLastError(message);
       toast(message, "error");
+      // Rethrow so the scanner plays the single decline buzz.
+      throw err;
     }
   };
 

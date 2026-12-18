@@ -7,36 +7,68 @@ import { Input } from "@/components/ui/input";
 import { CameraIcon, XIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
-function beep(freq = 880, ms = 90) {
-  try {
+// One persistent AudioContext for every scan beep. Browsers cap the number
+// of contexts, so it is created lazily once and resumed on each use.
+let audioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (!audioCtx) {
     const Ctx =
       window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
+    if (!Ctx) return null;
+    audioCtx = new Ctx();
+  }
+  if (audioCtx.state === "suspended") void audioCtx.resume();
+  return audioCtx;
+}
+
+function beep(
+  freq: number,
+  ms: number,
+  delayMs = 0,
+  type: OscillatorType = "square",
+) {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const start = ctx.currentTime + delayMs / 1000;
+    const end = start + ms / 1000;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
+    osc.type = type;
     osc.frequency.value = freq;
-    gain.gain.value = 0.08;
+    gain.gain.setValueAtTime(0.08, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
     osc.connect(gain);
     gain.connect(ctx.destination);
-    osc.start();
-    window.setTimeout(() => {
-      osc.stop();
-      void ctx.close();
-    }, ms);
+    osc.start(start);
+    osc.stop(end);
   } catch {
     // audio unavailable — ignore
   }
 }
 
-export function successBeep() {
-  beep(880, 90);
+function vibrate(pattern: number | number[]) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // vibration unavailable — ignore
+  }
 }
 
+/** Accepted scan: 1200 Hz square beep + a short vibration. */
+export function successBeep() {
+  beep(1200, 110, 0, "square");
+  vibrate(60);
+}
+
+/** Declined scan: double buzz at 220 Hz then 170 Hz. */
 export function errorBuzz() {
-  beep(180, 220);
+  beep(220, 120, 0, "square");
+  beep(170, 160, 130, "square");
 }
 
 export function BarcodeCameraScanner({
@@ -84,11 +116,11 @@ export function BarcodeCameraScanner({
             if (recent) return;
             lastHandledRef.current = { code, at: now };
             setLastCode(code);
-            successBeep();
             void (async () => {
               setBusy(true);
               try {
                 await onScanRef.current(code);
+                successBeep();
               } catch {
                 errorBuzz();
               } finally {
