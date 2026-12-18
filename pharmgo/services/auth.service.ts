@@ -146,16 +146,11 @@ function isMissingRefreshTable(error: unknown): boolean {
 async function issueTokenPairInternal(
   user: { id: bigint; role: string; username: string },
   clientKind: SessionClientKind = "browser",
-  previousSessionExp?: number | null,
 ) {
   const access = await signAccessToken(user);
   const jti = randomJti();
   const nowSeconds = Math.floor(Date.now() / 1000);
-  const deadlineSeconds = refreshSessionDeadline(
-    clientKind,
-    nowSeconds,
-    previousSessionExp ?? undefined,
-  );
+  const deadlineSeconds = refreshSessionDeadline(clientKind, nowSeconds);
   const refresh = await signRefreshToken(user, jti, {
     clientKind,
     expiresAtSeconds: deadlineSeconds,
@@ -540,13 +535,7 @@ export async function refreshTokens(
   const kind = normalizeSessionClientKind(
     claims.client_kind ?? clientKindHint ?? undefined,
   );
-  const previousExp =
-    typeof claims.session_exp === "number"
-      ? claims.session_exp
-      : typeof claims.exp === "number"
-        ? claims.exp
-        : null;
-  const tokens = await issueTokenPairInternal(user, kind, previousExp);
+  const tokens = await issueTokenPairInternal(user, kind);
 
   if (trackTable && presentedRecord) {
     await prisma.refreshToken

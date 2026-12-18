@@ -4,8 +4,9 @@
 //   - Authorization: Bearer <access>
 //   - Access token lifetime: 30 minutes
 //   - Refresh token rotation (HttpOnly cookie + jti) with a session kind:
-//     browser sessions expire absolutely after 3 hours; installed-app
-//     sessions use a long sliding window renewed on every refresh.
+//     browser sessions end after 3 hours of inactivity; installed-app
+//     sessions use a long sliding window renewed on every refresh, so the
+//     user stays signed in until they sign out themselves.
 
 import { jwtVerify, SignJWT, type JWTPayload } from "jose";
 import {
@@ -28,23 +29,24 @@ export function normalizeSessionClientKind(
 }
 
 /**
- * Absolute expiry (epoch seconds) for a refresh token of the given kind.
- * Browser: the sign-in deadline is preserved across rotations
- * (`previousSessionExp` wins; only brand-new/legacy sessions start a fresh
- * 3-hour window). App: sliding — every issuance extends the window.
+ * Deadline (epoch seconds) for a refresh token of the given kind.
+ *
+ * Both kinds slide on every refresh:
+ * - browser: 3 hours of inactivity. The next refresh after that fails, so
+ *   an idle browser tab signs out while active use keeps the session.
+ * - app (desktop / iOS / Android installs): a year-long sliding window, so
+ *   the user stays signed in until they sign out themselves.
  */
 export function refreshSessionDeadline(
   kind: SessionClientKind,
   nowSeconds: number,
-  previousSessionExp?: number | null,
 ): number {
-  if (kind === "app") {
-    return nowSeconds + APP_REFRESH_TOKEN_TTL_SECONDS;
-  }
-  if (typeof previousSessionExp === "number" && Number.isFinite(previousSessionExp)) {
-    return previousSessionExp;
-  }
-  return nowSeconds + BROWSER_SESSION_TTL_SECONDS;
+  return (
+    nowSeconds +
+    (kind === "app"
+      ? APP_REFRESH_TOKEN_TTL_SECONDS
+      : BROWSER_SESSION_TTL_SECONDS)
+  );
 }
 
 export type Role = "admin" | "manager" | "dispenser" | "viewer" | string;
@@ -64,7 +66,7 @@ export interface RefreshTokenClaims extends JWTPayload {
   username: string;
   /** Session kind captured at sign-in ("app" | "browser"); absent on legacy tokens. */
   client_kind?: string;
-  /** Absolute session deadline (epoch seconds); equals `exp` on new tokens. */
+  /** Session deadline (epoch seconds); equals `exp` on new tokens. */
   session_exp?: number;
 }
 
