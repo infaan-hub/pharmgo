@@ -1,6 +1,7 @@
 // Public landing page. The pharmacy picker (staff sign-in) lives at /stores.
 
 import Link from "next/link";
+import { AppEntryRedirect } from "@/components/auth/app-entry-redirect";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { ChatIcon } from "@/components/ui/icons";
@@ -10,6 +11,7 @@ const JOIN_WHATSAPP_URL = "https://wa.me/255711252758";
 export default function HomePage() {
   return (
     <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
+      <AppEntryRedirect />
       <div className="w-full max-w-xl space-y-7 text-center">
         <div className="flex flex-col items-center gap-2">
           <BrandLogo size={64} priority />

@@ -8,6 +8,7 @@ export const AUTH_CHANGE_EVENT = "pharmgo-auth-change";
 const ACCESS_TOKEN_KEY = "pharmgo_access_token";
 const DEVICE_ID_KEY = "pharmgo_device_id";
 const SESSION_ENDED_KEY = "pharmgo_session_ended";
+const LOGIN_PHARMACY_KEY = "pharmgo_login_pharmacy";
 
 function notify() {
   if (typeof window !== "undefined") {
@@ -63,7 +64,7 @@ export function getOrCreateDeviceId(): string {
 }
 
 /** "app" when running as an installed PWA (standalone display mode),
- *  otherwise "browser" (3-hour absolute session). */
+ *  otherwise "browser" (3-hour idle session). */
 export function detectSessionClientKind(): "app" | "browser" {
   if (typeof window === "undefined") return "browser";
   const standalone =
@@ -93,6 +94,28 @@ export function consumeSessionEndedMessage(): string | null {
     const message = window.sessionStorage.getItem(SESSION_ENDED_KEY);
     if (message) window.sessionStorage.removeItem(SESSION_ENDED_KEY);
     return message;
+  } catch {
+    return null;
+  }
+}
+
+/** Remember the pharmacy login page (/login/:id) last used, so the
+ *  installed app can reopen it and sign-out returns to it. */
+export function rememberLoginPharmacy(id: string): void {
+  if (typeof window === "undefined") return;
+  if (!/^\d+$/.test(id)) return;
+  try {
+    window.localStorage.setItem(LOGIN_PHARMACY_KEY, id);
+  } catch {
+    // storage unavailable — the app just starts at the root instead
+  }
+}
+
+export function rememberedLoginPharmacy(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const id = window.localStorage.getItem(LOGIN_PHARMACY_KEY);
+    return id && /^\d+$/.test(id) ? id : null;
   } catch {
     return null;
   }

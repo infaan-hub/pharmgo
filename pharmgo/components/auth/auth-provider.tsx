@@ -8,6 +8,7 @@ import {
   clearAccessToken,
   getAccessToken,
   markSessionEnded,
+  rememberedLoginPharmacy,
   setAccessToken,
 } from "@/lib/auth/client";
 import {
@@ -175,7 +176,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = React.useCallback(async () => {
     const redirectTo =
       loginRedirectRef.current ??
-      (user ? loginPathForRole(user.role, user.pharmacy_id ?? undefined) : null);
+      (user
+        ? loginPathForRole(
+            user.role,
+            user.pharmacy_id ?? rememberedLoginPharmacy() ?? undefined,
+          )
+        : null);
     loginRedirectRef.current = null;
     await logoutRequest();
     setUser(null);

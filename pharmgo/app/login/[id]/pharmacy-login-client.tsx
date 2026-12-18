@@ -9,6 +9,7 @@ import {
   onboardingStorageKey,
   type OnboardingPharmacy,
 } from "@/components/onboarding/pharmacy-onboarding";
+import { rememberLoginPharmacy } from "@/lib/auth/client";
 
 export function PharmacyLoginClient({
   pharmacyId,
@@ -19,6 +20,12 @@ export function PharmacyLoginClient({
 }) {
   const [showOnboarding, setShowOnboarding] = React.useState(false);
   const [checked, setChecked] = React.useState(false);
+
+  React.useEffect(() => {
+    // Remember this branch so the installed app reopens here after
+    // sign-out instead of the root page.
+    if (pharmacy) rememberLoginPharmacy(pharmacyId);
+  }, [pharmacy, pharmacyId]);
 
   React.useEffect(() => {
     const standalone =
