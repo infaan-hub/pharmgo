@@ -33,7 +33,7 @@ export async function generateMetadata({
   const { id } = await params;
   const pharmacy = await loadPharmacy(id);
   if (!pharmacy) {
-    return { title: "Pharmacy sign-in — PharmGo" };
+    return { title: "PharmGo" };
   }
   const description = [pharmacy.location, pharmacy.phone]
     .filter(Boolean)
@@ -44,21 +44,21 @@ export async function generateMetadata({
     : `${env.publicUrl}/icon-512.png`;
   const url = `${env.publicUrl}/login/${pharmacy.id.toString()}`;
   return {
-    title: `${pharmacy.name} — Staff sign-in | PharmGo`,
+    title: "PharmGo",
     description: description || "Pharmacy staff sign-in for POS and inventory.",
     manifest: `/api/pharmacies/${pharmacy.id.toString()}/manifest`,
     openGraph: {
-      title: `${pharmacy.name} — PharmGo Pharmacy POS`,
+      title: "PharmGo",
       description: description || "Staff sign-in for POS and inventory.",
       siteName: "PharmGo",
       type: "website",
       locale: "en_TZ",
       url,
-      images: [{ url: imageUrl, alt: pharmacy.name }],
+      images: [{ url: imageUrl, alt: "PharmGo" }],
     },
     twitter: {
       card: "summary",
-      title: `${pharmacy.name} — PharmGo`,
+      title: "PharmGo",
       description: description || "Staff sign-in for POS and inventory.",
       images: [imageUrl],
     },
