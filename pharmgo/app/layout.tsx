@@ -6,7 +6,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { Shell } from "@/components/layout/shell";
 import { env } from "@/lib/env";
 
-const APP_TITLE = "PharmGo — Pharmacy POS, Inventory & Pharmacy Management";
+const APP_TITLE = "PharmGo";
 const APP_DESCRIPTION =
   "PharmGo point of sale, barcode inventory, prescription verification, and sales analytics for every pharmacy.";
 

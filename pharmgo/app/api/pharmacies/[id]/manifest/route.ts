@@ -27,7 +27,7 @@ export async function GET(
   const manifest = {
     name: "PharmGo",
     short_name: "PharmGo",
-    description: `${pharmacy.name} — pharmacy POS & inventory by PharmGo.`,
+    description: "Pharmacy POS, inventory, prescriptions, and sales analytics.",
     id: startUrl,
     start_url: startUrl,
     scope: "/",
