@@ -85,7 +85,7 @@ export function PharmacyLoginClient({
             ) : (
               <div className="rounded-[10px] border border-danger/25 bg-danger-soft px-3 py-2 text-xs text-danger">
                 This pharmacy link could not be found.{" "}
-                <Link href="/" className="font-semibold underline">
+                <Link href="/stores" className="font-semibold underline">
                   Pick a pharmacy
                 </Link>
               </div>

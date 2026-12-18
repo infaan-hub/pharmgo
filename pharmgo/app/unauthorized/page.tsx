@@ -24,7 +24,7 @@ export default function UnauthorizedPage() {
         <Link href={user ? defaultHomeForRole(user.role) : "/"}>
           <Button>Go to my workspace</Button>
         </Link>
-        <Link href="/">
+        <Link href="/stores">
           <Button variant="secondary">Pharmacy picker</Button>
         </Link>
       </div>

@@ -30,7 +30,7 @@ export default function AdminLoginPage() {
           <LoginForm adminOnly />
         </div>
 
-        <Link href="/" className="block">
+        <Link href="/stores" className="block">
           <Button variant="secondary" className="w-full">
             Choose pharmacy
           </Button>

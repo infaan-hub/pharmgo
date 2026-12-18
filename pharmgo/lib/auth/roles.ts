@@ -59,7 +59,7 @@ export const DASHBOARD_ROLES: readonly string[] = [
 ];
 
 /** Paths accessible without signing in. Login pages are matched by helpers below. */
-export const PUBLIC_PATHS = ["/", "/unauthorized"] as const;
+export const PUBLIC_PATHS = ["/", "/stores", "/unauthorized"] as const;
 
 /** Administrator sign-in page (admins only). */
 export const ADMIN_LOGIN_PATH = "/admin-admin/login";
@@ -277,7 +277,7 @@ export function portalHref(
  * left untouched.
  */
 export function adminCanonicalRedirect(pathname: string): string | null {
-  if (pathname === "/" || isPortalPath(pathname) || isAuthUtilityPath(pathname)) {
+  if (isPublicPath(pathname) || isPortalPath(pathname) || isAuthUtilityPath(pathname)) {
     return null;
   }
   if (pathname === "/dashboard" || pathname === "/dashboard/") {
@@ -294,7 +294,7 @@ export function adminCanonicalRedirect(pathname: string): string | null {
  * return its canonical `/manager/...` path.
  */
 export function managerCanonicalRedirect(pathname: string): string | null {
-  if (pathname === "/" || isPortalPath(pathname) || isAuthUtilityPath(pathname)) {
+  if (isPublicPath(pathname) || isPortalPath(pathname) || isAuthUtilityPath(pathname)) {
     return null;
   }
   if (!canAccessPath("manager", pathname)) return null;
@@ -312,7 +312,7 @@ export function managerCanonicalRedirect(pathname: string): string | null {
  * return its canonical `/dispenser/...` path.
  */
 export function dispenserCanonicalRedirect(pathname: string): string | null {
-  if (pathname === "/" || isPortalPath(pathname) || isAuthUtilityPath(pathname)) {
+  if (isPublicPath(pathname) || isPortalPath(pathname) || isAuthUtilityPath(pathname)) {
     return null;
   }
   if (!canAccessPath("dispenser", pathname)) return null;
