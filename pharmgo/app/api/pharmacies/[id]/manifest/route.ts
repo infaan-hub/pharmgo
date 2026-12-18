@@ -31,7 +31,6 @@ export async function GET(
     start_url: startUrl,
     scope: "/",
     display: "standalone",
-    display_override: ["standalone", "minimal-ui", "browser"],
     background_color: "#141519",
     theme_color: "#D2E2EC",
     icons: [
