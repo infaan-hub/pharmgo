@@ -26,6 +26,7 @@ interface LookupResponse {
     packageSize?: number | null;
   };
   packaging: { quantityMultiplier: number; isPrimary: boolean };
+  isSold: boolean;
 }
 
 export function BarcodeCameraPage() {
@@ -50,6 +51,13 @@ export function BarcodeCameraPage() {
         );
       } catch {
         // Lookup errors are surfaced by cart.addScan.
+      }
+      // An already sold / used label is declined here, before any redirect,
+      // so the camera page never navigates away for it.
+      if (found?.isSold) {
+        throw new Error(
+          `Barcode ${trimmed} was already sold and cannot be scanned again.`,
+        );
       }
       if (
         found &&
