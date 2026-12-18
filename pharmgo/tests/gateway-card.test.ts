@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  GATEWAY_CARD_H,
   GATEWAY_CARD_W,
   buildGatewayCardSvg,
   escapeXml,
@@ -59,7 +60,7 @@ describe("gateway sign-in card SVG", () => {
     expect(card.svg).not.toContain("Ali & Sons");
   });
 
-  it("grows taller with more link lines", () => {
+  it("keeps a standard card size regardless of link length", () => {
     const shortUrl = "http://localhost:3000/login/3";
     const longUrl = `http://localhost:3000/login/1234567890/${"x".repeat(200)}`;
     const base = {
@@ -70,7 +71,10 @@ describe("gateway sign-in card SVG", () => {
     };
     const shortCard = buildGatewayCardSvg({ ...base, loginUrl: shortUrl });
     const longCard = buildGatewayCardSvg({ ...base, loginUrl: longUrl });
-    expect(longCard.height).toBeGreaterThan(shortCard.height);
+    expect(shortCard.width).toBe(GATEWAY_CARD_W);
+    expect(shortCard.height).toBe(GATEWAY_CARD_H);
+    expect(longCard.width).toBe(GATEWAY_CARD_W);
+    expect(longCard.height).toBe(GATEWAY_CARD_H);
   });
 
   it("wraps long sign-in links onto several lines", () => {

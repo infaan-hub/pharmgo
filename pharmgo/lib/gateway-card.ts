@@ -1,12 +1,14 @@
 // Gateway sign-in card export: a self-contained SVG laid out like the
 // on-screen Gateway card (pharmacy image, name, address/phone, QR, sign-in
-// link) with the same vertical rhythm. Pure string building so it can be
-// unit-tested; the Gateway component rasterizes it to a JPG for download.
+// link). The card is a standard fixed size and the three blocks are spread
+// with equal gaps, so every export looks the same. Pure string building so
+// it can be unit-tested; the Gateway component rasterizes it to a JPG.
 
 export const GATEWAY_CARD_W = 720;
+export const GATEWAY_CARD_H = 920;
 
 const PAD = 48;
-const GAP = 24; // the card's space-y-3 rhythm at 2x
+const MIN_GAP = 28;
 const IMAGE_SIZE = 128;
 const QR_SIZE = 352;
 const NAME_SIZE = 30;
@@ -51,6 +53,7 @@ export function buildGatewayCardSvg(input: {
 }): GatewayCardSvg {
   const { pharmacyName, locationLine, loginUrl, qrSvg, imageDataUrl } = input;
   const W = GATEWAY_CARD_W;
+  const H = GATEWAY_CARD_H;
   const cx = W / 2;
   const linkLines = wrapGatewayLink(loginUrl);
 
@@ -62,9 +65,19 @@ export function buildGatewayCardSvg(input: {
   const qrH = dims ? Number(dims[2]) : QR_SIZE;
   const qrScale = Math.min(QR_SIZE / qrW, QR_SIZE / qrH);
 
+  // ---- Measure the three blocks so the gaps can be equalized ------------
+  const headerH =
+    (imageDataUrl ? IMAGE_SIZE + 24 : 0) +
+    NAME_SIZE +
+    (locationLine ? 8 + ADDRESS_SIZE : 0);
+  const footerH = LABEL_SIZE + 12 + linkLines.length * 27;
+  const contentH = headerH + QR_SIZE + footerH;
+  const gap = Math.max(MIN_GAP, (H - PAD * 2 - contentH) / 2);
+
   const parts: string[] = [];
   let y = PAD;
 
+  // ---- Header: image, name, address --------------------------------------
   if (imageDataUrl) {
     parts.push(
       `<defs><clipPath id="logoClip"><rect x="${cx - IMAGE_SIZE / 2}" y="${y}" width="${IMAGE_SIZE}" height="${IMAGE_SIZE}" rx="32"/></clipPath></defs>`,
@@ -72,40 +85,39 @@ export function buildGatewayCardSvg(input: {
     parts.push(
       `<image href="${imageDataUrl}" x="${cx - IMAGE_SIZE / 2}" y="${y}" width="${IMAGE_SIZE}" height="${IMAGE_SIZE}" preserveAspectRatio="xMidYMid slice" clip-path="url(#logoClip)"/>`,
     );
-    y += IMAGE_SIZE + GAP;
+    y += IMAGE_SIZE + 24;
   }
-
   parts.push(
     `<text x="${cx}" y="${y + NAME_SIZE}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${NAME_SIZE}" font-weight="bold" fill="#10262E">${escapeXml(pharmacyName)}</text>`,
   );
-  y += NAME_SIZE + 6;
-
+  y += NAME_SIZE;
   if (locationLine) {
+    y += 8;
     parts.push(
       `<text x="${cx}" y="${y + ADDRESS_SIZE}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${ADDRESS_SIZE}" fill="#64748b">${escapeXml(locationLine)}</text>`,
     );
     y += ADDRESS_SIZE;
   }
-  y += GAP;
 
+  // ---- QR code ----------------------------------------------------------
+  y += gap;
   parts.push(
     `<g transform="translate(${(W - QR_SIZE) / 2},${y}) scale(${qrScale})">${qrSvg}</g>`,
   );
-  y += QR_SIZE + GAP;
+  y += QR_SIZE;
 
+  // ---- Sign-in link -----------------------------------------------------
+  y += gap;
   parts.push(
     `<text x="${cx}" y="${y + LABEL_SIZE}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${LABEL_SIZE}" font-weight="bold" letter-spacing="2" fill="#64748b">SIGN-IN LINK</text>`,
   );
-  y += LABEL_SIZE + 10;
-
+  y += LABEL_SIZE + 12;
   linkLines.forEach((line, idx) => {
     parts.push(
       `<text x="${cx}" y="${y + LINK_SIZE + idx * 27}" text-anchor="middle" font-family="'Courier New', monospace" font-size="${LINK_SIZE}" fill="#10262E">${escapeXml(line)}</text>`,
     );
   });
-  y += linkLines.length * 27 + PAD;
 
-  const H = Math.ceil(y);
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
     `<rect width="${W}" height="${H}" rx="36" fill="#ffffff"/>`,
