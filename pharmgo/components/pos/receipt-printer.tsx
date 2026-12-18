@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-provider";
-import { BrandLogo } from "@/components/ui/brand-logo";
 import { portalHref } from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
 import {
@@ -141,7 +140,6 @@ export function ReceiptPrinter({
         <div className="receipt-machine relative w-full overflow-hidden rounded-3xl border border-white/[0.08] px-3 pt-3 pb-4 print:hidden">
           <div className="flex h-10 items-center justify-between gap-3 px-1">
             <div className="flex min-w-0 items-center gap-2">
-              <BrandLogo size={28} />
               <span className="truncate text-xs font-semibold text-white">
                 Pharm Platform
               </span>
@@ -253,8 +251,7 @@ export function ReceiptPrinter({
                 style={{ clipPath: receiptClipPath }}
               >
                 <header className="flex flex-col items-center text-center">
-                  <BrandLogo size={40} />
-                  <p className="mt-1.5 text-[10px] font-semibold tracking-[0.18em] text-neutral-800 uppercase">
+                  <p className="text-[10px] font-semibold tracking-[0.18em] text-neutral-800 uppercase">
                     Pharm Platform
                   </p>
                   <div className="mt-2 space-y-0.5 text-[10px] text-neutral-500">

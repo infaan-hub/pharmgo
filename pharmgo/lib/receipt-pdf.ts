@@ -34,11 +34,6 @@ function wrap(text: string, maxLength = 43): string[] {
 }
 
 export async function createReceiptPdf(sale: SaleDTO): Promise<Blob> {
-  const logoResponse = await fetch("/pharm-platform-logo-circle.png");
-  if (!logoResponse.ok) {
-    throw new Error("Could not load the Pharm Platform logo for the receipt.");
-  }
-  const logoBytes = await logoResponse.arrayBuffer();
   const entries: Array<{ text: string; bold?: boolean; size?: number }> = [
     { text: `Receipt #${sale.id}`, bold: true },
     ...(sale.control_number ? [{ text: `Control ${sale.control_number}` }] : []),
@@ -77,25 +72,16 @@ export async function createReceiptPdf(sale: SaleDTO): Promise<Blob> {
   const document = await PDFDocument.create();
   document.setTitle(`PharmGo receipt ${sale.id}`);
   document.setSubject("Pharmacy sale receipt");
-  const logo = await document.embedPng(logoBytes);
-  const logoSize = 42;
-  const pageHeight =
-    MARGIN * 2 + logoSize + 28 + entries.length * LINE_HEIGHT;
+  const pageHeight = MARGIN * 2 + 28 + entries.length * LINE_HEIGHT;
   const page = document.addPage([PAGE_WIDTH, pageHeight]);
   const regular = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
   const brand = "PHARM PLATFORM";
   const brandWidth = bold.widthOfTextAtSize(brand, 10);
 
-  page.drawImage(logo, {
-    x: (PAGE_WIDTH - logoSize) / 2,
-    y: pageHeight - MARGIN - logoSize,
-    width: logoSize,
-    height: logoSize,
-  });
   page.drawText(brand, {
     x: (PAGE_WIDTH - brandWidth) / 2,
-    y: pageHeight - MARGIN - logoSize - 12,
+    y: pageHeight - MARGIN - 12,
     size: 10,
     font: bold,
     color: rgb(0.1, 0.1, 0.1),
@@ -104,12 +90,7 @@ export async function createReceiptPdf(sale: SaleDTO): Promise<Blob> {
   entries.forEach((entry, index) => {
     page.drawText(pdfSafe(entry.text), {
       x: MARGIN,
-      y:
-        pageHeight -
-        MARGIN -
-        logoSize -
-        28 -
-        index * LINE_HEIGHT,
+      y: pageHeight - MARGIN - 28 - index * LINE_HEIGHT,
       size: entry.size ?? 8,
       font: entry.bold ? bold : regular,
       color: rgb(0.1, 0.1, 0.1),
