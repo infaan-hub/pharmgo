@@ -528,7 +528,12 @@ export async function refreshTokens(
   }
 
   const kind = normalizeSessionClientKind(
-    claims.client_kind ?? clientKindHint ?? undefined,
+    // Refreshing from an installed app (desktop/iOS/Android) upgrades the
+    // session to the long-lived sliding window even if it was first created
+    // in a browser tab, so the app never auto-signs-out.
+    clientKindHint === "app"
+      ? "app"
+      : (claims.client_kind ?? clientKindHint ?? undefined),
   );
   const tokens = await issueTokenPairInternal(user, kind);
 
