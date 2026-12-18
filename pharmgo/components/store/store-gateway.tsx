@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ChatIcon, PrinterIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
+import { buildGatewayCardSvg } from "@/lib/gateway-card";
 
 interface LoginQr {
   pharmacy_id: string;
@@ -23,6 +24,25 @@ interface PharmacyDetail {
   phone: string;
   image_available: boolean;
   image_url: string | null;
+}
+
+/** Fetch an authenticated image and inline it as a data URL. */
+async function imageToDataUrl(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { credentials: "include" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.type.startsWith("image/")) return null;
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        resolve(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** Gateway card: "Scan Here" QR to the pharmacy sign-in link + share tools. */
@@ -82,16 +102,29 @@ export function StoreGateway({
     }
   };
 
-  const downloadQr = () => {
+  const downloadQr = async () => {
     if (!qr?.qr_svg) {
       toast("QR image unavailable right now.", "error");
       return;
     }
-    const blob = new Blob([qr.qr_svg], { type: "image/svg+xml" });
+    // Export the whole gateway card, not just the bare QR square.
+    const imageDataUrl = pharmacyImageUrl
+      ? await imageToDataUrl(pharmacyImageUrl)
+      : null;
+    const svg = buildGatewayCardSvg({
+      pharmacyName: pharmacy?.name ?? qr.pharmacy_name,
+      locationLine: [pharmacy?.location, pharmacy?.phone]
+        .filter(Boolean)
+        .join(" · "),
+      loginUrl: qr.login_url,
+      qrSvg: qr.qr_svg,
+      imageDataUrl,
+    });
+    const blob = new Blob([svg], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `pharmacy-${pharmacyId}-gateway-qr.svg`;
+    a.download = `pharmacy-${pharmacyId}-gateway-card.svg`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
@@ -154,7 +187,7 @@ export function StoreGateway({
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={downloadQr}>
+          <Button variant="secondary" onClick={() => void downloadQr()}>
             <PrinterIcon size={15} /> QR image
           </Button>
           <a
