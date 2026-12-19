@@ -11,6 +11,50 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { PrismaClient, type Prisma } from "@prisma/client";
 
+// Tune the Prisma connection pool via connection-string query params
+// (Prisma reads connection_limit / pool_timeout / connect_timeout_ms
+// from DATABASE_URL). Values already present in the URL win; the
+// DATABASE_CONNECTION_LIMIT / DATABASE_POOL_TIMEOUT_MS /
+// DATABASE_CONNECT_TIMEOUT_MS env vars override the defaults.
+// Applied before the first PrismaClient is constructed.
+
+const DEFAULT_CONNECTION_LIMIT = "4";
+const DEFAULT_POOL_TIMEOUT_MS = "10000";
+const DEFAULT_CONNECT_TIMEOUT_MS = "5000";
+
+function applyConnectionPoolParams(): void {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) return;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return;
+  }
+  if (!url.searchParams.has("connection_limit")) {
+    url.searchParams.set(
+      "connection_limit",
+      process.env.DATABASE_CONNECTION_LIMIT?.trim() || DEFAULT_CONNECTION_LIMIT,
+    );
+  }
+  if (!url.searchParams.has("pool_timeout")) {
+    url.searchParams.set(
+      "pool_timeout",
+      process.env.DATABASE_POOL_TIMEOUT_MS?.trim() || DEFAULT_POOL_TIMEOUT_MS,
+    );
+  }
+  if (!url.searchParams.has("connect_timeout_ms")) {
+    url.searchParams.set(
+      "connect_timeout_ms",
+      process.env.DATABASE_CONNECT_TIMEOUT_MS?.trim() ||
+        DEFAULT_CONNECT_TIMEOUT_MS,
+    );
+  }
+  process.env.DATABASE_URL = url.toString();
+}
+
+applyConnectionPoolParams();
+
 export type RlsRole = "admin" | "viewer" | "pharmacy" | "none";
 
 export type RlsClient = PrismaClient | Prisma.TransactionClient;
