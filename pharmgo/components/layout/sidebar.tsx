@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
+import { ProtectedImage } from "@/components/protected-image";
 import { useNotifications } from "@/components/notifications/notifications-provider";
 import { openNotificationsSheet } from "@/components/notifications/notifications-menu";
 import {
@@ -326,11 +327,9 @@ export function Sidebar({
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-[#38383f] text-xs font-bold text-white">
                 {user.profile_image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <ProtectedImage
                     src={user.profile_image_url}
                     alt=""
-                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

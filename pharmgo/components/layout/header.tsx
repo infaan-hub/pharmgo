@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-provider";
+import { ProtectedImage } from "@/components/protected-image";
 import { NotificationsBell } from "@/components/notifications/notifications-menu";
 import { MenuIcon, SearchIcon, XIcon } from "@/components/ui/icons";
 import { portalHref, roleLabel } from "@/lib/auth/roles";
@@ -98,11 +99,9 @@ export function Header({
               </div>
               <div className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-[#D2E2EC] text-[11px] font-bold text-canvas">
                 {user.profile_image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <ProtectedImage
                     src={user.profile_image_url}
                     alt={user.full_name || user.username}
-                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

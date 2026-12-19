@@ -4,6 +4,7 @@
 
 import * as React from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { ProtectedImage } from "@/components/protected-image";
 import { useNotifications } from "@/components/notifications/notifications-provider";
 import {
   apiPatch,
@@ -208,11 +209,9 @@ export default function ProfilePage() {
             <div className="flex items-center gap-2 sm:gap-3 lg:gap-4">
               <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#D2E2EC] bg-[#1c1c1e] text-sm font-bold text-white shadow-lg sm:h-14 sm:w-14">
                 {user.profile_image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <ProtectedImage
                     src={user.profile_image_url}
                     alt={user.full_name || user.username}
-                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

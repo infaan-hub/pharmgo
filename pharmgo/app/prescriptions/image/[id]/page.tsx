@@ -7,6 +7,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { apiGet, errorMessage } from "@/lib/api";
+import { ProtectedImage } from "@/components/protected-image";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ArrowLeftIcon } from "@/components/ui/icons";
@@ -89,17 +90,13 @@ export default function PrescriptionImagePage() {
             {loading ? (
               <SkeletonText className="h-[420px]" />
             ) : rx?.image_url ? (
-              // The scan endpoint is session-cookie protected, so the
-              // next/image server-side optimizer cannot fetch it.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <ProtectedImage
                 src={rx.image_url}
                 alt={
                   rx.patient_name
                     ? `Prescription scan for ${rx.patient_name}`
                     : `Prescription ${rx.id} scan`
                 }
-                decoding="async"
                 className="mx-auto max-h-[75vh] w-full rounded-xl object-contain"
               />
             ) : (

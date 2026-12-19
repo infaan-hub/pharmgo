@@ -594,6 +594,7 @@ export default function NewMedicinePage() {
                 <img
                   src={photoPreview}
                   alt="Medicine preview"
+                  decoding="async"
                   className="h-14 w-14 shrink-0 rounded-xl object-cover"
                 />
               ) : (

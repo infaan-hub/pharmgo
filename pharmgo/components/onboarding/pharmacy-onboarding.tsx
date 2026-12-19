@@ -69,6 +69,8 @@ export function PharmacyOnboarding({
         <img
           src={pharmacy.image_url}
           alt={pharmacy.name}
+          loading="lazy"
+          decoding="async"
           className="h-24 w-24 rounded-[2rem] object-cover"
         />
       ) : (

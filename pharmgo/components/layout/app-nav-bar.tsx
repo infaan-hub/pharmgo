@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
+import { ProtectedImage } from "@/components/protected-image";
 import { CartIcon, HomeIcon, PillIcon } from "@/components/ui/icons";
 import { portalHref } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
@@ -74,11 +75,9 @@ export function AppNavBar({ onNavigate }: { onNavigate?: () => void }) {
                 {item.avatar ? (
                   <span className="flex h-[22px] w-[22px] items-center justify-center overflow-hidden rounded-full bg-[#D2E2EC] text-[9px] font-bold text-canvas">
                     {user.profile_image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <ProtectedImage
                         src={user.profile_image_url}
                         alt=""
-                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     ) : (

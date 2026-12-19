@@ -182,6 +182,7 @@ export default function PharmaciesPage() {
                     <img
                       src={imagePreview}
                       alt="Pharmacy preview"
+                      decoding="async"
                       className="h-14 w-20 rounded-lg object-cover"
                     />
                   ) : null}
