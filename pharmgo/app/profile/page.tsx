@@ -212,6 +212,7 @@ export default function ProfilePage() {
                   <img
                     src={user.profile_image_url}
                     alt={user.full_name || user.username}
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

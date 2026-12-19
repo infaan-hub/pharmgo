@@ -99,6 +99,7 @@ export default function PrescriptionImagePage() {
                     ? `Prescription scan for ${rx.patient_name}`
                     : `Prescription ${rx.id} scan`
                 }
+                decoding="async"
                 className="mx-auto max-h-[75vh] w-full rounded-xl object-contain"
               />
             ) : (

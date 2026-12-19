@@ -57,6 +57,7 @@ export function ManagementPharmacyHeader({
           <img
             src={pharmacy.image_url}
             alt=""
+            decoding="async"
             className="h-12 w-12 rounded-lg object-cover"
           />
         ) : (

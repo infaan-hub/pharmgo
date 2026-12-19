@@ -8,8 +8,10 @@ import { requirePos } from "@/lib/auth/request";
 import {
   decodeBase64Image,
   MediaError,
+  optimizeUploadedImage,
   parseUploadedImageFile,
 } from "@/lib/media";
+import { PRESCRIPTION_IMAGE_MAX_DIMENSION } from "@/lib/image-optimize";
 import {
   capturePosPrescription,
   PrescriptionError,
@@ -32,7 +34,9 @@ async function handlePOST(request: NextRequest) {
     if (isMultipart) {
       const form = await request.formData().catch(() => null);
       if (!form) throw new MediaError("Expected a multipart form upload.");
-      const image = await parseUploadedImageFile(form.get("file"));
+      const image = await parseUploadedImageFile(form.get("file"), "file", {
+        maxDimension: PRESCRIPTION_IMAGE_MAX_DIMENSION,
+      });
       imageData = image.data;
       imageName = image.name;
       imageContentType = image.contentType;
@@ -69,9 +73,14 @@ async function handlePOST(request: NextRequest) {
           { status: 400 },
         );
       }
-      imageData = decoded?.data ?? null;
-      imageName = decoded?.name ?? "";
-      imageContentType = decoded?.contentType ?? "";
+      const optimized = decoded
+        ? await optimizeUploadedImage(decoded, {
+            maxDimension: PRESCRIPTION_IMAGE_MAX_DIMENSION,
+          })
+        : null;
+      imageData = optimized?.data ?? null;
+      imageName = optimized?.name ?? "";
+      imageContentType = optimized?.contentType ?? "";
     }
 
     const row = await capturePosPrescription(guard.user, {

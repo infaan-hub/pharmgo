@@ -125,6 +125,8 @@ export function PharmacySummary() {
                             <img
                               src={row.pharmacy.image_url}
                               alt=""
+                              loading="lazy"
+                              decoding="async"
                               className="h-8 w-8 shrink-0 rounded-lg object-cover"
                             />
                           ) : (

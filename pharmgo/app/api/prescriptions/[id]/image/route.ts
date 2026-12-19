@@ -10,6 +10,7 @@ import {
   createImageETag,
   imageNotModifiedResponse,
   SENSITIVE_IMAGE_CACHE_CONTROL,
+  PRIVATE_IMAGE_VARY,
 } from "@/lib/image-cache";
 import { normalizeRole } from "@/lib/auth/roles";
 import { withRls } from "@/lib/rls";
@@ -57,6 +58,7 @@ async function handleGET(
       request,
       etag,
       SENSITIVE_IMAGE_CACHE_CONTROL,
+      PRIVATE_IMAGE_VARY,
     );
     if (notModified) return notModified;
 
@@ -73,6 +75,7 @@ async function handleGET(
       SENSITIVE_IMAGE_CACHE_CONTROL,
     );
     response.headers.set("ETag", etag);
+    response.headers.set("Vary", PRIVATE_IMAGE_VARY);
     return response;
   } catch (err) {
     return routeError(err);

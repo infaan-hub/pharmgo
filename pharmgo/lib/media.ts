@@ -1,5 +1,10 @@
 /** Uploaded-image handling: validate type/size, keep bytes in Postgres. */
 
+import {
+  optimizeImageBytes,
+  type OptimizeImageOptions,
+} from "@/lib/image-optimize";
+
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -30,17 +35,19 @@ export class MediaError extends Error {
 export async function parseUploadedImage(
   request: Request,
   field = "file",
+  options?: OptimizeImageOptions,
 ): Promise<UploadedImage> {
   const form = await request.formData().catch(() => null);
   if (!form) {
     throw new MediaError("Expected a multipart form upload.");
   }
-  return parseUploadedImageFile(form.get(field), field);
+  return parseUploadedImageFile(form.get(field), field, options);
 }
 
 export async function parseUploadedImageFile(
   value: FormDataEntryValue | null,
   field = "file",
+  options?: OptimizeImageOptions,
 ): Promise<UploadedImage> {
   if (!(value instanceof File)) {
     throw new MediaError(`Missing "${field}" file in the upload.`);
@@ -57,11 +64,29 @@ export async function parseUploadedImageFile(
   }
   const data = new Uint8Array(await file.arrayBuffer());
   const contentType = file.type === "image/jpg" ? "image/jpeg" : file.type;
-  return {
-    data,
-    name: file.name.replace(/[\\/\u0000-\u001f\u007f]/g, "_").slice(0, 255) || "image",
-    contentType,
-  };
+  return optimizeUploadedImage(
+    {
+      data,
+      name:
+        file.name.replace(/[\\/\u0000-\u001f\u007f]/g, "_").slice(0, 255) ||
+        "image",
+      contentType,
+    },
+    options,
+  );
+}
+
+/** Re-encode an already-decoded upload when optimization makes it smaller. */
+export async function optimizeUploadedImage(
+  image: UploadedImage,
+  options?: OptimizeImageOptions,
+): Promise<UploadedImage> {
+  const result = await optimizeImageBytes(
+    { data: image.data, contentType: image.contentType },
+    options,
+  );
+  if (!result.optimized) return image;
+  return { ...image, data: result.data };
 }
 
 /** Decode a base64 data-URL (or raw base64) image payload, when valid. */
@@ -95,9 +120,11 @@ export function imageResponse(
   cacheControl = "private, max-age=3600",
 ): Response {
   if (!data) return new Response("Not found.", { status: 404 });
-  return new Response(Buffer.from(data), {
+  const body = Buffer.from(data);
+  return new Response(body, {
     headers: {
       "Content-Type": contentType || "application/octet-stream",
+      "Content-Length": String(body.byteLength),
       "Cache-Control": cacheControl,
       "X-Content-Type-Options": "nosniff",
     },

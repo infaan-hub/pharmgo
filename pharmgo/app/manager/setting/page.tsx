@@ -180,7 +180,7 @@ export default function ManagerSettingPage() {
               <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/[0.07] pt-4">
                 {pharmacy.image_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={pharmacy.image_url} alt={pharmacy.name} className="h-24 w-24 rounded-2xl object-cover" />
+                  <img src={pharmacy.image_url} alt={pharmacy.name} decoding="async" className="h-24 w-24 rounded-2xl object-cover" />
                 ) : (
                   <span className="flex h-24 w-24 items-center justify-center rounded-2xl bg-primary/10 font-display text-3xl font-bold text-primary">
                     {pharmacy.name.charAt(0)}

@@ -10,6 +10,7 @@ import {
   createImageETag,
   imageNotModifiedResponse,
   PRIVATE_IMAGE_CACHE_CONTROL,
+  PRIVATE_IMAGE_VARY,
 } from "@/lib/image-cache";
 import { recordAuditLog } from "@/lib/audit";
 import { CatalogError, medicineDTO, requireAccessibleMedicine } from "@/services/catalog";
@@ -42,6 +43,7 @@ async function handleGET(
       request,
       etag,
       PRIVATE_IMAGE_CACHE_CONTROL,
+      PRIVATE_IMAGE_VARY,
     );
     if (notModified) return notModified;
 
@@ -57,6 +59,7 @@ async function handleGET(
       PRIVATE_IMAGE_CACHE_CONTROL,
     );
     response.headers.set("ETag", etag);
+    response.headers.set("Vary", PRIVATE_IMAGE_VARY);
     return response;
   } catch (err) {
     if (err instanceof CatalogError)

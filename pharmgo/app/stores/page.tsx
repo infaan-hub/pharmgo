@@ -115,6 +115,8 @@ export default function StoresPage() {
                     <img
                       src={pharmacy.image_url}
                       alt={pharmacy.name}
+                      loading="lazy"
+                      decoding="async"
                       className="h-12 w-12 shrink-0 rounded-[10px] object-cover"
                     />
                   ) : (

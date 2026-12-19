@@ -1,5 +1,7 @@
 "use client";
 
+import { clearProtectedImageCache } from "@/lib/protected-image-cache";
+
 // Client-side token/session storage. The access token lives in
 // sessionStorage (per-tab, cleared on close); the refresh token is an
 // HttpOnly cookie handled entirely by the server.
@@ -42,6 +44,7 @@ export function clearAccessToken(): void {
   } catch {
     // ignore
   }
+  clearProtectedImageCache();
   notify();
 }
 

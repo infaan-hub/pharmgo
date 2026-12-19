@@ -10,6 +10,7 @@ import {
   createImageETag,
   imageNotModifiedResponse,
   PRIVATE_IMAGE_CACHE_CONTROL,
+  PRIVATE_IMAGE_VARY,
 } from "@/lib/image-cache";
 import { recordAuditLog } from "@/lib/audit";
 import { toAuthUserDTO } from "@/services/auth.service";
@@ -44,6 +45,7 @@ async function handleGET(request: NextRequest) {
       request,
       etag,
       PRIVATE_IMAGE_CACHE_CONTROL,
+      PRIVATE_IMAGE_VARY,
     );
     if (notModified) return notModified;
 
@@ -60,6 +62,7 @@ async function handleGET(request: NextRequest) {
       PRIVATE_IMAGE_CACHE_CONTROL,
     );
     response.headers.set("ETag", etag);
+    response.headers.set("Vary", PRIVATE_IMAGE_VARY);
     return response;
   } catch (err) {
     return routeError(err);

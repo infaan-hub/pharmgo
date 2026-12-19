@@ -3,6 +3,7 @@
 import * as React from "react";
 import { refreshAccessToken } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/client";
+import { getOrLoadProtectedImage } from "@/lib/protected-image-cache";
 
 interface MedicineImageProps {
   src: string | null | undefined;
@@ -28,7 +29,9 @@ async function fetchProtectedImage(src: string): Promise<Blob> {
     if (token) response = await request(token);
   }
   if (!response.ok) throw new Error(`Image request failed (${response.status}).`);
-  return response.blob();
+  const blob = await response.blob();
+  if (blob.size === 0) throw new Error("Image response was empty.");
+  return blob;
 }
 
 /** Loads protected medicine image URLs with the same Bearer auth as apiGet. */
@@ -49,7 +52,7 @@ export function MedicineImage({
 
     let cancelled = false;
     let objectUrl: string | null = null;
-    void fetchProtectedImage(src)
+    void getOrLoadProtectedImage(src, () => fetchProtectedImage(src))
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob);
         if (cancelled) {
@@ -79,6 +82,8 @@ export function MedicineImage({
         src={src}
         alt={alt}
         className={className}
+        loading="lazy"
+        decoding="async"
         onError={() => setFailedSrc(src)}
       />
     );
@@ -92,6 +97,8 @@ export function MedicineImage({
       src={loaded.objectUrl}
       alt={alt}
       className={className}
+      loading="lazy"
+      decoding="async"
       onError={() => setFailedSrc(src)}
     />
   );

@@ -79,6 +79,7 @@ export function PharmacyLoginClient({
               <img
                 src={pharmacy.image_url}
                 alt={pharmacy.name}
+                decoding="async"
                 className="h-full w-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#2a2a2e] via-transparent to-transparent" />

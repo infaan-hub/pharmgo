@@ -17,10 +17,14 @@ const CACHED_PUBLIC_ASSETS = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
+  // sharp ships native bindings; keep it external to the server bundle.
+  serverExternalPackages: ["sharp"],
   eslint: {
     dirs: ["app", "services", "lib", "components", "middleware.ts"],
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 86400,
     remotePatterns: [
       { protocol: "http", hostname: "localhost" },
       { protocol: "https", hostname: "**" },

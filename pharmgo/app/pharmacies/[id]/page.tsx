@@ -320,6 +320,7 @@ export default function PharmacyManagePage() {
           <img
             src={pharmacy.image_url}
             alt={pharmacy.name}
+            decoding="async"
             className="h-52 w-full object-cover"
           />
         ) : (

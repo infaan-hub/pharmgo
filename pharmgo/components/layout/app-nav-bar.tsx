@@ -78,6 +78,7 @@ export function AppNavBar({ onNavigate }: { onNavigate?: () => void }) {
                       <img
                         src={user.profile_image_url}
                         alt=""
+                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     ) : (
