@@ -93,6 +93,7 @@ export async function listStock(user: CurrentUser, query: {
       { name: { contains: query.search, mode: "insensitive" } },
       { barcode: { contains: query.search, mode: "insensitive" } },
       { brand: { contains: query.search, mode: "insensitive" } },
+      { genericName: { contains: query.search, mode: "insensitive" } },
     ];
   }
   const [count, rows] = await Promise.all([

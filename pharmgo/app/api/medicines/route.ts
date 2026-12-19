@@ -12,6 +12,7 @@ import {
   resolvePharmacyScope,
 } from "@/lib/pharmacy-access";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
+import { normalizeGenericName } from "@/lib/generics";
 import {
   CatalogError,
   listMedicines,
@@ -308,6 +309,9 @@ async function handlePOST(request: NextRequest) {
             typeof body.brand === "string" && body.brand.trim()
               ? body.brand.trim()
               : null,
+          genericName: normalizeGenericName(
+            body.generic_name ?? body.genericName,
+          ),
           strength,
           unitOfMeasure,
           categoryId,

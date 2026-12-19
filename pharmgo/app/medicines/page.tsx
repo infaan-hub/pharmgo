@@ -108,7 +108,7 @@ function MedicineCard({
       </Link>
 
       <p className="mt-1 text-[11px] font-medium text-[#71717a]">
-        {medicine.brand ?? medicine.unit_of_measure}
+        {medicine.generic_name ?? medicine.brand ?? medicine.unit_of_measure}
         {medicine.requires_prescription ? " · Rx" : ""}
       </p>
 
@@ -274,7 +274,7 @@ export default function MedicinesPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, brand, or barcode…"
+            placeholder="Search name, generic, brand, or barcode…"
             className="h-11 w-full rounded-full border-white/10 bg-[#141416] pr-12 pl-5 text-sm text-white placeholder:text-[#71717a]"
             aria-label="Search medicines"
           />

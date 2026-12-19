@@ -13,6 +13,8 @@ ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS package_price DECIMAL(10, 
 ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS package_cost DECIMAL(10, 2);
 ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS batch_no VARCHAR(60);
 ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS expiry_date TIMESTAMPTZ(6);
+-- Generic (active ingredient) name picked from the Tanzania generic list.
+ALTER TABLE pharmgo_medicine ADD COLUMN IF NOT EXISTS generic_name VARCHAR(120);
 
 -- Performance indexes matching prisma/schema.prisma (20261219000000_performance_indexes).
 -- Every statement is idempotent so existing deployments pick them up on build.

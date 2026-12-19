@@ -20,6 +20,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MedicineImage } from "@/components/medicine-image";
 import { BarcodeIcon, PrinterIcon } from "@/components/ui/icons";
 import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
+import {
+  consumeGenericFromQuery,
+  GenericNameField,
+} from "@/components/medicine-generic-field";
 import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -55,6 +59,7 @@ export default function MedicineDetailPage() {
     name: "",
     strength: "",
     brand: "",
+    generic_name: "",
     unit_of_measure: "each",
     price: "",
     cost_price: "",
@@ -101,12 +106,14 @@ export default function MedicineDetailPage() {
           bypassCache: true,
         }).catch(() => [] as MedicineBarcodeLabel[]),
       ]);
+      const pickedGeneric = consumeGenericFromQuery();
       setMedicine(detail);
       setLabels(Array.isArray(labelRows) ? labelRows : []);
       setForm({
         name: detail.name,
         strength: detail.strength ?? "",
         brand: detail.brand ?? "",
+        generic_name: pickedGeneric ?? detail.generic_name ?? "",
         unit_of_measure: detail.unit_of_measure,
         price: detail.price,
         cost_price: detail.cost_price,
@@ -149,6 +156,7 @@ export default function MedicineDetailPage() {
         name: form.name.trim(),
         strength: form.strength.trim(),
         brand: form.brand.trim(),
+        generic_name: form.generic_name.trim(),
         unit_of_measure: form.unit_of_measure,
         price: Number(form.price),
         cost_price: Number(form.cost_price),
@@ -309,7 +317,7 @@ export default function MedicineDetailPage() {
       <PageHeader
         eyebrow="Medicine"
         title={medicine.name}
-        description={[medicine.strength, medicine.brand, medicine.pharmacy_name]
+        description={[medicine.strength, medicine.generic_name ?? medicine.brand, medicine.pharmacy_name]
           .filter(Boolean)
           .join(" · ")}
         actions={
@@ -403,8 +411,12 @@ export default function MedicineDetailPage() {
                   <Field labelTone="muted" label="Strength">
                     <Input value={form.strength} onChange={(e) => set({ strength: e.target.value })} disabled={!canEdit} placeholder="500 mg" />
                   </Field>
-                  <Field labelTone="muted" label="Brand">
-                    <Input value={form.brand} onChange={(e) => set({ brand: e.target.value })} disabled={!canEdit} />
+                  <Field labelTone="muted" label="Generic (active ingredient)">
+                    <GenericNameField
+                      value={form.generic_name}
+                      onChange={(generic_name) => set({ generic_name })}
+                      disabled={!canEdit}
+                    />
                   </Field>
                   <Field labelTone="muted" label="Unit of measure">
                     <Select value={form.unit_of_measure} onChange={(e) => set({ unit_of_measure: e.target.value })} disabled={!canEdit}>

@@ -61,6 +61,7 @@ export interface Medicine {
   name: string;
   slug: string;
   brand: string | null;
+  generic_name: string | null;
   strength: string | null;
   unit_of_measure: string;
   description: string;

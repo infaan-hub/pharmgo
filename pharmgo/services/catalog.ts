@@ -47,6 +47,7 @@ export function medicineDTO(m: MedicineRow) {
     name: m.name,
     slug: m.slug,
     brand: m.brand,
+    generic_name: m.genericName ?? null,
     strength: m.strength,
     unit_of_measure: m.unitOfMeasure ?? "each",
     description: m.description,
@@ -158,6 +159,7 @@ export async function listMedicines(
       { name: { contains: query.search, mode: "insensitive" } },
       { description: { contains: query.search, mode: "insensitive" } },
       { brand: { contains: query.search, mode: "insensitive" } },
+      { genericName: { contains: query.search, mode: "insensitive" } },
       { barcode: { contains: query.search, mode: "insensitive" } },
     ];
   }

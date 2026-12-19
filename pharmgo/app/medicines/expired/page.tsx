@@ -136,7 +136,7 @@ export default function ExpiredMedicinesPage() {
                       {medicine.name}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-muted">
-                      {medicine.brand || medicine.unit_of_measure}
+                      {medicine.generic_name || medicine.brand || medicine.unit_of_measure}
                       {medicine.strength ? ` · ${medicine.strength}` : ""}
                     </p>
                   </div>

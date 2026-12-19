@@ -149,6 +149,8 @@ model Medicine {
   name               String   @db.VarChar(255)
   slug               String   @unique @db.VarChar(255)
   brand              String?  @db.VarChar(120)
+  // Active ingredient shown as the generic name (Tanzania generic list).
+  genericName        String?  @map("generic_name") @db.VarChar(120)
   strength           String?  @db.VarChar(120)
   unitOfMeasure      String?  @default("each") @map("unit_of_measure") @db.VarChar(32)
   categoryId         BigInt?  @map("category_id")

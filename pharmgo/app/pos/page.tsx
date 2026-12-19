@@ -371,7 +371,7 @@ export default function PosPage() {
                         {p.name}
                       </h3>
                       <p className="mt-0.5 hidden text-[10px] font-medium text-[#71717a] sm:block">
-                        {p.brand ?? p.category_name ?? "Pharmacy"}
+                        {p.generic_name ?? p.brand ?? p.category_name ?? "Pharmacy"}
                       </p>
                       <p className="mt-1 font-display text-sm font-semibold text-white tabular-nums sm:mt-0.5 sm:text-base">
                         {formatMoney(p.price)}

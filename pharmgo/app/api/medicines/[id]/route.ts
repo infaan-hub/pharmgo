@@ -10,6 +10,7 @@ import {
 import { prisma } from "@/lib/db";
 import { recordAuditLog } from "@/lib/audit";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
+import { normalizeGenericName } from "@/lib/generics";
 import {
   CatalogError,
   getMedicine,
@@ -69,6 +70,11 @@ async function handlePATCH(
       data.name = body.name.trim();
     if (typeof body.brand === "string")
       data.brand = body.brand.trim() || null;
+    if (body.generic_name !== undefined || body.genericName !== undefined) {
+      data.genericName = normalizeGenericName(
+        body.generic_name ?? body.genericName,
+      );
+    }
     if (body.strength !== undefined) {
       data.strength =
         typeof body.strength === "string" && body.strength.trim()

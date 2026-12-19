@@ -18,6 +18,10 @@ import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { CameraIcon } from "@/components/ui/icons";
 import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
+import {
+  consumeGenericFromQuery,
+  GenericNameField,
+} from "@/components/medicine-generic-field";
 import { useToast } from "@/components/ui/toast";
 import {
   appendImageFile,
@@ -66,6 +70,7 @@ export default function NewMedicinePage() {
     name: "",
     strength: "",
     brand: "",
+    generic_name: "",
     unit_of_measure: "",
     price: "",
     cost_price: "",
@@ -111,6 +116,12 @@ export default function NewMedicinePage() {
 
   const set = (patch: Partial<typeof form>) =>
     setForm((prev) => ({ ...prev, ...patch }));
+
+  // A generic picked on /medicines/generic comes back as ?generic=<name>.
+  React.useEffect(() => {
+    const picked = consumeGenericFromQuery();
+    if (picked) setForm((prev) => ({ ...prev, generic_name: picked }));
+  }, []);
 
   const useScannedBatchNumber = (code: string) => {
     set({ batch_no: code });
@@ -164,6 +175,7 @@ export default function NewMedicinePage() {
         name: form.name.trim(),
         strength: form.strength.trim() || undefined,
         brand: form.brand.trim() || undefined,
+        generic_name: form.generic_name.trim() || undefined,
         unit_of_measure: form.unit_of_measure,
         // Packaged units store the selling price per sellable unit; the
         // package price is derived from that unit price × units per package.
@@ -277,11 +289,10 @@ export default function NewMedicinePage() {
                 />
               </Field>
 
-              <Field labelTone="muted" label="Brand">
-                <Input
-                  value={form.brand}
-                  onChange={(e) => set({ brand: e.target.value })}
-                  placeholder="Manufacturer / brand"
+              <Field labelTone="muted" label="Generic (active ingredient)">
+                <GenericNameField
+                  value={form.generic_name}
+                  onChange={(generic_name) => set({ generic_name })}
                 />
               </Field>
 
