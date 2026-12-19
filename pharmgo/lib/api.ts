@@ -214,8 +214,22 @@ interface RequestConfig extends RequestInit {
 }
 
 const GET_CACHE_TTL_MS = 8_000;
+const GET_CACHE_MAX_ENTRIES = 150;
 const getResponseCache = new Map<string, { expiresAt: number; data: unknown }>();
 const getInFlight = new Map<string, Promise<unknown>>();
+
+function writeGetCache(path: string, data: unknown): void {
+  if (getResponseCache.has(path)) {
+    getResponseCache.delete(path);
+  } else if (getResponseCache.size >= GET_CACHE_MAX_ENTRIES) {
+    const oldest = getResponseCache.keys().next().value;
+    if (oldest !== undefined) getResponseCache.delete(oldest);
+  }
+  getResponseCache.set(path, {
+    expiresAt: Date.now() + GET_CACHE_TTL_MS,
+    data,
+  });
+}
 // Bumped on every write so a GET that started before the write can never
 // repopulate the cache with pre-write data when it resolves later.
 let cacheEpoch = 0;
@@ -267,36 +281,12 @@ async function performRequest<T>(
   return body as T;
 }
 
-async function request<T>(path: string, init: RequestConfig = {}): Promise<T> {
+async function performWithAuthRetry<T>(
+  path: string,
+  init: RequestConfig,
+): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const isWrite = method !== "GET" && method !== "HEAD";
-
-  if (method === "GET" && !init.bypassCache) {
-    const cached = getResponseCache.get(path);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.data as T;
-    }
-    const inFlight = getInFlight.get(path);
-    if (inFlight) return inFlight as Promise<T>;
-    const epochAtStart = cacheEpoch;
-    const promise = (async () => {
-      try {
-        const data = await performRequest<T>(path, init);
-        if (epochAtStart === cacheEpoch) {
-          getResponseCache.set(path, {
-            expiresAt: Date.now() + GET_CACHE_TTL_MS,
-            data,
-          });
-        }
-        return data;
-      } finally {
-        getInFlight.delete(path);
-      }
-    })();
-    getInFlight.set(path, promise);
-    return promise;
-  }
-
   try {
     const data = await performRequest<T>(path, init);
     if (isWrite) invalidateApiCache();
@@ -316,7 +306,12 @@ async function request<T>(path: string, init: RequestConfig = {}): Promise<T> {
     ) {
       const outcome = await refreshSession();
       if (outcome.status === "ok") {
-        return request<T>(path, { ...init, _retried: true });
+        const data = await performRequest<T>(path, {
+          ...init,
+          _retried: true,
+        });
+        if (isWrite) invalidateApiCache();
+        return data;
       }
       if (outcome.status === "unavailable") {
         // A temporary network/server failure is not a sign-out; surface it
@@ -333,6 +328,44 @@ async function request<T>(path: string, init: RequestConfig = {}): Promise<T> {
     }
     throw err;
   }
+}
+
+async function request<T>(path: string, init: RequestConfig = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+
+  if (method === "GET") {
+    if (!init.bypassCache) {
+      const cached = getResponseCache.get(path);
+      if (cached && cached.expiresAt > Date.now()) {
+        // Refresh recency for bounded eviction.
+        getResponseCache.delete(path);
+        getResponseCache.set(path, cached);
+        return cached.data as T;
+      }
+    }
+    // Coalesce concurrent GETs for the same path even when a caller asks to
+    // bypass the response cache: both still receive one fresh network result.
+    const inFlight = getInFlight.get(path);
+    if (inFlight) return inFlight as Promise<T>;
+    const epochAtStart = cacheEpoch;
+    const shouldCache = !init.bypassCache;
+    let promise: Promise<T> | null = null;
+    promise = (async () => {
+      try {
+        const data = await performWithAuthRetry<T>(path, init);
+        if (shouldCache && epochAtStart === cacheEpoch) {
+          writeGetCache(path, data);
+        }
+        return data;
+      } finally {
+        if (getInFlight.get(path) === promise) getInFlight.delete(path);
+      }
+    })();
+    getInFlight.set(path, promise);
+    return promise;
+  }
+
+  return performWithAuthRetry<T>(path, init);
 }
 
 export function apiGet<T>(path: string, init?: RequestConfig): Promise<T> {

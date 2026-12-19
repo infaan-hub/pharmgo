@@ -5,6 +5,32 @@ import { json } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { pharmacyLoginUrl } from "@/lib/pharmacy-links";
+import { TtlCache } from "@/lib/server-cache";
+
+const QR_TTL_MS = 24 * 60 * 60 * 1000;
+
+export const dynamic = "force-dynamic";
+
+// The QR only encodes the pharmacy login URL, so it can be reused across
+// requests long after the pharmacy row itself is re-read.
+const qrSvgCache = new TtlCache<string>({
+  maxEntries: 256,
+  defaultTtlMs: QR_TTL_MS,
+});
+
+async function renderQrSvg(loginUrl: string): Promise<string> {
+  return qrSvgCache.getOrLoad(loginUrl, async () => {
+    const bwipjs = (await import("bwip-js")).default as unknown as {
+      toSVG: (opts: Record<string, unknown>) => Promise<string>;
+    };
+    return bwipjs.toSVG({
+      bcid: "qrcode",
+      text: loginUrl,
+      scale: 6,
+      includetext: false,
+    });
+  }, QR_TTL_MS);
+}
 
 export async function GET(
   _request: NextRequest,
@@ -23,23 +49,22 @@ export async function GET(
   const loginUrl = pharmacyLoginUrl(pharmacy.id, env.publicUrl);
   let qrSvg: string | null = null;
   try {
-    const bwipjs = (await import("bwip-js")).default as unknown as {
-      toSVG: (opts: Record<string, unknown>) => Promise<string>;
-    };
-    qrSvg = await bwipjs.toSVG({
-      bcid: "qrcode",
-      text: loginUrl,
-      scale: 6,
-      includetext: false,
-    });
+    qrSvg = await renderQrSvg(loginUrl);
   } catch {
     qrSvg = null;
   }
 
-  return json({
-    pharmacy_id: pharmacy.id.toString(),
-    pharmacy_name: pharmacy.name,
-    login_url: loginUrl,
-    qr_svg: qrSvg,
-  });
+  return json(
+    {
+      pharmacy_id: pharmacy.id.toString(),
+      pharmacy_name: pharmacy.name,
+      login_url: loginUrl,
+      qr_svg: qrSvg,
+    },
+    {
+      headers: {
+        "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=600",
+      },
+    },
+  );
 }

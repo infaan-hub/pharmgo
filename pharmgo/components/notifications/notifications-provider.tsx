@@ -50,6 +50,7 @@ export function NotificationsProvider({
   const [loading, setLoading] = React.useState(false);
   const [pushEnabled, setPushEnabled] = React.useState(false);
   const onPortalPage = Boolean(user) && !isPublicPath(pathname);
+  const refreshInFlightRef = React.useRef<Promise<void> | null>(null);
 
   const refresh = React.useCallback(async () => {
     if (!user) {
@@ -57,18 +58,25 @@ export function NotificationsProvider({
       setUnreadCount(0);
       return;
     }
-    setLoading(true);
-    try {
-      const data = await apiGet<NotificationsResponse>("/api/notifications/", {
-        bypassCache: true,
-      });
-      setNotifications(data.results ?? []);
-      setUnreadCount(data.unread_count ?? 0);
-    } catch {
-      // keep last known state on transient failures
-    } finally {
-      setLoading(false);
-    }
+    // Coalesce overlapping refresh triggers (focus + visibility + poll).
+    if (refreshInFlightRef.current) return refreshInFlightRef.current;
+    const run = (async () => {
+      setLoading(true);
+      try {
+        const data = await apiGet<NotificationsResponse>("/api/notifications/", {
+          bypassCache: true,
+        });
+        setNotifications(data.results ?? []);
+        setUnreadCount(data.unread_count ?? 0);
+      } catch {
+        // keep last known state on transient failures
+      } finally {
+        setLoading(false);
+        refreshInFlightRef.current = null;
+      }
+    })();
+    refreshInFlightRef.current = run;
+    return run;
   }, [user]);
 
   React.useEffect(() => {
@@ -77,12 +85,25 @@ export function NotificationsProvider({
 
   React.useEffect(() => {
     if (!onPortalPage) return;
-    const interval = window.setInterval(() => void refresh(), POLL_MS);
-    const onFocus = () => void refresh();
+    const poll = () => {
+      // Hidden tabs and offline clients do not need background bell polls;
+      // becoming visible/online triggers an immediate catch-up refresh.
+      if (document.visibilityState !== "visible") return;
+      if (navigator.onLine === false) return;
+      void refresh();
+    };
+    const interval = window.setInterval(poll, POLL_MS);
+    const onFocus = () => poll();
+    const onVisible = () => poll();
+    const onOnline = () => poll();
     window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [onPortalPage, refresh]);
 
