@@ -7,7 +7,6 @@ import { isEmailValid, text as cleanText } from "@/lib/validation-helpers";
 import {
   canAccessMedicine,
   canAccessSale,
-  getSaleAccessShape,
   isPharmacyStaffRole,
   saleScopeWhere,
 } from "@/lib/pharmacy-access";
@@ -41,6 +40,47 @@ export class CheckoutError extends Error {
 }
 
 export { BarcodeSaleError };
+
+/**
+ * Fields required by saleDTO. Reused by list/detail/replay/return queries so
+ * every sale path loads the same minimal shape in one query.
+ */
+const saleSelect = {
+  id: true,
+  customerFullName: true,
+  customerEmail: true,
+  customerPhone: true,
+  customerAddress: true,
+  paymentMethod: true,
+  paymentConfirmed: true,
+  controlNumber: true,
+  totalAmount: true,
+  discount: true,
+  finalAmount: true,
+  status: true,
+  prescriptionId: true,
+  createdAt: true,
+  user: { select: { fullName: true, username: true, pharmacyId: true } },
+  items: {
+    select: {
+      id: true,
+      medicineId: true,
+      quantity: true,
+      price: true,
+      total: true,
+      medicine: {
+        select: {
+          name: true,
+          barcode: true,
+          pharmacyId: true,
+          unitOfMeasure: true,
+          packageSize: true,
+        },
+      },
+    },
+    orderBy: { id: "asc" as const },
+  },
+} satisfies Prisma.SaleSelect;
 
 function saleDTO(sale: {
   id: bigint;
@@ -154,24 +194,7 @@ export async function listSales(
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: pagination.skip,
       take: pagination.pageSize,
-      include: {
-        user: {
-          select: { fullName: true, username: true, pharmacyId: true },
-        },
-        items: {
-          include: {
-            medicine: {
-              select: {
-                name: true,
-                barcode: true,
-                pharmacyId: true,
-                unitOfMeasure: true,
-                packageSize: true,
-              },
-            },
-          },
-        },
-      },
+      select: saleSelect,
     }),
   ]);
   return pageEnvelope(
@@ -184,37 +207,57 @@ export async function listSales(
 }
 
 async function loadAccessibleSale(user: CurrentUser, saleId: bigint) {
-  const shape = await getSaleAccessShape(saleId);
-  if (!shape || !canAccessSale(user, shape)) {
-    throw new CheckoutError("Sale not found.", 404);
-  }
   const sale = await prisma.sale.findUnique({
     where: { id: saleId },
-    include: {
-      user: { select: { fullName: true, username: true, pharmacyId: true } },
-      items: {
-        include: {
-          medicine: {
-            select: {
-              name: true,
-              barcode: true,
-              pharmacyId: true,
-              unitOfMeasure: true,
-              packageSize: true,
-            },
-          },
-        },
-        orderBy: { id: "asc" },
-      },
-    },
+    select: saleSelect,
   });
   if (!sale) throw new CheckoutError("Sale not found.", 404);
+  if (
+    !canAccessSale(user, {
+      userPharmacyId: sale.user?.pharmacyId ?? null,
+      itemPharmacyIds: sale.items.map((i) => i.medicine?.pharmacyId ?? null),
+    })
+  ) {
+    throw new CheckoutError("Sale not found.", 404);
+  }
   return sale;
 }
 
 export async function getSaleDetail(user: CurrentUser, saleId: bigint) {
   const sale = await loadAccessibleSale(user, saleId);
   return saleDTO(sale);
+}
+
+/** Sale detail + thermal receipt built from one access-checked row load. */
+export async function getSaleDetailWithReceipt(
+  user: CurrentUser,
+  saleId: bigint,
+) {
+  const sale = await loadAccessibleSale(user, saleId);
+  const receipt = sale.controlNumber
+    ? generateReceipt({
+        saleId: sale.id.toString(),
+        controlNumber: sale.controlNumber,
+        customerFullName: sale.customerFullName,
+        customerEmail: sale.customerEmail,
+        items: sale.items.map((i) => ({
+          productId: i.medicineId.toString(),
+          productName: i.medicine.name,
+          price: Number(i.price),
+          quantity: i.quantity,
+          lineTotal: Number(i.total),
+          unitOfMeasure: i.medicine.unitOfMeasure,
+          packageSize: i.medicine.packageSize,
+        })),
+        subtotal: Number(sale.totalAmount),
+        discount: Number(sale.discount),
+        grandTotal: Number(sale.finalAmount),
+        paymentMethod: sale.paymentMethod,
+        paymentStatus: "confirmed",
+        createdAt: sale.createdAt,
+      })
+    : null;
+  return { sale: saleDTO(sale), receipt };
 }
 
 export interface CheckoutBodyItem {
@@ -256,26 +299,15 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
     const existing = await prisma.sale
       .findUnique({
         where: { idempotencyKey },
-        include: {
-          items: {
-            include: {
-              medicine: {
-                select: {
-                  name: true,
-                  barcode: true,
-                  pharmacyId: true,
-                  unitOfMeasure: true,
-                  packageSize: true,
-                },
-              },
-            },
-          },
-        },
+        select: saleSelect,
       })
       .catch(() => null);
     if (existing && existing.controlNumber) {
-      const shape = await getSaleAccessShape(existing.id).catch(() => null);
-      if (shape && canAccessSale(user, shape)) {
+      const accessible = canAccessSale(user, {
+        userPharmacyId: existing.user?.pharmacyId ?? null,
+        itemPharmacyIds: existing.items.map((i) => i.medicine.pharmacyId),
+      });
+      if (accessible) {
         const receipt = generateReceipt({
           saleId: existing.id.toString(),
           controlNumber: existing.controlNumber,
@@ -299,7 +331,9 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
         });
         return {
           idempotentReplay: true,
-          sale: saleDTO(existing),
+          // Preserve the historical replay payload shape: no cashier object,
+          // so pharmacy_id continues to derive from the sale items.
+          sale: saleDTO({ ...existing, user: null }),
           receipt,
         };
       }
@@ -415,6 +449,7 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
       select: {
         id: true,
         name: true,
+        barcode: true,
         quantity: true,
         price: true,
         pharmacyId: true,
@@ -507,19 +542,35 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
       }
     }
 
-    // Atomic conditional stock decrement per medicine.
-    for (const [pidStr, qty] of requestedQuantities.entries()) {
-      const pid = BigInt(pidStr);
-      const medicine = medicines.find((p) => p.id === pid)!;
-      const updated = await tx.medicine.updateMany({
-        where: { id: pid, isActive: true, quantity: { gte: qty } },
-        data: { quantity: { decrement: qty } },
-      });
-      if (updated.count === 0) {
-        throw new CheckoutError(
-          `Insufficient stock for "${medicine.name}". Please rescan the item.`,
-          409,
+    // Atomic conditional stock decrement per medicine in one statement. If
+    // any medicine lacks sufficient stock the transaction rolls back every
+    // decrement and reports the first short line in cart order.
+    const decrementValues = Array.from(requestedQuantities.entries()).map(
+      ([pidStr, qty]) => Prisma.sql`(${BigInt(pidStr)}::bigint, ${qty}::int)`,
+    );
+    if (decrementValues.length > 0) {
+      const decremented = await tx.$queryRaw<Array<{ id: bigint }>>`
+        UPDATE pharmgo_medicine AS m
+        SET quantity = m.quantity - v.qty,
+            updated_at = CURRENT_TIMESTAMP
+        FROM (VALUES ${Prisma.join(decrementValues)}) AS v(id, qty)
+        WHERE m.id = v.id
+          AND m.is_active = true
+          AND m.quantity >= v.qty
+        RETURNING m.id
+      `;
+      if (decremented.length !== requestedQuantities.size) {
+        const decrementedIds = new Set(
+          decremented.map((row) => row.id.toString()),
         );
+        for (const [pidStr] of requestedQuantities.entries()) {
+          if (decrementedIds.has(pidStr)) continue;
+          const medicine = medicines.find((p) => p.id.toString() === pidStr)!;
+          throw new CheckoutError(
+            `Insufficient stock for "${medicine.name}". Please rescan the item.`,
+            409,
+          );
+        }
       }
     }
 
@@ -565,9 +616,10 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
       include: { items: true },
     });
 
-    for (const itemRow of createdSale.items) {
-      await tx.stockMovement.create({
-        data: {
+    if (createdSale.items.length > 0) {
+      const movementNow = new Date();
+      await tx.stockMovement.createMany({
+        data: createdSale.items.map((itemRow) => ({
           medicineId: itemRow.medicineId,
           saleItemId: itemRow.id,
           quantity: itemRow.quantity,
@@ -575,7 +627,9 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
           performedById: user.id,
           reference: `SALE-${createdSale.id.toString()}`,
           notes: `POS checkout (${paymentMethod})`,
-        },
+          date: movementNow,
+          updatedAt: movementNow,
+        })),
       });
     }
 
@@ -597,6 +651,7 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
     return {
       ...createdSale,
       lines,
+      medicines,
       stockChanges: medicines.map((medicine) => ({
         medicineId: medicine.id,
         medicineName: medicine.name,
@@ -610,46 +665,8 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
   });
 
   const totalSoldUnits = sale.lines.reduce((sum, l) => sum + l.quantity, 0);
-  await recordAuditLog({
-    actorId: user.id,
-    action: "POS_SALE_COMPLETED",
-    entityType: "SALE",
-    entityId: sale.id.toString(),
-    summary: `POS sale #${sale.id.toString()} completed (${totalSoldUnits} unit(s), ${sale.paymentMethod}).`,
-  });
-
-  for (const change of sale.stockChanges) {
-    await notifyStockLevelCrossing({
-      productId: change.medicineId,
-      productName: change.medicineName,
-      pharmacyId: change.pharmacyId,
-      previousQuantity: change.previousQuantity,
-      newQuantity: change.newQuantity,
-      excludeUserId: user.id,
-    }).catch(() => undefined);
-  }
-
   const saleSubtotal = Number(sale.totalAmount);
   const saleDiscount = Number(sale.discount);
-  if (
-    isLargeDiscount(saleSubtotal, saleDiscount) &&
-    saleDiscount >= LARGE_DISCOUNT_MIN_AMOUNT
-  ) {
-    const salePharmacyId =
-      user.pharmacyId ?? sale.stockChanges[0]?.pharmacyId ?? null;
-    const pct = Math.round((saleDiscount / saleSubtotal) * 100);
-    await notifyPharmacyUsers(salePharmacyId, ["manager"], {
-      type: "LARGE_DISCOUNT",
-      severity: "warning",
-      title: "Large discount given",
-      body: `Sale #${sale.id.toString()} gave a ${pct}% discount (TZS ${saleDiscount.toLocaleString()} off TZS ${saleSubtotal.toLocaleString()}) by ${user.fullName || user.username}.`,
-      linkPath: `/sales/${sale.id.toString()}`,
-      entityType: "SALE",
-      entityId: sale.id.toString(),
-      dedupeKeyBase: `LARGE_DISCOUNT:${sale.id.toString()}`,
-      excludeUserId: user.id,
-    }).catch(() => undefined);
-  }
 
   const receipt = generateReceipt({
     saleId: sale.id.toString(),
@@ -673,36 +690,79 @@ export async function checkoutSale(user: CurrentUser, input: CheckoutInput) {
     createdAt: sale.createdAt,
   });
 
-  if (customerEmail) {
-    await sendOrderEmail(
-      customerEmail,
-      `Receipt #${sale.id.toString()} — PharmGo Pharmacy`,
-      receipt,
-    ).catch(() => undefined);
+  // Post-commit side effects are independent: run them in parallel so the
+  // receipt returns without serial audit/notification/email round-trips.
+  const sideEffects: Array<Promise<unknown>> = [
+    recordAuditLog({
+      actorId: user.id,
+      action: "POS_SALE_COMPLETED",
+      entityType: "SALE",
+      entityId: sale.id.toString(),
+      summary: `POS sale #${sale.id.toString()} completed (${totalSoldUnits} unit(s), ${sale.paymentMethod}).`,
+    }),
+    ...sale.stockChanges.map((change) =>
+      notifyStockLevelCrossing({
+        productId: change.medicineId,
+        productName: change.medicineName,
+        pharmacyId: change.pharmacyId,
+        previousQuantity: change.previousQuantity,
+        newQuantity: change.newQuantity,
+        excludeUserId: user.id,
+      }).catch(() => undefined),
+    ),
+  ];
+  if (
+    isLargeDiscount(saleSubtotal, saleDiscount) &&
+    saleDiscount >= LARGE_DISCOUNT_MIN_AMOUNT
+  ) {
+    const salePharmacyId =
+      user.pharmacyId ?? sale.stockChanges[0]?.pharmacyId ?? null;
+    const pct = Math.round((saleDiscount / saleSubtotal) * 100);
+    sideEffects.push(
+      notifyPharmacyUsers(salePharmacyId, ["manager"], {
+        type: "LARGE_DISCOUNT",
+        severity: "warning",
+        title: "Large discount given",
+        body: `Sale #${sale.id.toString()} gave a ${pct}% discount (TZS ${saleDiscount.toLocaleString()} off TZS ${saleSubtotal.toLocaleString()}) by ${user.fullName || user.username}.`,
+        linkPath: `/sales/${sale.id.toString()}`,
+        entityType: "SALE",
+        entityId: sale.id.toString(),
+        dedupeKeyBase: `LARGE_DISCOUNT:${sale.id.toString()}`,
+        excludeUserId: user.id,
+      }).catch(() => undefined),
+    );
   }
+  if (customerEmail) {
+    sideEffects.push(
+      sendOrderEmail(
+        customerEmail,
+        `Receipt #${sale.id.toString()} — PharmGo Pharmacy`,
+        receipt,
+      ).catch(() => undefined),
+    );
+  }
+  await Promise.all(sideEffects);
 
-  const full = await prisma.sale.findUnique({
-    where: { id: sale.id },
-    include: {
-      user: { select: { fullName: true, username: true, pharmacyId: true } },
-      items: {
-        include: {
-          medicine: {
-            select: {
-              name: true,
-              barcode: true,
-              pharmacyId: true,
-              unitOfMeasure: true,
-              packageSize: true,
-            },
-          },
-        },
-      },
+  // Assemble the response DTO from the transaction result instead of
+  // re-fetching the sale after commit.
+  const medicineById = new Map(
+    sale.medicines.map((medicine) => [medicine.id.toString(), medicine]),
+  );
+  const fullSale = {
+    ...sale,
+    user: {
+      fullName: user.fullName,
+      username: user.username,
+      pharmacyId: user.pharmacyId,
     },
-  });
+    items: sale.items.map((item) => ({
+      ...item,
+      medicine: medicineById.get(item.medicineId.toString()) ?? null,
+    })),
+  };
 
   return {
-    sale: saleDTO(full ?? sale),
+    sale: saleDTO(fullSale),
     receipt,
     ...(idempotencyKey ? {} : {}),
   };
@@ -722,13 +782,33 @@ export async function cancelSale(user: CurrentUser, saleId: bigint) {
   }
 
   await prisma.$transaction(async (tx) => {
+    const increments = new Map<string, { id: bigint; quantity: number }>();
     for (const item of existing.items) {
-      await tx.medicine.update({
-        where: { id: item.medicineId },
-        data: { quantity: { increment: item.quantity } },
-      });
-      await tx.stockMovement.create({
-        data: {
+      const key = item.medicineId.toString();
+      const entry = increments.get(key) ?? {
+        id: item.medicineId,
+        quantity: 0,
+      };
+      entry.quantity += item.quantity;
+      increments.set(key, entry);
+    }
+    if (increments.size > 0) {
+      const values = Array.from(increments.values()).map(
+        (entry) =>
+          Prisma.sql`(${entry.id}::bigint, ${entry.quantity}::int)`,
+      );
+      await tx.$executeRaw`
+        UPDATE pharmgo_medicine AS m
+        SET quantity = m.quantity + v.qty,
+            updated_at = CURRENT_TIMESTAMP
+        FROM (VALUES ${Prisma.join(values)}) AS v(id, qty)
+        WHERE m.id = v.id
+      `;
+    }
+    if (existing.items.length > 0) {
+      const movementNow = new Date();
+      await tx.stockMovement.createMany({
+        data: existing.items.map((item) => ({
           medicineId: item.medicineId,
           saleItemId: item.id,
           quantity: item.quantity,
@@ -736,7 +816,9 @@ export async function cancelSale(user: CurrentUser, saleId: bigint) {
           performedById: user.id,
           reference: `SALE-${saleId.toString()}-CANCELLED`,
           notes: "Sale cancelled — restocked",
-        },
+          date: movementNow,
+          updatedAt: movementNow,
+        })),
       });
     }
     await releaseSaleBarcodes(tx, saleId);
@@ -746,31 +828,32 @@ export async function cancelSale(user: CurrentUser, saleId: bigint) {
     });
   });
 
-  await recordAuditLog({
-    actorId: user.id,
-    action: "POS_SALE_CANCELLED",
-    entityType: "SALE",
-    entityId: saleId.toString(),
-    summary: `Sale #${saleId.toString()} cancelled and restocked by ${user.fullName || user.username}.`,
-  });
-
   const pharmacyId =
     user.pharmacyId ??
     existing.items.find((i) => i.medicine.pharmacyId)?.medicine.pharmacyId ??
     null;
-  await notifyPharmacyUsers(pharmacyId, ["manager"], {
-    type: "SALE_CANCELLED",
-    severity: "warning",
-    title: "Sale cancelled",
-    body: `Sale #${saleId.toString()} was cancelled and its items restocked by ${user.fullName || user.username}.`,
-    linkPath: `/sales/${saleId.toString()}`,
-    entityType: "SALE",
-    entityId: saleId.toString(),
-    dedupeKeyBase: `SALE_CANCELLED:${saleId.toString()}`,
-    excludeUserId: user.id,
-  }).catch(() => undefined);
+  await Promise.all([
+    recordAuditLog({
+      actorId: user.id,
+      action: "POS_SALE_CANCELLED",
+      entityType: "SALE",
+      entityId: saleId.toString(),
+      summary: `Sale #${saleId.toString()} cancelled and restocked by ${user.fullName || user.username}.`,
+    }),
+    notifyPharmacyUsers(pharmacyId, ["manager"], {
+      type: "SALE_CANCELLED",
+      severity: "warning",
+      title: "Sale cancelled",
+      body: `Sale #${saleId.toString()} was cancelled and its items restocked by ${user.fullName || user.username}.`,
+      linkPath: `/sales/${saleId.toString()}`,
+      entityType: "SALE",
+      entityId: saleId.toString(),
+      dedupeKeyBase: `SALE_CANCELLED:${saleId.toString()}`,
+      excludeUserId: user.id,
+    }).catch(() => undefined),
+  ]);
 
-  return getSaleDetail(user, saleId);
+  return saleDTO({ ...existing, status: "cancelled" });
 }
 
 // ---------------------------------------------------------------------------
@@ -811,12 +894,16 @@ function returnReference(saleId: bigint, saleItemId: bigint): string {
   return `SALE-${saleId.toString()}-RETURN-${saleItemId.toString()}`;
 }
 
-/** One sale with its sold unit labels and per-item return status. */
-export async function getSaleReturnState(
-  user: CurrentUser,
-  saleId: bigint,
+type LoadedSale = Awaited<ReturnType<typeof loadAccessibleSale>>;
+
+/** Build the return state for an already loaded, access-checked sale. */
+async function buildSaleReturnState(
+  sale: LoadedSale,
 ): Promise<SaleReturnState> {
-  const sale = await loadAccessibleSale(user, saleId);
+  const saleId = sale.id;
+  const expectedRefs = sale.items.map((item) =>
+    returnReference(saleId, item.id),
+  );
   const [labels, restocks] = await Promise.all([
     prisma.medicineBarcode.findMany({
       where: { saleId },
@@ -831,26 +918,35 @@ export async function getSaleReturnState(
       },
       orderBy: { createdAt: "asc" },
     }),
-    prisma.stockMovement.findMany({
-      where: { reference: { startsWith: `SALE-${saleId.toString()}-RETURN-` } },
-      select: { reference: true },
-    }),
+    expectedRefs.length > 0
+      ? prisma.stockMovement.findMany({
+          where: { reference: { in: expectedRefs } },
+          select: { reference: true },
+        })
+      : Promise.resolve([] as Array<{ reference: string | null }>),
   ]);
   const returnedRefs = new Set(restocks.map((r) => r.reference));
-  const items: SaleReturnItem[] = sale.items.map((item) => ({
-    id: item.id.toString(),
-    medicine_id: item.medicineId.toString(),
-    medicine_name: item.medicine.name,
-    barcode: item.medicine.barcode,
-    quantity: item.quantity,
-    price: String(item.price),
-    total: String(item.total),
-    unit_of_measure: item.medicine.unitOfMeasure ?? null,
-    package_size: item.medicine.packageSize ?? null,
-    returned: returnedRefs.has(returnReference(saleId, item.id)),
-    labels: labels
-      .filter((l) => l.medicineId === item.medicineId)
-      .map((l) => ({
+  const labelsByMedicine = new Map<string, typeof labels>();
+  for (const label of labels) {
+    const key = label.medicineId.toString();
+    const list = labelsByMedicine.get(key);
+    if (list) list.push(label);
+    else labelsByMedicine.set(key, [label]);
+  }
+  const items: SaleReturnItem[] = sale.items.map((item) => {
+    const itemLabels = labelsByMedicine.get(item.medicineId.toString()) ?? [];
+    return {
+      id: item.id.toString(),
+      medicine_id: item.medicineId.toString(),
+      medicine_name: item.medicine.name,
+      barcode: item.medicine.barcode,
+      quantity: item.quantity,
+      price: String(item.price),
+      total: String(item.total),
+      unit_of_measure: item.medicine.unitOfMeasure ?? null,
+      package_size: item.medicine.packageSize ?? null,
+      returned: returnedRefs.has(returnReference(saleId, item.id)),
+      labels: itemLabels.map((l) => ({
         id: l.id,
         barcode: l.barcode,
         legacy_barcode: l.legacyBarcode,
@@ -858,7 +954,8 @@ export async function getSaleReturnState(
         expiry_date: l.expiryDate ? l.expiryDate.toISOString() : null,
         sold: l.soldAt !== null,
       })),
-  }));
+    };
+  });
   const refunded = sale.status === "refunded";
   return {
     sale: saleDTO(sale),
@@ -866,6 +963,15 @@ export async function getSaleReturnState(
     refunded,
     fully_returned: refunded && items.every((i) => i.returned),
   };
+}
+
+/** One sale with its sold unit labels and per-item return status. */
+export async function getSaleReturnState(
+  user: CurrentUser,
+  saleId: bigint,
+): Promise<SaleReturnState> {
+  const sale = await loadAccessibleSale(user, saleId);
+  return buildSaleReturnState(sale);
 }
 
 /** Find a sale by its receipt control number for the return flow. */
@@ -898,35 +1004,39 @@ export async function confirmSaleRefund(
       400,
     );
   }
+  const refundedSale: LoadedSale =
+    sale.status === "refunded" ? sale : { ...sale, status: "refunded" };
   if (sale.status !== "refunded") {
     await prisma.sale.update({
       where: { id: saleId },
       data: { status: "refunded" },
     });
-    await recordAuditLog({
-      actorId: user.id,
-      action: "POS_SALE_REFUNDED",
-      entityType: "SALE",
-      entityId: saleId.toString(),
-      summary: `Sale #${saleId.toString()} refunded by ${user.fullName || user.username}.`,
-    });
     const pharmacyId =
       user.pharmacyId ??
       sale.items.find((i) => i.medicine.pharmacyId)?.medicine.pharmacyId ??
       null;
-    await notifyPharmacyUsers(pharmacyId, ["manager"], {
-      type: "SALE_REFUNDED",
-      severity: "warning",
-      title: "Sale refunded",
-      body: `Sale #${saleId.toString()} was refunded by ${user.fullName || user.username}. Items are restocked as they are returned.`,
-      linkPath: `/sales/${saleId.toString()}`,
-      entityType: "SALE",
-      entityId: saleId.toString(),
-      dedupeKeyBase: `SALE_REFUNDED:${saleId.toString()}`,
-      excludeUserId: user.id,
-    }).catch(() => undefined);
+    await Promise.all([
+      recordAuditLog({
+        actorId: user.id,
+        action: "POS_SALE_REFUNDED",
+        entityType: "SALE",
+        entityId: saleId.toString(),
+        summary: `Sale #${saleId.toString()} refunded by ${user.fullName || user.username}.`,
+      }),
+      notifyPharmacyUsers(pharmacyId, ["manager"], {
+        type: "SALE_REFUNDED",
+        severity: "warning",
+        title: "Sale refunded",
+        body: `Sale #${saleId.toString()} was refunded by ${user.fullName || user.username}. Items are restocked as they are returned.`,
+        linkPath: `/sales/${saleId.toString()}`,
+        entityType: "SALE",
+        entityId: saleId.toString(),
+        dedupeKeyBase: `SALE_REFUNDED:${saleId.toString()}`,
+        excludeUserId: user.id,
+      }).catch(() => undefined),
+    ]);
   }
-  return getSaleReturnState(user, saleId);
+  return buildSaleReturnState(refundedSale);
 }
 
 /**
@@ -986,13 +1096,16 @@ export async function returnSaleItem(
     });
   });
 
-  await recordAuditLog({
-    actorId: user.id,
-    action: "POS_SALE_RETURNED_TO_STOCK",
-    entityType: "SALE",
-    entityId: saleId.toString(),
-    summary: `Sale #${saleId.toString()} item ${item.id.toString()} (${item.medicine.name} ×${item.quantity}) returned to stock by ${user.fullName || user.username}.`,
-  });
+  const [state] = await Promise.all([
+    buildSaleReturnState(sale),
+    recordAuditLog({
+      actorId: user.id,
+      action: "POS_SALE_RETURNED_TO_STOCK",
+      entityType: "SALE",
+      entityId: saleId.toString(),
+      summary: `Sale #${saleId.toString()} item ${item.id.toString()} (${item.medicine.name} ×${item.quantity}) returned to stock by ${user.fullName || user.username}.`,
+    }),
+  ]);
 
-  return getSaleReturnState(user, saleId);
+  return state;
 }

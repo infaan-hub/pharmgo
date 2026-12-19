@@ -147,14 +147,16 @@ async function issueTokenPairInternal(
   user: { id: bigint; role: string; username: string },
   clientKind: SessionClientKind = "browser",
 ) {
-  const access = await signAccessToken(user);
   const jti = randomJti();
   const nowSeconds = Math.floor(Date.now() / 1000);
   const deadlineSeconds = refreshSessionDeadline(clientKind, nowSeconds);
-  const refresh = await signRefreshToken(user, jti, {
-    clientKind,
-    expiresAtSeconds: deadlineSeconds,
-  });
+  const [access, refresh] = await Promise.all([
+    signAccessToken(user),
+    signRefreshToken(user, jti, {
+      clientKind,
+      expiresAtSeconds: deadlineSeconds,
+    }),
+  ]);
 
   try {
     await prisma.refreshToken.create({
@@ -273,26 +275,28 @@ export async function loginUser(
       const attempts = user.failedLoginAttempts + 1;
       const lockNow =
         !user.loginLockedAt && attempts >= ACCOUNT_LOCKOUT_MAX_FAILURES;
-      await prisma.user
-        .update({
-          where: { id: user.id },
-          data: {
-            failedLoginAttempts: attempts,
-            ...(lockNow ? { loginLockedAt: new Date() } : {}),
-          },
-        })
-        .catch(() => undefined);
-      if (lockNow) {
-        await notifyAdmins({
-          type: "ACCOUNT_LOCKED",
-          severity: "critical",
-          title: "Account locked after failed sign-ins",
-          body: `@${user.username} was locked after ${attempts} failed sign-in attempts. Unblock it from the Users page.`,
-          linkPath: "/users",
-          entityType: "USER",
-          entityId: user.id.toString(),
-        }).catch(() => undefined);
-      }
+      await Promise.all([
+        prisma.user
+          .update({
+            where: { id: user.id },
+            data: {
+              failedLoginAttempts: attempts,
+              ...(lockNow ? { loginLockedAt: new Date() } : {}),
+            },
+          })
+          .catch(() => undefined),
+        lockNow
+          ? notifyAdmins({
+              type: "ACCOUNT_LOCKED",
+              severity: "critical",
+              title: "Account locked after failed sign-ins",
+              body: `@${user.username} was locked after ${attempts} failed sign-in attempts. Unblock it from the Users page.`,
+              linkPath: "/users",
+              entityType: "USER",
+              entityId: user.id.toString(),
+            }).catch(() => undefined)
+          : Promise.resolve(0),
+      ]);
     }
     if (recordFailedLoginAttempt(identifier)) {
       await notifyAdmins({
@@ -380,59 +384,52 @@ export async function loginUser(
 
   clearFailedLoginAttempts(identifier);
   clearLoginFailures(scope.ip ?? null);
-  if (user.failedLoginAttempts > 0) {
-    await prisma.user
-      .update({ where: { id: user.id }, data: { failedLoginAttempts: 0 } })
-      .catch(() => undefined);
-  }
-
-  // Surface any due digests/notices in the inbox right away (fallbacks
-  // for the daily cron; all deduped).
-  await sweepSubscriptionExpiry(user).catch(() => undefined);
-  await sweepDailySalesDigest(user).catch(() => undefined);
-  await sweepDailyLowStockDigest(user).catch(() => undefined);
-  await sweepWeeklyAdminDigest(user).catch(() => undefined);
-  await sweepEndedSubscriptionAdminAlerts(user).catch(() => undefined);
 
   // New-device sign-in alert.
   const deviceId = scope.deviceId?.trim()
     ? scope.deviceId.trim().slice(0, 80)
     : null;
-  if (
-    deviceId &&
-    user.lastLoginDeviceId &&
-    user.lastLoginDeviceId !== deviceId
-  ) {
-    await createNotification({
-      recipientId: user.id,
-      pharmacyId: user.pharmacyId,
-      type: "NEW_DEVICE_SIGNIN",
-      severity: "warning",
-      title: "New sign-in on a new device",
-      body: "Your account just signed in from a new device. If this wasn't you, ask an administrator to secure the account.",
-      linkPath: "/profile",
-      entityType: "USER",
-      entityId: user.id.toString(),
-      dedupeKey: `NEW_DEVICE_SIGNIN:${user.id.toString()}:${deviceId}`,
-      dedupeOnce: true,
-    }).catch(() => undefined);
-  }
+  const newDeviceAlert =
+    deviceId && user.lastLoginDeviceId && user.lastLoginDeviceId !== deviceId
+      ? createNotification({
+          recipientId: user.id,
+          pharmacyId: user.pharmacyId,
+          type: "NEW_DEVICE_SIGNIN",
+          severity: "warning",
+          title: "New sign-in on a new device",
+          body: "Your account just signed in from a new device. If this wasn't you, ask an administrator to secure the account.",
+          linkPath: "/profile",
+          entityType: "USER",
+          entityId: user.id.toString(),
+          dedupeKey: `NEW_DEVICE_SIGNIN:${user.id.toString()}:${deviceId}`,
+          dedupeOnce: true,
+        }).catch(() => 0)
+      : Promise.resolve(0);
 
-  await prisma.user
-    .update({
-      where: { id: user.id },
-      data: {
-        lastLogin: new Date(),
-        ...(deviceId ? { lastLoginDeviceId: deviceId } : {}),
-        ...(scope.ip ? { lastLoginIp: scope.ip.slice(0, 64) } : {}),
-      },
-    })
-    .catch(() => undefined);
-
-  const tokens = await issueTokenPair(
-    user,
-    normalizeSessionClientKind(scope.clientKind),
-  );
+  // Surface any due digests/notices in the inbox right away (fallbacks
+  // for the daily cron; all deduped). The sweeps, device alert, last-login
+  // stamp, and token pair are independent, so run them concurrently; each
+  // dedupe pre-check makes repeated sign-ins cheap once delivered.
+  const [tokens] = await Promise.all([
+    issueTokenPair(user, normalizeSessionClientKind(scope.clientKind)),
+    prisma.user
+      .update({
+        where: { id: user.id },
+        data: {
+          ...(user.failedLoginAttempts > 0 ? { failedLoginAttempts: 0 } : {}),
+          lastLogin: new Date(),
+          ...(deviceId ? { lastLoginDeviceId: deviceId } : {}),
+          ...(scope.ip ? { lastLoginIp: scope.ip.slice(0, 64) } : {}),
+        },
+      })
+      .catch(() => undefined),
+    sweepSubscriptionExpiry(user).catch(() => undefined),
+    sweepDailySalesDigest(user).catch(() => undefined),
+    sweepDailyLowStockDigest(user).catch(() => undefined),
+    sweepWeeklyAdminDigest(user).catch(() => undefined),
+    sweepEndedSubscriptionAdminAlerts(user).catch(() => undefined),
+    newDeviceAlert,
+  ]);
   return { ...tokens, user: toAuthUserDTO(user) };
 }
 

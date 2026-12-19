@@ -25,18 +25,21 @@ async function handlePOST(request: NextRequest) {
       where: { role: "admin", isActive: true, id: { not: guard.user.id } },
       select: { id: true },
     });
-    for (const admin of others) {
-      await createNotification({
-        recipientId: admin.id,
-        type: "SETTINGS_CHANGED",
-        severity: "warning",
-        title: "Settings changed",
-        body: `${summary} (by ${guard.user.fullName || guard.user.username})`,
-        linkPath: "/settings",
-        entityType: "SETTINGS",
-        dedupeKey: `SETTINGS_CHANGED:${Date.now()}:${admin.id.toString()}`,
-      }).catch(() => undefined);
-    }
+    const stamp = Date.now();
+    await Promise.all(
+      others.map((admin) =>
+        createNotification({
+          recipientId: admin.id,
+          type: "SETTINGS_CHANGED",
+          severity: "warning",
+          title: "Settings changed",
+          body: `${summary} (by ${guard.user.fullName || guard.user.username})`,
+          linkPath: "/settings",
+          entityType: "SETTINGS",
+          dedupeKey: `SETTINGS_CHANGED:${stamp}:${admin.id.toString()}`,
+        }).catch(() => 0),
+      ),
+    );
     return json({ detail: "Other administrators notified." });
   } catch (err) {
     return routeError(err);

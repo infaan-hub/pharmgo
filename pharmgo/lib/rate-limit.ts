@@ -12,6 +12,11 @@ const failuresByIp = new Map<string, number[]>();
 
 function prune(ip: string, now: number): number[] {
   const cutoff = now - LOGIN_RATE_LIMIT_WINDOW_MS;
+  if (failuresByIp.size > 500) {
+    for (const [key, times] of failuresByIp) {
+      if (!times.some((t) => t > cutoff)) failuresByIp.delete(key);
+    }
+  }
   const recent = (failuresByIp.get(ip) ?? []).filter((t) => t > cutoff);
   if (recent.length === 0) failuresByIp.delete(ip);
   else failuresByIp.set(ip, recent);

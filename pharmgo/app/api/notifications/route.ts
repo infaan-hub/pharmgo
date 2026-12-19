@@ -41,16 +41,19 @@ async function handleGET(request: NextRequest) {
   try {
     const auth = await authenticate(request);
     if (!auth.ok) return json({ detail: auth.error }, { status: 401 });
-    await deleteExpiredNotifications().catch(() => undefined);
-    const [rows, unreadCount] = await Promise.all([
-      prisma.notification.findMany({
-        where: { recipientId: auth.user.id },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      }),
-      prisma.notification.count({
-        where: { recipientId: auth.user.id, isRead: false },
-      }),
+    // TTL purge is throttled internally; overlap it with the inbox reads.
+    const [[rows, unreadCount]] = await Promise.all([
+      Promise.all([
+        prisma.notification.findMany({
+          where: { recipientId: auth.user.id },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+        }),
+        prisma.notification.count({
+          where: { recipientId: auth.user.id, isRead: false },
+        }),
+      ]),
+      deleteExpiredNotifications().catch(() => undefined),
     ]);
     return json({ results: rows.map(dto), unread_count: unreadCount });
   } catch (err) {

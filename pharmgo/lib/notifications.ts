@@ -112,17 +112,21 @@ export async function notifyUsers(
   recipientIds: bigint[],
   payload: NotificationPayload,
 ): Promise<number> {
-  let delivered = 0;
-  for (const recipientId of recipientIds) {
-    delivered += await createNotification({
-      ...payload,
-      recipientId,
-      dedupeKey: payload.dedupeKeyBase
-        ? `${payload.dedupeKeyBase}:${recipientId.toString()}`
-        : payload.dedupeKey ?? null,
-    }).catch(() => 0);
-  }
-  return delivered;
+  if (recipientIds.length === 0) return 0;
+  // Recipients are independent and each create is best-effort; fan out
+  // concurrently so one push/DB round-trip doesn't serialize the next.
+  const delivered = await Promise.all(
+    recipientIds.map((recipientId) =>
+      createNotification({
+        ...payload,
+        recipientId,
+        dedupeKey: payload.dedupeKeyBase
+          ? `${payload.dedupeKeyBase}:${recipientId.toString()}`
+          : (payload.dedupeKey ?? null),
+      }).catch(() => 0),
+    ),
+  );
+  return delivered.reduce((sum, count) => sum + count, 0);
 }
 
 /** Notify every active administrator (platform-wide fan-out). */
@@ -258,6 +262,14 @@ export function recordFailedLoginAttempt(
 ): boolean {
   const key = identifier.trim().toLowerCase();
   if (!key) return false;
+  // Bound the map against distributed guessing: occasionally drop stale keys.
+  if (failedLogins.size > 500) {
+    for (const [entryKey, entry] of failedLogins) {
+      if (now - entry.times[entry.times.length - 1]! > FAILED_LOGIN_WINDOW_MS) {
+        failedLogins.delete(entryKey);
+      }
+    }
+  }
   const entry = failedLogins.get(key) ?? { times: [], notifiedAt: 0 };
   entry.times = entry.times.filter((t) => now - t <= FAILED_LOGIN_WINDOW_MS);
   entry.times.push(now);
@@ -280,12 +292,38 @@ export function clearFailedLoginAttempts(identifier: string): void {
 // Sweeps (sign-in fallbacks + daily cron)
 // ---------------------------------------------------------------------------
 
+let lastExpiredPurgeAt = 0;
+const EXPIRED_PURGE_MIN_INTERVAL_MS = 10 * 60 * 1000;
+
 export async function deleteExpiredNotifications(now = new Date()): Promise<void> {
-  await prisma.notification
-    .deleteMany({
-      where: { createdAt: { lt: new Date(now.getTime() - NOTIFICATION_TTL_MS) } },
-    })
-    .catch(() => undefined);
+  const nowMs = now.getTime();
+  if (nowMs - lastExpiredPurgeAt < EXPIRED_PURGE_MIN_INTERVAL_MS) return;
+  lastExpiredPurgeAt = nowMs;
+  try {
+    await prisma.notification.deleteMany({
+      where: { createdAt: { lt: new Date(nowMs - NOTIFICATION_TTL_MS) } },
+    });
+  } catch {
+    lastExpiredPurgeAt = 0;
+  }
+}
+
+/**
+ * Fast pre-check for deduped digest sweeps. Returns true when a broadcast
+ * with this unique key already exists so callers can skip their aggregate
+ * queries entirely on subsequent sign-ins.
+ */
+async function digestAlreadySent(dedupeKey: string): Promise<boolean> {
+  try {
+    const existing = await prisma.notification.findUnique({
+      where: { dedupeKey },
+      select: { id: true },
+    });
+    return Boolean(existing);
+  } catch (error) {
+    if (isMissingNotificationTable(error)) return false;
+    return false;
+  }
 }
 
 /** Subscription expiry notices (3 days / 24 hours) for pharmacy staff. */
@@ -354,6 +392,8 @@ export async function sweepDailySalesDigest(user: {
   const todayStart = startOfZonedDay(new Date());
   const yesterdayStart = addZonedDays(todayStart, -1);
   const dayKey = businessDateKey(yesterdayStart);
+  const dedupeKey = `SALES_DIGEST:${user.pharmacyId.toString()}:${dayKey}`;
+  if (await digestAlreadySent(dedupeKey)) return;
   const [count, total] = await Promise.all([
     prisma.sale.count({
       where: {
@@ -383,7 +423,7 @@ export async function sweepDailySalesDigest(user: {
     linkPath: "/reports",
     entityType: "PHARMACY",
     entityId: user.pharmacyId.toString(),
-    dedupeKey: `SALES_DIGEST:${user.pharmacyId.toString()}:${dayKey}`,
+    dedupeKey,
     dedupeOnce: true,
   }).catch(() => undefined);
 }
@@ -397,6 +437,8 @@ export async function sweepDailyLowStockDigest(user: {
   if (!user.pharmacyId) return;
   const role = normalizeRole(user.role);
   if (role !== "manager" && role !== "dispenser") return;
+  const dedupeKey = `LOW_STOCK_DIGEST:${user.id.toString()}:${businessDateKey(new Date())}`;
+  if (await digestAlreadySent(dedupeKey)) return;
   const lowCount = await prisma.medicine.count({
     where: {
       pharmacyId: user.pharmacyId,
@@ -413,7 +455,7 @@ export async function sweepDailyLowStockDigest(user: {
     title: `${lowCount} medicine(s) at or below ${LOW_STOCK_THRESHOLD} units`,
     body: `${lowCount} active medicine(s) at your pharmacy are at or below the low-stock threshold. Review stock today.`,
     linkPath: "/stock/movements",
-    dedupeKey: `LOW_STOCK_DIGEST:${user.id.toString()}:${businessDateKey(new Date())}`,
+    dedupeKey,
     dedupeOnce: true,
   }).catch(() => undefined);
 }
@@ -428,6 +470,8 @@ export async function sweepDailyExpiryDigest(user: {
   const role = normalizeRole(user.role);
   if (role !== "manager" && role !== "dispenser") return;
   const now = new Date();
+  const dedupeKey = `EXPIRY_DIGEST:${user.id.toString()}:${businessDateKey(now)}`;
+  if (await digestAlreadySent(dedupeKey)) return;
   const soon = new Date(now.getTime() + EXPIRY_WARNING_DAYS * 86_400_000);
   const [expired, expiring] = await Promise.all([
     prisma.medicine.count({
@@ -457,7 +501,7 @@ export async function sweepDailyExpiryDigest(user: {
         ? `${expired} medicine(s) at your pharmacy are already expired and ${expiring} expire within ${EXPIRY_WARNING_DAYS} days. Pull expired stock today.`
         : `${expiring} medicine(s) at your pharmacy expire within ${EXPIRY_WARNING_DAYS} days. Plan usage or return them to the supplier.`,
     linkPath: "/medicines/expired",
-    dedupeKey: `EXPIRY_DIGEST:${user.id.toString()}:${businessDateKey(now)}`,
+    dedupeKey,
     dedupeOnce: true,
   }).catch(() => undefined);
 }
@@ -470,25 +514,25 @@ export async function sweepDeadStockDigest(user: {
 }): Promise<void> {
   if (!user.pharmacyId) return;
   if (normalizeRole(user.role) !== "manager") return;
+  const dedupeKey = `DEAD_STOCK_DIGEST:${user.id.toString()}:${businessDateKey(new Date())}`;
+  if (await digestAlreadySent(dedupeKey)) return;
   const cutoff = new Date(Date.now() - DEAD_STOCK_DAYS * 86_400_000);
-  const inStock = await prisma.medicine.findMany({
-    where: {
-      pharmacyId: user.pharmacyId,
-      isActive: true,
-      quantity: { gt: 0 },
-    },
-    select: { id: true },
-  });
-  if (inStock.length === 0) return;
-  const soldRecently = await prisma.saleItem.groupBy({
-    by: ["medicineId"],
-    where: {
-      medicineId: { in: inStock.map((m) => m.id) },
-      createdAt: { gte: cutoff },
-      sale: { status: { not: "cancelled" } },
-    },
-  });
-  const deadCount = inStock.length - soldRecently.length;
+  const rows = await prisma.$queryRaw<Array<{ dead_count: number }>>`
+    SELECT COUNT(*)::int AS dead_count
+    FROM pharmgo_medicine m
+    WHERE m.pharmacy_id = ${user.pharmacyId}
+      AND m.is_active = true
+      AND m.quantity > 0
+      AND NOT EXISTS (
+        SELECT 1
+        FROM pharmgo_saleitem si
+        JOIN pharmgo_sale s ON s.id = si.sale_id
+        WHERE si.medicine_id = m.id
+          AND si.created_at >= ${cutoff}
+          AND s.status <> 'cancelled'
+      )
+  `.catch(() => [] as Array<{ dead_count: number }>);
+  const deadCount = rows[0]?.dead_count ?? 0;
   if (deadCount === 0) return;
   await createNotification({
     recipientId: user.id,
@@ -498,7 +542,7 @@ export async function sweepDeadStockDigest(user: {
     title: `${deadCount} medicine(s) with no sales in ${DEAD_STOCK_DAYS} days`,
     body: `${deadCount} in-stock medicine(s) at your pharmacy have not sold in ${DEAD_STOCK_DAYS} days. Review the dead-stock report and discount or return them.`,
     linkPath: "/reports",
-    dedupeKey: `DEAD_STOCK_DIGEST:${user.id.toString()}:${businessDateKey(new Date())}`,
+    dedupeKey,
     dedupeOnce: true,
   }).catch(() => undefined);
 }
@@ -528,26 +572,50 @@ export async function sweepEndedSubscriptionAdminAlerts(user: {
       },
     }),
   ).catch(() => [] as { id: bigint; name: string; subscriptionEndAt: Date | null; subscriptionBonusDays: number }[]);
-  for (const pharmacy of ended) {
-    const effectiveEnd = effectiveSubscriptionEnd(
-      pharmacy.subscriptionEndAt,
-      pharmacy.subscriptionBonusDays,
-    );
-    if (!effectiveEnd || now.getTime() < effectiveEnd.getTime()) continue;
-    await createNotification({
-      recipientId: user.id,
-      pharmacyId: pharmacy.id,
-      type: "SUBSCRIPTION_ENDED",
-      severity: "critical",
-      title: `${pharmacy.name} subscription ended`,
-      body: `Staff access for "${pharmacy.name}" ended on ${formatBusinessDateTime(effectiveEnd)}. Set a new window to restore sign-in.`,
-      linkPath: `/pharmacies/${pharmacy.id.toString()}`,
-      entityType: "PHARMACY",
-      entityId: pharmacy.id.toString(),
-      dedupeKey: `SUBSCRIPTION_ENDED:${pharmacy.id.toString()}:${effectiveEnd.toISOString()}`,
-      dedupeOnce: true,
-    }).catch(() => undefined);
-  }
+  const due = ended
+    .map((pharmacy) => ({
+      pharmacy,
+      effectiveEnd: effectiveSubscriptionEnd(
+        pharmacy.subscriptionEndAt,
+        pharmacy.subscriptionBonusDays,
+      ),
+    }))
+    .filter(
+      (entry): entry is { pharmacy: (typeof ended)[number]; effectiveEnd: Date } =>
+        Boolean(entry.effectiveEnd && now.getTime() >= entry.effectiveEnd.getTime()),
+    )
+    .map((entry) => ({
+      ...entry,
+      dedupeKey: `SUBSCRIPTION_ENDED:${entry.pharmacy.id.toString()}:${entry.effectiveEnd.toISOString()}`,
+    }));
+  if (due.length === 0) return;
+  // Skip alerts that were already persisted in one batch lookup.
+  const existing = await runUnrestricted(() =>
+    prisma.notification.findMany({
+      where: { dedupeKey: { in: due.map((entry) => entry.dedupeKey) } },
+      select: { dedupeKey: true },
+    }),
+  ).catch(() => [] as { dedupeKey: string | null }[]);
+  const existingKeys = new Set(existing.map((row) => row.dedupeKey));
+  await Promise.all(
+    due
+      .filter((entry) => !existingKeys.has(entry.dedupeKey))
+      .map(({ pharmacy, effectiveEnd, dedupeKey }) =>
+        createNotification({
+          recipientId: user.id,
+          pharmacyId: pharmacy.id,
+          type: "SUBSCRIPTION_ENDED",
+          severity: "critical",
+          title: `${pharmacy.name} subscription ended`,
+          body: `Staff access for "${pharmacy.name}" ended on ${formatBusinessDateTime(effectiveEnd)}. Set a new window to restore sign-in.`,
+          linkPath: `/pharmacies/${pharmacy.id.toString()}`,
+          entityType: "PHARMACY",
+          entityId: pharmacy.id.toString(),
+          dedupeKey,
+          dedupeOnce: true,
+        }).catch(() => undefined),
+      ),
+  );
 }
 
 /** Weekly cross-pharmacy summary for admins (Mondays, business timezone). */
@@ -562,6 +630,8 @@ export async function sweepWeeklyAdminDigest(user: {
   ).getUTCDay();
   if (weekday !== 1) return; // Mondays only
   const weekStart = startOfZonedWeek(new Date());
+  const dedupeKey = `WEEKLY_DIGEST:${user.id.toString()}:${businessDateKey(weekStart)}`;
+  if (await digestAlreadySent(dedupeKey)) return;
   const [pharmacyCount, salesCount] = await Promise.all([
     prisma.pharmacy.count().catch(() => 0),
     prisma.sale.count({
@@ -575,7 +645,7 @@ export async function sweepWeeklyAdminDigest(user: {
     title: "Weekly platform summary",
     body: `${pharmacyCount} pharmacist(s) registered; ${salesCount} sale(s) this week so far across all pharmacies.`,
     linkPath: "/admin",
-    dedupeKey: `WEEKLY_DIGEST:${user.id.toString()}:${businessDateKey(weekStart)}`,
+    dedupeKey,
     dedupeOnce: true,
   }).catch(() => undefined);
 }

@@ -17,6 +17,7 @@ import {
   ensureUnsoldUnitBarcodes,
   resolveBarcode,
 } from "@/services/barcode.service";
+import { medicineDTO } from "@/services/catalog";
 
 export type AdjustmentReason =
   | "DAMAGED"
@@ -101,10 +102,12 @@ export async function listStock(user: CurrentUser, query: {
       orderBy: [{ quantity: "asc" }, { name: "asc" }],
       skip: pagination.skip,
       take: pagination.pageSize,
-      include: { category: true, pharmacy: true },
+      include: {
+        category: { select: { id: true, name: true } },
+        pharmacy: { select: { name: true } },
+      },
     }),
   ]);
-  const { medicineDTO } = await import("@/services/catalog");
   return pageEnvelope(
     rows.map(medicineDTO),
     count,
@@ -279,14 +282,18 @@ export async function adjustStock(user: CurrentUser, input: AdjustmentInput) {
           409,
         );
       }
-      for (const label of unitLabels) {
-        const marked = await tx.medicineBarcode.updateMany({
-          where: { id: label.id, soldAt: null },
-          data: { soldAt: now },
-        });
-        if (marked.count !== 1) {
-          throw new StockError("Stock labels changed during adjustment. Recount and retry.", 409);
-        }
+      const marked = await tx.medicineBarcode.updateMany({
+        where: {
+          id: { in: unitLabels.map((label) => label.id) },
+          soldAt: null,
+        },
+        data: { soldAt: now },
+      });
+      if (marked.count !== unitLabels.length) {
+        throw new StockError(
+          "Stock labels changed during adjustment. Recount and retry.",
+          409,
+        );
       }
 
       const updated = await tx.medicine.updateMany({
@@ -320,52 +327,60 @@ export async function adjustStock(user: CurrentUser, input: AdjustmentInput) {
     return { medicine, previous, newQuantity, delta, movement };
   });
 
+  // Post-commit side effects are independent; run them concurrently.
+  const sideEffects: Array<Promise<unknown>> = [
+    recordAuditLog({
+      actorId: user.id,
+      action: `STOCK_${input.reason}`,
+      entityType: "MEDICINE",
+      entityId: medicineId.toString(),
+      summary: `Stock ${input.reason.toLowerCase().replace(/_/g, " ")} for "${result.medicine.name}": ${result.previous} → ${result.newQuantity}.`,
+      metadata: { reason, quantity, notes: input.notes ?? null },
+    }),
+  ];
   // Labels for any new units (best-effort reconciliation).
   if (result.delta > 0) {
-    await ensureUnsoldUnitBarcodes(medicineId).catch(() => undefined);
+    sideEffects.push(ensureUnsoldUnitBarcodes(medicineId).catch(() => undefined));
   }
-
-  await recordAuditLog({
-    actorId: user.id,
-    action: `STOCK_${input.reason}`,
-    entityType: "MEDICINE",
-    entityId: medicineId.toString(),
-    summary: `Stock ${input.reason.toLowerCase().replace(/_/g, " ")} for "${result.medicine.name}": ${result.previous} → ${result.newQuantity}.`,
-    metadata: { reason, quantity, notes: input.notes ?? null },
-  });
-
   if (result.delta < 0) {
-    await notifyStockLevelCrossing({
-      productId: medicineId,
-      productName: result.medicine.name,
-      pharmacyId: result.medicine.pharmacyId,
-      previousQuantity: result.previous,
-      newQuantity: result.newQuantity,
-      excludeUserId: user.id,
-    }).catch(() => undefined);
-    if (reason === "DAMAGED" || reason === "LOST" || reason === "EXPIRED") {
-      await notifyPharmacyUsers(result.medicine.pharmacyId, ["manager"], {
-        type: "STOCK_WRITE_OFF",
-        severity: "warning",
-        title: `${reason === "EXPIRED" ? "Expired" : reason === "DAMAGED" ? "Damaged" : "Lost"} stock written off`,
-        body: `${quantity} unit(s) of "${result.medicine.name}" were written off (${reason.toLowerCase()}) by ${user.fullName || user.username}.`,
-        linkPath: `/medicines/${medicineId.toString()}`,
-        entityType: "MEDICINE",
-        entityId: medicineId.toString(),
+    sideEffects.push(
+      notifyStockLevelCrossing({
+        productId: medicineId,
+        productName: result.medicine.name,
+        pharmacyId: result.medicine.pharmacyId,
+        previousQuantity: result.previous,
+        newQuantity: result.newQuantity,
         excludeUserId: user.id,
-      }).catch(() => undefined);
+      }).catch(() => undefined),
+    );
+    if (reason === "DAMAGED" || reason === "LOST" || reason === "EXPIRED") {
+      sideEffects.push(
+        notifyPharmacyUsers(result.medicine.pharmacyId, ["manager"], {
+          type: "STOCK_WRITE_OFF",
+          severity: "warning",
+          title: `${reason === "EXPIRED" ? "Expired" : reason === "DAMAGED" ? "Damaged" : "Lost"} stock written off`,
+          body: `${quantity} unit(s) of "${result.medicine.name}" were written off (${reason.toLowerCase()}) by ${user.fullName || user.username}.`,
+          linkPath: `/medicines/${medicineId.toString()}`,
+          entityType: "MEDICINE",
+          entityId: medicineId.toString(),
+          excludeUserId: user.id,
+        }).catch(() => undefined),
+      );
     }
   }
   if (result.delta > 0) {
-    await notifyManagersStockAdded({
-      medicineId,
-      medicineName: result.medicine.name,
-      pharmacyId: result.medicine.pharmacyId,
-      quantity: result.delta,
-      actorId: user.id,
-      actorName: user.fullName || user.username,
-    }).catch(() => undefined);
+    sideEffects.push(
+      notifyManagersStockAdded({
+        medicineId,
+        medicineName: result.medicine.name,
+        pharmacyId: result.medicine.pharmacyId,
+        quantity: result.delta,
+        actorId: user.id,
+        actorName: user.fullName || user.username,
+      }).catch(() => undefined),
+    );
   }
+  await Promise.all(sideEffects);
 
   return {
     ...movementDTO({

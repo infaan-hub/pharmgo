@@ -36,23 +36,24 @@ async function handlePOST(request: NextRequest) {
       where: { isActive: true },
       select: { id: true, pharmacyId: true },
     });
-    let sent = 0;
-    for (const u of users) {
-      const delivered = await createNotification({
-        recipientId: u.id,
-        pharmacyId: u.pharmacyId,
-        type: "TEST",
-        severity: "info",
-        title: "Test notification",
-        body: `This is a test alert from ${guard.user.fullName || guard.user.username} at ${new Date().toISOString()}.`,
-        linkPath: "/dashboard",
-        dedupeKey: `TEST:${Date.now()}:${u.id.toString()}`,
-      }).catch(() => 0);
-      if (delivered >= 0) sent += 1;
-    }
+    const sent = await Promise.all(
+      users.map((u) =>
+        createNotification({
+          recipientId: u.id,
+          pharmacyId: u.pharmacyId,
+          type: "TEST",
+          severity: "info",
+          title: "Test notification",
+          body: `This is a test alert from ${guard.user.fullName || guard.user.username} at ${new Date().toISOString()}.`,
+          linkPath: "/dashboard",
+          dedupeKey: `TEST:${Date.now()}:${u.id.toString()}`,
+        }).catch(() => -1),
+      ),
+    );
+    const delivered = sent.filter((count) => count >= 0).length;
     return json({
-      detail: `Test notification sent to ${sent} account(s).`,
-      recipients: sent,
+      detail: `Test notification sent to ${delivered} account(s).`,
+      recipients: delivered,
     });
   } catch (err) {
     return routeError(err);

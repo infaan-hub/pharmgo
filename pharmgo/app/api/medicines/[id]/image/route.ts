@@ -84,7 +84,10 @@ async function handlePOST(
         imageName: image.name,
         imageContentType: image.contentType,
       },
-      include: { category: true, pharmacy: true },
+      include: {
+        category: { select: { id: true, name: true } },
+        pharmacy: { select: { name: true } },
+      },
     });
     await recordAuditLog({
       actorId: guard.user.id,
@@ -116,7 +119,10 @@ async function handleDELETE(
     const row = await prisma.medicine.update({
       where: { id: medicineId },
       data: { imageData: null, imageName: "", imageContentType: "" },
-      include: { category: true, pharmacy: true },
+      include: {
+        category: { select: { id: true, name: true } },
+        pharmacy: { select: { name: true } },
+      },
     });
     await recordAuditLog({
       actorId: guard.user.id,

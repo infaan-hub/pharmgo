@@ -50,11 +50,41 @@ export interface PharmacySeatCounts {
 export async function pharmacySeatCounts(
   pharmacyId: bigint,
 ): Promise<PharmacySeatCounts> {
-  const [managers, dispensers] = await Promise.all([
-    countActivePharmacyUsers(pharmacyId, "manager"),
-    countActivePharmacyUsers(pharmacyId, "dispenser"),
-  ]);
-  return { managers, dispensers };
+  const counts = await pharmacySeatCountsBulk([pharmacyId]);
+  return counts.get(pharmacyId.toString()) ?? { managers: 0, dispensers: 0 };
+}
+
+/**
+ * Seat counts for many pharmacies in one grouped query (avoids per-pharmacy
+ * N+1 counts in the admin list and summary endpoints).
+ */
+export async function pharmacySeatCountsBulk(
+  pharmacyIds?: bigint[],
+): Promise<Map<string, PharmacySeatCounts>> {
+  const out = new Map<string, PharmacySeatCounts>();
+  if (pharmacyIds && pharmacyIds.length === 0) return out;
+
+  const rows = await prisma.user.groupBy({
+    by: ["pharmacyId", "role"],
+    where: {
+      isActive: true,
+      role: { in: ["manager", "dispenser"] as never },
+      ...(pharmacyIds ? { pharmacyId: { in: pharmacyIds } } : {}),
+    },
+    _count: { _all: true },
+  });
+  for (const row of rows) {
+    if (row.pharmacyId === null) continue;
+    const key = row.pharmacyId.toString();
+    const counts = out.get(key) ?? { managers: 0, dispensers: 0 };
+    if (normalizeRole(row.role) === "manager") {
+      counts.managers += row._count._all;
+    } else if (normalizeRole(row.role) === "dispenser") {
+      counts.dispensers += row._count._all;
+    }
+    out.set(key, counts);
+  }
+  return out;
 }
 
 /** Returns an error message when assigning `role` would exceed the seat limit. */

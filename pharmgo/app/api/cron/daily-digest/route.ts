@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import {
+  deleteExpiredNotifications,
   sweepDailyExpiryDigest,
   sweepDailyLowStockDigest,
   sweepDailySalesDigest,
@@ -18,6 +19,25 @@ import {
 } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
+
+/** Run async workers over items with bounded concurrency. */
+async function runPool<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  let nextIndex = 0;
+  const runners = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (nextIndex < items.length) {
+        const item = items[nextIndex++]!;
+        await worker(item);
+      }
+    },
+  );
+  await Promise.all(runners);
+}
 
 export async function GET(request: Request) {
   const secret = env.cronSecret;
@@ -35,23 +55,32 @@ export async function GET(request: Request) {
   });
 
   let processed = 0;
-  for (const member of staff) {
-    await sweepDailySalesDigest(member).catch(() => undefined);
-    await sweepDailyLowStockDigest(member).catch(() => undefined);
-    await sweepDailyExpiryDigest(member).catch(() => undefined);
-    await sweepDeadStockDigest(member).catch(() => undefined);
+  // Per-member sweeps are independent (all deduped), and members are
+  // processed in bounded parallel batches so a large pharmacy roster does
+  // not serialize every aggregate query.
+  const cleanup = deleteExpiredNotifications().catch(() => undefined);
+  await runPool(staff, 8, async (member) => {
+    await Promise.all([
+      sweepDailySalesDigest(member).catch(() => undefined),
+      sweepDailyLowStockDigest(member).catch(() => undefined),
+      sweepDailyExpiryDigest(member).catch(() => undefined),
+      sweepDeadStockDigest(member).catch(() => undefined),
+    ]);
     processed += 1;
-  }
+  });
 
   const admins = await prisma.user.findMany({
     where: { role: "admin", isActive: true },
     select: { id: true, role: true },
   });
 
-  for (const admin of admins) {
-    await sweepEndedSubscriptionAdminAlerts(admin).catch(() => undefined);
-    await sweepWeeklyAdminDigest(admin).catch(() => undefined);
-  }
+  await runPool(admins, 8, async (admin) => {
+    await Promise.all([
+      sweepEndedSubscriptionAdminAlerts(admin).catch(() => undefined),
+      sweepWeeklyAdminDigest(admin).catch(() => undefined),
+    ]);
+  });
+  await cleanup;
 
   return NextResponse.json({
     ok: true,

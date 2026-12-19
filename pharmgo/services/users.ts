@@ -21,6 +21,25 @@ export class UserAdminError extends Error {
   }
 }
 
+/** User columns needed by userDTO (never selects credential hashes). */
+export const userDTOSelect = {
+  id: true,
+  username: true,
+  email: true,
+  fullName: true,
+  phone: true,
+  address: true,
+  role: true,
+  isActive: true,
+  isStaff: true,
+  pharmacyId: true,
+  failedLoginAttempts: true,
+  loginLockedAt: true,
+  lastLogin: true,
+  createdAt: true,
+  pharmacy: { select: { id: true, name: true } },
+} satisfies Prisma.UserSelect;
+
 export function userDTO(u: {
   id: bigint;
   username: string;
@@ -92,7 +111,7 @@ export async function listUsers(
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: pagination.skip,
       take: pagination.pageSize,
-      include: { pharmacy: { select: { id: true, name: true } } },
+      select: userDTOSelect,
     }),
   ]);
   return pageEnvelope(rows.map(userDTO), count, pagination, origin, "/api/users");
@@ -115,7 +134,7 @@ export async function updateUser(
 ) {
   const existing = await prisma.user.findUnique({
     where: { id: targetId },
-    include: { pharmacy: { select: { id: true, name: true } } },
+    select: userDTOSelect,
   });
   if (!existing) throw new UserAdminError("User not found.", 404);
 
@@ -136,49 +155,73 @@ export async function updateUser(
 
   const roleChanged = nextRole !== normalizeRole(existing.role);
   const pharmacyChanged = nextPharmacyId?.toString() !== existing.pharmacyId?.toString();
+  const needsSeatCheck = Boolean(
+    (roleChanged || pharmacyChanged) && nextPharmacyId,
+  );
+  const needsLastAdminCheck =
+    input.is_active === false &&
+    targetId !== actor.id &&
+    nextRole === "admin" &&
+    existing.isActive;
 
-  if ((roleChanged || pharmacyChanged) && nextPharmacyId) {
-    const seatError = await pharmacySeatError(
-      nextPharmacyId,
-      nextRole,
-      targetId,
-    );
-    if (seatError) throw new UserAdminError(seatError, 409);
+  // Independent validation reads run together; errors are still raised in
+  // the same precedence order below.
+  const [seatError, pharmacy, activeAdmins, phoneClash, emailClash] =
+    await Promise.all([
+      needsSeatCheck && nextPharmacyId
+        ? pharmacySeatError(nextPharmacyId, nextRole, targetId)
+        : Promise.resolve(null),
+      nextPharmacyId
+        ? prisma.pharmacy.findUnique({
+            where: { id: nextPharmacyId },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      needsLastAdminCheck
+        ? prisma.user.count({ where: { role: "admin", isActive: true } })
+        : Promise.resolve(0),
+      input.phone
+        ? prisma.user.findFirst({
+            where: { phone: input.phone, id: { not: targetId } },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      input.email
+        ? prisma.user.findFirst({
+            where: {
+              email: { equals: input.email, mode: "insensitive" },
+              id: { not: targetId },
+            },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+    ]);
+  if (seatError) throw new UserAdminError(seatError, 409);
+  if (nextPharmacyId && !pharmacy) {
+    throw new UserAdminError("Pharmacy not found.", 404);
   }
-  if (nextPharmacyId) {
-    const pharmacy = await prisma.pharmacy.findUnique({
-      where: { id: nextPharmacyId },
-    });
-    if (!pharmacy) throw new UserAdminError("Pharmacy not found.", 404);
-  }
-
   if (input.is_active === false) {
     if (targetId === actor.id) {
       throw new UserAdminError("You cannot deactivate your own account.", 400);
     }
-    if (nextRole === "admin" && existing.isActive) {
-      const activeAdmins = await prisma.user.count({
-        where: { role: "admin", isActive: true },
-      });
-      if (activeAdmins <= 1) {
-        throw new UserAdminError("Cannot deactivate the last active administrator.", 400);
-      }
+    if (needsLastAdminCheck && activeAdmins <= 1) {
+      throw new UserAdminError(
+        "Cannot deactivate the last active administrator.",
+        400,
+      );
     }
   }
-
-  if (input.phone) {
-    const clash = await prisma.user.findFirst({
-      where: { phone: input.phone, id: { not: targetId } },
-      select: { id: true },
-    });
-    if (clash) throw new UserAdminError("Another account already uses that phone number.", 409);
+  if (phoneClash) {
+    throw new UserAdminError(
+      "Another account already uses that phone number.",
+      409,
+    );
   }
-  if (input.email) {
-    const clash = await prisma.user.findFirst({
-      where: { email: { equals: input.email, mode: "insensitive" }, id: { not: targetId } },
-      select: { id: true },
-    });
-    if (clash) throw new UserAdminError("Another account already uses that email.", 409);
+  if (emailClash) {
+    throw new UserAdminError(
+      "Another account already uses that email.",
+      409,
+    );
   }
 
   const data: Prisma.UserUpdateInput = {
@@ -200,49 +243,54 @@ export async function updateUser(
   const updated = await prisma.user.update({
     where: { id: targetId },
     data,
-    include: { pharmacy: { select: { id: true, name: true } } },
+    select: userDTOSelect,
   });
 
-  // Deactivation ends the session immediately.
-  if (input.is_active === false) {
-    await prisma.refreshToken
-      .updateMany({
-        where: { userId: targetId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      })
-      .catch(() => undefined);
-  }
-
-  await recordAuditLog({
-    actorId: actor.id,
-    action: "USER_UPDATED",
-    entityType: "USER",
-    entityId: targetId.toString(),
-    summary: `User @${existing.username} updated (${existing.role} → ${nextRole}).`,
-    metadata: {
-      roleChanged,
-      pharmacyChanged,
-      deactivated: input.is_active === false,
-      lockedChanged: input.locked !== undefined,
-    },
-  });
-
-  if (targetId !== actor.id && (roleChanged || input.is_active === false)) {
-    await createNotification({
-      recipientId: targetId,
-      pharmacyId: nextPharmacyId,
-      type: input.is_active === false ? "ACCOUNT_DISABLED" : "ACCOUNT_UPDATED",
-      severity: "warning",
-      title: input.is_active === false ? "Account disabled" : "Account updated",
-      body:
-        input.is_active === false
-          ? "Your account was disabled by an administrator. You have been signed out."
-          : `Your role changed to ${nextRole}. Please sign in again.`,
-      linkPath: "/profile",
+  const notifyTarget =
+    targetId !== actor.id && (roleChanged || input.is_active === false);
+  // Deactivation session revocation, audit, and recipient notice are
+  // independent post-update effects.
+  await Promise.all([
+    input.is_active === false
+      ? prisma.refreshToken
+          .updateMany({
+            where: { userId: targetId, revokedAt: null },
+            data: { revokedAt: new Date() },
+          })
+          .catch(() => undefined)
+      : Promise.resolve(),
+    recordAuditLog({
+      actorId: actor.id,
+      action: "USER_UPDATED",
       entityType: "USER",
       entityId: targetId.toString(),
-    }).catch(() => undefined);
-  }
+      summary: `User @${existing.username} updated (${existing.role} → ${nextRole}).`,
+      metadata: {
+        roleChanged,
+        pharmacyChanged,
+        deactivated: input.is_active === false,
+        lockedChanged: input.locked !== undefined,
+      },
+    }),
+    notifyTarget
+      ? createNotification({
+          recipientId: targetId,
+          pharmacyId: nextPharmacyId,
+          type:
+            input.is_active === false ? "ACCOUNT_DISABLED" : "ACCOUNT_UPDATED",
+          severity: "warning",
+          title:
+            input.is_active === false ? "Account disabled" : "Account updated",
+          body:
+            input.is_active === false
+              ? "Your account was disabled by an administrator. You have been signed out."
+              : `Your role changed to ${nextRole}. Please sign in again.`,
+          linkPath: "/profile",
+          entityType: "USER",
+          entityId: targetId.toString(),
+        }).catch(() => undefined)
+      : Promise.resolve(),
+  ]);
 
   return userDTO(updated);
 }
@@ -251,7 +299,10 @@ export async function deleteUser(actor: CurrentUser, targetId: bigint) {
   if (targetId === actor.id) {
     throw new UserAdminError("You cannot delete your own account.", 400);
   }
-  const existing = await prisma.user.findUnique({ where: { id: targetId } });
+  const existing = await prisma.user.findUnique({
+    where: { id: targetId },
+    select: { id: true, username: true, role: true, isActive: true },
+  });
   if (!existing) throw new UserAdminError("User not found.", 404);
   if (normalizeRole(existing.role) === "admin" && existing.isActive) {
     const activeAdmins = await prisma.user.count({

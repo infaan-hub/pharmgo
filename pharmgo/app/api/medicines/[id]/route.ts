@@ -225,23 +225,28 @@ async function handlePATCH(
     const row = await prisma.medicine.update({
       where: { id: medicineId },
       data,
-      include: { category: true, pharmacy: true },
+      include: {
+        category: { select: { id: true, name: true } },
+        pharmacy: { select: { name: true } },
+      },
     });
 
-    if (
+    const syncLabels =
       quantityIncrease ||
-      ((data.batchNo !== undefined || data.expiryDate !== undefined) && Boolean(row.batchNo && row.expiryDate))
-    ) {
-      await ensureUnsoldUnitBarcodes(medicineId).catch(() => undefined);
-    }
-
-    await recordAuditLog({
-      actorId: guard.user.id,
-      action: "MEDICINE_UPDATED",
-      entityType: "MEDICINE",
-      entityId: medicineId.toString(),
-      summary: `Medicine "${row.name}" updated by ${guard.user.fullName || guard.user.username}.`,
-    });
+      ((data.batchNo !== undefined || data.expiryDate !== undefined) &&
+        Boolean(row.batchNo && row.expiryDate));
+    await Promise.all([
+      syncLabels
+        ? ensureUnsoldUnitBarcodes(medicineId).catch(() => undefined)
+        : Promise.resolve(),
+      recordAuditLog({
+        actorId: guard.user.id,
+        action: "MEDICINE_UPDATED",
+        entityType: "MEDICINE",
+        entityId: medicineId.toString(),
+        summary: `Medicine "${row.name}" updated by ${guard.user.fullName || guard.user.username}.`,
+      }),
+    ]);
 
     return json(medicineDTO(row));
   } catch (err) {

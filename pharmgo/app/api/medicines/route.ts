@@ -281,10 +281,13 @@ async function handlePOST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const barcodeClash = await prisma.medicine.findUnique({
-      where: { barcode },
-      select: { id: true },
-    });
+    const [barcodeClash, slug] = await Promise.all([
+      prisma.medicine.findUnique({
+        where: { barcode },
+        select: { id: true },
+      }),
+      uniqueSlug(name),
+    ]);
     if (barcodeClash) {
       return json({ detail: "That barcode is already in use." }, { status: 409 });
     }
@@ -296,7 +299,6 @@ async function handlePOST(request: NextRequest) {
           ? BigInt(body.categoryId)
           : null;
 
-    const slug = await uniqueSlug(name);
     const row = await prisma.$transaction(async (tx) => {
       const created = await tx.medicine.create({
         data: {
@@ -332,7 +334,10 @@ async function handlePOST(request: NextRequest) {
             typeof body.description === "string" ? body.description.trim() : "",
           image: typeof body.image === "string" ? body.image : null,
         },
-        include: { category: true, pharmacy: true },
+        include: {
+          category: { select: { id: true, name: true } },
+          pharmacy: { select: { name: true } },
+        },
       });
 
       if (quantity > 0) {
@@ -362,24 +367,25 @@ async function handlePOST(request: NextRequest) {
       return created;
     });
 
-    if (quantity > 0) {
-      await notifyManagersStockAdded({
-        medicineId: row.id,
-        medicineName: row.name,
-        pharmacyId: row.pharmacyId,
-        quantity,
+    await Promise.all([
+      quantity > 0
+        ? notifyManagersStockAdded({
+            medicineId: row.id,
+            medicineName: row.name,
+            pharmacyId: row.pharmacyId,
+            quantity,
+            actorId: guard.user.id,
+            actorName: guard.user.fullName || guard.user.username,
+          }).catch(() => undefined)
+        : Promise.resolve(),
+      recordAuditLog({
         actorId: guard.user.id,
-        actorName: guard.user.fullName || guard.user.username,
-      }).catch(() => undefined);
-    }
-
-    await recordAuditLog({
-      actorId: guard.user.id,
-      action: "MEDICINE_CREATED",
-      entityType: "MEDICINE",
-      entityId: row.id.toString(),
-      summary: `Medicine "${row.name}" created at ${row.pharmacy?.name ?? "pharmacy"}.`,
-    });
+        action: "MEDICINE_CREATED",
+        entityType: "MEDICINE",
+        entityId: row.id.toString(),
+        summary: `Medicine "${row.name}" created at ${row.pharmacy?.name ?? "pharmacy"}.`,
+      }),
+    ]);
 
     void resolvePharmacyScope;
     return json(medicineDTO(row), { status: 201 });

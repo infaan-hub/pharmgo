@@ -1,6 +1,7 @@
 // Request authentication & RBAC guards shared by all protected Route Handlers.
 
 import type { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { verifyAccessToken, verifyRefreshToken } from "@/lib/auth/jwt";
 import {
@@ -35,6 +36,31 @@ export type AuthResult =
 export type GuardResult =
   | { ok: true; user: CurrentUser }
   | { ok: false; response: NextResponse };
+
+/**
+ * Minimal user projection for authenticated requests. Avoids loading
+ * password hashes and unrelated profile columns on every API call while
+ * keeping the pharmacy subscription fields required by the access gate.
+ */
+const AUTH_USER_SELECT = {
+  id: true,
+  username: true,
+  email: true,
+  fullName: true,
+  phone: true,
+  address: true,
+  role: true,
+  isActive: true,
+  loginLockedAt: true,
+  pharmacyId: true,
+  pharmacy: {
+    select: {
+      subscriptionStartAt: true,
+      subscriptionEndAt: true,
+      subscriptionBonusDays: true,
+    },
+  },
+} satisfies Prisma.UserSelect;
 
 export function extractBearerToken(req: Request | NextRequest): string | null {
   const header =
@@ -78,15 +104,7 @@ export async function authenticateTokenString(
 
   const user = await prisma.user.findUnique({
     where: { id },
-    include: {
-      pharmacy: {
-        select: {
-          subscriptionStartAt: true,
-          subscriptionEndAt: true,
-          subscriptionBonusDays: true,
-        },
-      },
-    },
+    select: AUTH_USER_SELECT,
   });
   if (!user || !user.isActive) {
     return { ok: false, error: "User not found or inactive.", expired: false };
@@ -169,46 +187,43 @@ async function authenticateRefreshCookie(
   } catch {
     return { ok: false, error: "Invalid session.", expired: true };
   }
-  let userId: bigint;
+  let claimsSub: bigint;
   try {
-    userId = BigInt(claims.sub);
+    claimsSub = BigInt(claims.sub);
   } catch {
     return { ok: false, error: "Invalid session.", expired: true };
   }
-  try {
-    const record = await prisma.refreshToken.findUnique({
-      where: { jti: claims.jti },
-    });
-    if (record) {
-      if (
-        record.revokedAt ||
-        record.replacedBy ||
-        record.expiresAt.getTime() <= Date.now()
-      ) {
-        return {
-          ok: false,
-          error: "Session expired. Please sign in again.",
-          expired: true,
-        };
-      }
-      userId = record.userId;
+  // Look up the refresh record and the claims-subject user concurrently;
+  // only re-fetch when the stored record points at a different subject.
+  const [record, subjectUser] = await Promise.all([
+    prisma.refreshToken
+      .findUnique({ where: { jti: claims.jti } })
+      .catch(() => null),
+    prisma.user.findUnique({
+      where: { id: claimsSub },
+      select: AUTH_USER_SELECT,
+    }),
+  ]);
+  if (record) {
+    if (
+      record.revokedAt ||
+      record.replacedBy ||
+      record.expiresAt.getTime() <= Date.now()
+    ) {
+      return {
+        ok: false,
+        error: "Session expired. Please sign in again.",
+        expired: true,
+      };
     }
-  } catch {
-    // Refresh table unavailable: the signed token alone is enough.
   }
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: {
-      pharmacy: {
-        select: {
-          subscriptionStartAt: true,
-          subscriptionEndAt: true,
-          subscriptionBonusDays: true,
-        },
-      },
-    },
-  });
+  const user =
+    record && record.userId !== claimsSub
+      ? await prisma.user.findUnique({
+          where: { id: record.userId },
+          select: AUTH_USER_SELECT,
+        })
+      : subjectUser;
   if (!user || !user.isActive) {
     return { ok: false, error: "User not found or inactive.", expired: false };
   }

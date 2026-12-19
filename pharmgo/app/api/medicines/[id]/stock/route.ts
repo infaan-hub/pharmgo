@@ -68,7 +68,10 @@ async function handlePOST(
           batchNo,
           expiryDate,
         },
-        include: { category: true, pharmacy: true },
+        include: {
+          category: { select: { id: true, name: true } },
+          pharmacy: { select: { name: true } },
+        },
       });
 
       let codes: string[];
@@ -110,23 +113,28 @@ async function handlePOST(
       return updated;
     });
 
-    await recordAuditLog({
-      actorId: guard.user.id,
-      action: "STOCK_IN",
-      entityType: "MEDICINE",
-      entityId: medicineId.toString(),
-      summary: `${quantity} unit(s) of "${existing.name}" received${batchNo ? ` (batch ${batchNo})` : ""}.`,
-      metadata: { quantity, batchNo, expiryDate: expiryDate?.toISOString() ?? null },
-    });
-
-    await notifyManagersStockAdded({
-      medicineId,
-      medicineName: existing.name,
-      pharmacyId: existing.pharmacyId,
-      quantity,
-      actorId: guard.user.id,
-      actorName: guard.user.fullName || guard.user.username,
-    }).catch(() => undefined);
+    await Promise.all([
+      recordAuditLog({
+        actorId: guard.user.id,
+        action: "STOCK_IN",
+        entityType: "MEDICINE",
+        entityId: medicineId.toString(),
+        summary: `${quantity} unit(s) of "${existing.name}" received${batchNo ? ` (batch ${batchNo})` : ""}.`,
+        metadata: {
+          quantity,
+          batchNo,
+          expiryDate: expiryDate?.toISOString() ?? null,
+        },
+      }),
+      notifyManagersStockAdded({
+        medicineId,
+        medicineName: existing.name,
+        pharmacyId: existing.pharmacyId,
+        quantity,
+        actorId: guard.user.id,
+        actorName: guard.user.fullName || guard.user.username,
+      }).catch(() => undefined),
+    ]);
 
     return json(medicineDTO(row), { status: 201 });
   } catch (err) {

@@ -5,7 +5,7 @@ import { json } from "@/lib/http";
 import { routeError } from "@/lib/route-error";
 import { requireStaff } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
-import { userDTO } from "@/services/users";
+import { userDTO, userDTOSelect } from "@/services/users";
 import { withRls } from "@/lib/rls";
 
 async function handleGET(request: NextRequest) {
@@ -16,7 +16,7 @@ async function handleGET(request: NextRequest) {
     const rows = await prisma.user.findMany({
       where: { pharmacyId: guard.user.pharmacyId },
       orderBy: [{ role: "asc" }, { fullName: "asc" }],
-      include: { pharmacy: { select: { id: true, name: true } } },
+      select: userDTOSelect,
     });
     return json({ results: rows.map(userDTO), count: rows.length });
   } catch (err) {

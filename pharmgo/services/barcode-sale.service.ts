@@ -65,6 +65,7 @@ const barcodeSelect = {
   id: true,
   medicineId: true,
   barcode: true,
+  legacyBarcode: true,
   unitId: true,
   quantityMultiplier: true,
   isPrimary: true,
@@ -74,28 +75,24 @@ const barcodeSelect = {
   medicine: { select: medicineSelect },
 } satisfies Prisma.MedicineBarcodeSelect;
 
-async function findBarcodeRecord(
-  tx: Prisma.TransactionClient,
-  barcode: string,
-) {
-  try {
-    return await tx.medicineBarcode.findFirst({
-      where: { OR: [{ barcode }, { legacyBarcode: barcode }] },
-      select: barcodeSelect,
-    });
-  } catch (error) {
-    if (!isMissingBarcodeTable(error)) throw error;
-    return null;
-  }
+type BarcodeRow = Prisma.MedicineBarcodeGetPayload<{
+  select: typeof barcodeSelect;
+}>;
+
+type MedicineRow = Prisma.MedicineGetPayload<{
+  select: typeof medicineSelect;
+}>;
+
+interface NormalizedScan {
+  barcode: string;
+  requestedQuantity: number | undefined;
 }
 
 export async function resolveScannedBarcodes(
   tx: Prisma.TransactionClient,
   rawBarcodes: Array<string | ScannedBarcodeInput>,
 ): Promise<ResolvedScannedBarcode[]> {
-  const resolved: ResolvedScannedBarcode[] = [];
-  const seenRecords = new Set<string>();
-
+  const scans: NormalizedScan[] = [];
   for (const raw of rawBarcodes) {
     const entry: ScannedBarcodeInput =
       typeof raw === "string" ? { barcode: raw } : raw;
@@ -107,8 +104,53 @@ export async function resolveScannedBarcodes(
       entry.quantity > 0
         ? entry.quantity
         : undefined;
+    scans.push({ barcode, requestedQuantity });
+  }
+  if (scans.length === 0) return [];
 
-    const row = await findBarcodeRecord(tx, barcode);
+  const codes = Array.from(new Set(scans.map((scan) => scan.barcode)));
+
+  // Load matching label rows in one query (graceful when the barcode table
+  // has not been migrated yet, matching the old per-scan fallback).
+  let labelRows: BarcodeRow[] = [];
+  try {
+    labelRows = await tx.medicineBarcode.findMany({
+      where: {
+        OR: [{ barcode: { in: codes } }, { legacyBarcode: { in: codes } }],
+      },
+      select: barcodeSelect,
+    });
+  } catch (error) {
+    if (!isMissingBarcodeTable(error)) throw error;
+    labelRows = [];
+  }
+  const labelByBarcode = new Map<string, BarcodeRow>();
+  const labelByLegacy = new Map<string, BarcodeRow>();
+  for (const row of labelRows) {
+    labelByBarcode.set(row.barcode, row);
+    if (row.legacyBarcode) labelByLegacy.set(row.legacyBarcode, row);
+  }
+
+  const unmatchedCodes = codes.filter(
+    (code) => !labelByBarcode.has(code) && !labelByLegacy.has(code),
+  );
+  const medicineByBarcode = new Map<string, MedicineRow>();
+  if (unmatchedCodes.length > 0) {
+    const medicines = await tx.medicine.findMany({
+      where: { barcode: { in: unmatchedCodes } },
+      select: medicineSelect,
+    });
+    for (const medicine of medicines) {
+      medicineByBarcode.set(medicine.barcode, medicine);
+    }
+  }
+
+  const resolved: ResolvedScannedBarcode[] = [];
+  const seenRecords = new Set<string>();
+
+  for (const scan of scans) {
+    const { barcode, requestedQuantity } = scan;
+    const row = labelByBarcode.get(barcode) ?? labelByLegacy.get(barcode);
     if (row) {
       if (row.soldAt) {
         throw new BarcodeSaleError(
@@ -155,10 +197,7 @@ export async function resolveScannedBarcodes(
     }
 
     // Primary catalogue code (no per-unit label row matched).
-    const medicine = await tx.medicine.findUnique({
-      where: { barcode },
-      select: medicineSelect,
-    });
+    const medicine = medicineByBarcode.get(barcode);
     if (!medicine) {
       throw new BarcodeSaleError(
         `Barcode ${barcode} was not found.`,
@@ -190,25 +229,24 @@ async function markUnitBarcodesSold(
   saleId: bigint,
   recordIds: string[],
 ): Promise<void> {
+  if (recordIds.length === 0) return;
   const now = new Date();
-  for (const recordId of recordIds) {
-    const updated = await tx.medicineBarcode.updateMany({
-      where: {
-        id: recordId,
-        soldAt: null,
-        isPrimary: false,
-        quantityMultiplier: 1,
-        batchNo: { not: "" },
-        expiryDate: { gt: now },
-      },
-      data: { soldAt: now, saleId },
-    });
-    if (updated.count === 0) {
-      throw new BarcodeSaleError(
-        "One of the scanned barcodes was already sold. Please rescan the item.",
-        "sold",
-      );
-    }
+  const updated = await tx.medicineBarcode.updateMany({
+    where: {
+      id: { in: recordIds },
+      soldAt: null,
+      isPrimary: false,
+      quantityMultiplier: 1,
+      batchNo: { not: "" },
+      expiryDate: { gt: now },
+    },
+    data: { soldAt: now, saleId },
+  });
+  if (updated.count !== recordIds.length) {
+    throw new BarcodeSaleError(
+      "One of the scanned barcodes was already sold. Please rescan the item.",
+      "sold",
+    );
   }
 }
 
@@ -216,6 +254,9 @@ async function markUnitBarcodesSold(
  * Consume `count` unexpired unit labels of one medicine FIFO (same batch
  * first when given). A shortage blocks checkout so untracked/expired stock
  * cannot be sold through the aggregate medicine quantity.
+ *
+ * Runs as one atomic statement: rows are locked and stamped sold, so
+ * concurrent checkouts cannot claim the same physical label.
  */
 async function consumeUnitLabels(
   tx: Prisma.TransactionClient,
@@ -225,50 +266,41 @@ async function consumeUnitLabels(
   batchNo: string | null,
   now: Date,
 ): Promise<void> {
-  let remaining = count;
-  if (remaining <= 0) return;
+  if (count <= 0) return;
 
   // Per-piece labels are the batch ledger used by POS. Never mint synthetic
   // sold labels to cover a shortage: that would allow checkout to consume
   // expired or untracked stock while the aggregate medicine count looks valid.
-  const unitWhere = {
-    medicineId,
-    soldAt: null,
-    isPrimary: false,
-    quantityMultiplier: 1,
-    batchNo: { not: "" },
-    expiryDate: { gt: now },
-  };
+  const updated = await tx.$executeRaw`
+    WITH picked AS (
+      SELECT id
+      FROM pharmgo_medicinebarcode
+      WHERE medicine_id = ${medicineId}
+        AND sold_at IS NULL
+        AND is_primary = false
+        AND quantity_multiplier = 1
+        AND batch_no IS NOT NULL
+        AND batch_no <> ''
+        AND expiry_date > ${now}
+        ${batchNo ? Prisma.sql`AND batch_no = ${batchNo}` : Prisma.empty}
+      ORDER BY ${
+        batchNo ? Prisma.sql`(batch_no = ${batchNo}) DESC,` : Prisma.empty
+      }
+               expiry_date ASC,
+               created_at ASC
+      LIMIT ${count}
+      FOR UPDATE
+    )
+    UPDATE pharmgo_medicinebarcode b
+    SET sold_at = ${now},
+        sale_id = ${saleId}
+    FROM picked
+    WHERE b.id = picked.id
+  `;
 
-  if (batchNo) {
-    const sameBatch = await tx.medicineBarcode.findMany({
-      where: { ...unitWhere, batchNo },
-      select: { id: true },
-      orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
-      take: remaining,
-    });
-    if (sameBatch.length > 0) {
-      await markUnitBarcodesSold(tx, saleId, sameBatch.map((u) => u.id));
-      remaining -= sameBatch.length;
-    }
-  }
-
-  if (remaining > 0) {
-    const eligible = await tx.medicineBarcode.findMany({
-      where: unitWhere,
-      select: { id: true },
-      orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
-      take: remaining,
-    });
-    if (eligible.length > 0) {
-      await markUnitBarcodesSold(tx, saleId, eligible.map((u) => u.id));
-      remaining -= eligible.length;
-    }
-  }
-
-  if (remaining > 0) {
+  if (updated < count) {
     throw new BarcodeSaleError(
-      `Only ${count - remaining} unexpired, available unit label(s) exist for this medicine. Receive stock with its batch and expiry before selling more.`,
+      `Only ${updated} unexpired, available unit label(s) exist for this medicine. Receive stock with its batch and expiry before selling more.`,
       "unavailable",
     );
   }

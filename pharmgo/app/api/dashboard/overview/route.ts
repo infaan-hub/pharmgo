@@ -6,7 +6,6 @@ import { routeError } from "@/lib/route-error";
 import { requireExplorer } from "@/lib/auth/request";
 import { getDashboardOverview } from "@/lib/dashboard";
 import { isDashboardRange } from "@/lib/dashboard-range";
-import { deleteExpiredNotifications } from "@/lib/notifications";
 import { withRls } from "@/lib/rls";
 
 async function handleGET(request: NextRequest) {
@@ -25,7 +24,6 @@ async function handleGET(request: NextRequest) {
       sp.get("pharmacy_id") && /^\d+$/.test(sp.get("pharmacy_id")!)
         ? BigInt(sp.get("pharmacy_id")!)
         : null;
-    await deleteExpiredNotifications().catch(() => undefined);
     return json(await getDashboardOverview(guard.user, rangeRaw, pharmacyId));
   } catch (err) {
     return routeError(err);

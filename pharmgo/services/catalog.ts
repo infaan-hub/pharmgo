@@ -11,6 +11,11 @@ import {
 import type { CurrentUser } from "@/lib/auth/request";
 import { Prisma } from "@prisma/client";
 
+const MEDICINE_RELATIONS = {
+  category: { select: { id: true, name: true } },
+  pharmacy: { select: { name: true } },
+} satisfies Prisma.MedicineInclude;
+
 export class CatalogError extends Error {
   constructor(
     message: string,
@@ -176,7 +181,7 @@ export async function listMedicines(
       orderBy,
       skip: pagination.skip,
       take: pagination.pageSize,
-      include: { category: true, pharmacy: true },
+      include: MEDICINE_RELATIONS,
       omit: { imageData: true },
     }),
   ]);
@@ -200,33 +205,35 @@ export async function listMedicines(
 }
 
 export async function getMedicine(user: CurrentUser, id: bigint) {
-  const row = await prisma.medicine.findUnique({
-    where: { id },
-    include: { category: true, pharmacy: true },
-    omit: { imageData: true },
-  });
+  const [row, barcodes] = await Promise.all([
+    prisma.medicine.findUnique({
+      where: { id },
+      include: MEDICINE_RELATIONS,
+      omit: { imageData: true },
+    }),
+    prisma.medicineBarcode
+      .findMany({
+        where: { medicineId: id, soldAt: null },
+        select: {
+          id: true,
+          barcode: true,
+          unitId: true,
+          quantityMultiplier: true,
+          isPrimary: true,
+          batchNo: true,
+          expiryDate: true,
+        },
+        orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+      })
+      .catch(() => [] as {
+        id: string; barcode: string; unitId: string | null;
+        quantityMultiplier: Prisma.Decimal; isPrimary: boolean;
+        batchNo: string | null; expiryDate: Date | null;
+      }[]),
+  ]);
   if (!row || !canAccessMedicine(user, row.pharmacyId)) {
     throw new CatalogError("Medicine not found.", 404);
   }
-  const barcodes = await prisma.medicineBarcode
-    .findMany({
-      where: { medicineId: id, soldAt: null },
-      select: {
-        id: true,
-        barcode: true,
-        unitId: true,
-        quantityMultiplier: true,
-        isPrimary: true,
-        batchNo: true,
-        expiryDate: true,
-      },
-      orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
-    })
-    .catch(() => [] as {
-      id: string; barcode: string; unitId: string | null;
-      quantityMultiplier: Prisma.Decimal; isPrimary: boolean;
-      batchNo: string | null; expiryDate: Date | null;
-    }[]);
   return {
     ...medicineDTO(row),
     images: [],
@@ -302,13 +309,14 @@ export async function updateCategory(
 }
 
 export async function deleteCategory(user: CurrentUser, id: bigint) {
-  const existing = await prisma.category.findUnique({ where: { id } });
+  const existing = await prisma.category.findUnique({
+    where: { id },
+    include: { _count: { select: { medicines: true } } },
+  });
   if (!existing || !canManageCategory(user, existing.pharmacyId)) {
     throw new CatalogError("Category not found.", 404);
   }
-  const medicines = await prisma.medicine.count({
-    where: { categoryId: id },
-  });
+  const medicines = existing._count.medicines;
   if (medicines > 0) {
     throw new CatalogError(
       `Category has medicines (${medicines}). Reassign or delete them first.`,
@@ -325,7 +333,7 @@ export async function requireAccessibleMedicine(
 ) {
   const row = await prisma.medicine.findUnique({
     where: { id },
-    include: { category: true, pharmacy: true },
+    include: MEDICINE_RELATIONS,
     omit: { imageData: true },
   });
   if (!row || !canAccessMedicine(user, row.pharmacyId)) {

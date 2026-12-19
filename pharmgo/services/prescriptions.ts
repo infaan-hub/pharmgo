@@ -358,30 +358,34 @@ async function decidePrescription(
     },
   });
 
-  await recordAuditLog({
-    actorId: user.id,
-    action: status === "approved" ? "PRESCRIPTION_APPROVED" : "PRESCRIPTION_REJECTED",
-    entityType: "PRESCRIPTION",
-    entityId: id.toString(),
-    summary: `Prescription #${id.toString()} ${status} by ${user.fullName || user.username}.`,
-  });
-
-  if (existing.userId !== user.id) {
-    await createNotification({
-      recipientId: existing.userId,
-      pharmacyId: existing.pharmacyId,
-      type: status === "approved" ? "PRESCRIPTION_APPROVED" : "PRESCRIPTION_REJECTED",
-      severity: status === "approved" ? "success" : "warning",
-      title: `Prescription ${status}`,
-      body: `Prescription #${id.toString()} was ${status} by ${user.fullName || user.username}${
-        pharmacistNotes ? `: ${pharmacistNotes}` : ""
-      }`,
-      linkPath: "/prescriptions",
+  await Promise.all([
+    recordAuditLog({
+      actorId: user.id,
+      action: status === "approved" ? "PRESCRIPTION_APPROVED" : "PRESCRIPTION_REJECTED",
       entityType: "PRESCRIPTION",
       entityId: id.toString(),
-      dedupeKey: `PRESCRIPTION_${status.toUpperCase()}:${id.toString()}:${existing.userId.toString()}`,
-    }).catch(() => undefined);
-  }
+      summary: `Prescription #${id.toString()} ${status} by ${user.fullName || user.username}.`,
+    }),
+    existing.userId !== user.id
+      ? createNotification({
+          recipientId: existing.userId,
+          pharmacyId: existing.pharmacyId,
+          type:
+            status === "approved"
+              ? "PRESCRIPTION_APPROVED"
+              : "PRESCRIPTION_REJECTED",
+          severity: status === "approved" ? "success" : "warning",
+          title: `Prescription ${status}`,
+          body: `Prescription #${id.toString()} was ${status} by ${user.fullName || user.username}${
+            pharmacistNotes ? `: ${pharmacistNotes}` : ""
+          }`,
+          linkPath: "/prescriptions",
+          entityType: "PRESCRIPTION",
+          entityId: id.toString(),
+          dedupeKey: `PRESCRIPTION_${status.toUpperCase()}:${id.toString()}:${existing.userId.toString()}`,
+        }).catch(() => undefined)
+      : Promise.resolve(),
+  ]);
 
   return prescriptionDTO(row);
 }

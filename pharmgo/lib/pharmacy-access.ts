@@ -9,7 +9,7 @@
 // and new medicines must always be assigned to a pharmacy (enforced in
 // the medicine create route).
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/request";
 import { isAdminRole, normalizeRole } from "@/lib/auth/roles";
@@ -207,4 +207,49 @@ export function saleScopeWhere(
     };
   }
   return { user: { is: { pharmacyId: scope.pharmacyId } } };
+}
+
+/**
+ * Parameterized SQL predicate mirroring `saleScopeWhere` for aggregate
+ * queries. The `pharmgo_sale` table must be aliased as `s`.
+ */
+export function saleScopeSql(
+  user: CurrentUser,
+  requestedPharmacyId?: bigint | null,
+): Prisma.Sql {
+  const scope = resolvePharmacyScope(user, requestedPharmacyId);
+  if (scope.type === "all") return Prisma.sql`TRUE`;
+  if (scope.type === "none") return Prisma.sql`FALSE`;
+  const pid = scope.pharmacyId;
+  if (isPharmacyStaffRole(user.role)) {
+    return Prisma.sql`(
+      EXISTS (
+        SELECT 1 FROM pharmgo_user su
+        WHERE su.id = s.user_id AND su.pharmacy_id = ${pid}
+      )
+      OR EXISTS (
+        SELECT 1 FROM pharmgo_saleitem ssi
+        JOIN pharmgo_medicine sm ON sm.id = ssi.medicine_id
+        WHERE ssi.sale_id = s.id AND sm.pharmacy_id = ${pid}
+      )
+    )`;
+  }
+  return Prisma.sql`EXISTS (
+    SELECT 1 FROM pharmgo_user su
+    WHERE su.id = s.user_id AND su.pharmacy_id = ${pid}
+  )`;
+}
+
+/**
+ * Parameterized SQL predicate mirroring `medicineScopeWhere` for aggregate
+ * queries. The `pharmgo_medicine` table must be aliased as `m`.
+ */
+export function medicineScopeSql(
+  user: CurrentUser,
+  requestedPharmacyId?: bigint | null,
+): Prisma.Sql {
+  const scope = resolvePharmacyScope(user, requestedPharmacyId);
+  if (scope.type === "all") return Prisma.sql`TRUE`;
+  if (scope.type === "none") return Prisma.sql`FALSE`;
+  return Prisma.sql`m.pharmacy_id = ${scope.pharmacyId}`;
 }
