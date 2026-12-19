@@ -5,8 +5,8 @@ import { json } from "@/lib/http";
 import { routeError } from "@/lib/route-error";
 import { refreshTokens, AuthError } from "@/services/auth.service";
 import {
-  clearRefreshCookie,
   getRefreshCookie,
+  isSecureRequest,
   setRefreshCookie,
 } from "@/lib/session-cookie";
 import { getSessionEndedDetail } from "@/lib/auth/session-ended";
@@ -34,11 +34,17 @@ export async function POST(request: NextRequest) {
       typeof body?.clientKind === "string" ? body.clientKind : null,
     );
 
-    await setRefreshCookie(result.refresh, result.refreshMaxAgeSeconds);
+    await setRefreshCookie(
+      result.refresh,
+      result.refreshMaxAgeSeconds,
+      isSecureRequest(request),
+    );
     return json({ access: result.access, user: result.user });
   } catch (err) {
     if (err instanceof AuthError) {
-      await clearRefreshCookie().catch(() => undefined);
+      // Do not clear the cookie here: a concurrent request from another
+      // tab/PWA window sharing this cookie jar may have just rotated it to
+      // a fresh valid token. Clearing would sign that live session out.
       return json(
         {
           detail: err.message,

@@ -1,10 +1,13 @@
 // GET /api/pharmacies/[id]/manifest — per-pharmacy PWA manifest.
-// Installing from a pharmacy gateway link scopes the installed app to
-// that pharmacy's sign-in (id + start_url), always under the PharmGo name.
+// Installing from a pharmacy gateway link starts the installed app at that
+// pharmacy's sign-in while keeping the same PharmGo app identity (`id: "/"`)
+// as installs from the root, under the PharmGo name.
+//
+// Deliberately DB-free: the manifest must answer fast and reliably while
+// Safari/Chrome reads it during "Add to Home Screen", even if the database is
+// cold or the pharmacy row was removed after the page loaded.
 
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { env } from "@/lib/env";
 import { pharmacyLoginPath } from "@/lib/pharmacy-links";
 
 export async function GET(
@@ -15,19 +18,12 @@ export async function GET(
   if (!/^\d+$/.test(id)) {
     return NextResponse.json({ detail: "Pharmacy not found." }, { status: 404 });
   }
-  const pharmacy = await prisma.pharmacy.findUnique({
-    where: { id: BigInt(id) },
-    select: { id: true, name: true },
-  });
-  if (!pharmacy) {
-    return NextResponse.json({ detail: "Pharmacy not found." }, { status: 404 });
-  }
 
-  const startUrl = pharmacyLoginPath(pharmacy.id);
+  const startUrl = pharmacyLoginPath(id);
   const manifest = {
     name: "PharmGo",
     short_name: "PharmGo",
-    id: startUrl,
+    id: "/",
     start_url: startUrl,
     scope: "/",
     display: "standalone",
@@ -45,11 +41,11 @@ export async function GET(
     ],
   };
 
-  return NextResponse.json(manifest, {
+  return new NextResponse(JSON.stringify(manifest), {
+    status: 200,
     headers: {
       "Content-Type": "application/manifest+json",
       "Cache-Control": "public, max-age=0, must-revalidate",
-      Location: `${env.publicUrl}${startUrl}`,
     },
   });
 }

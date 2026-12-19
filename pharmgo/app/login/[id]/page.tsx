@@ -46,7 +46,16 @@ export async function generateMetadata({
   return {
     title: "PharmGo",
     description: description || "Pharmacy staff sign-in for POS and inventory.",
+    applicationName: "PharmGo",
     manifest: `/api/pharmacies/${pharmacy.id.toString()}/manifest`,
+    appleWebApp: {
+      capable: true,
+      title: "PharmGo",
+      statusBarStyle: "default",
+    },
+    other: {
+      "apple-mobile-web-app-capable": "yes",
+    },
     openGraph: {
       title: "PharmGo",
       description: description || "Staff sign-in for POS and inventory.",

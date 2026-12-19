@@ -63,15 +63,45 @@ export function getOrCreateDeviceId(): string {
   }
 }
 
+/** True when running as an installed/home-screen app rather than a browser
+ *  tab. Checks iOS's `navigator.standalone` flag (reliable on every iOS
+ *  version) and the display-mode media queries Android/desktop Chrome/Edge
+ *  use for installed PWAs — including `minimal-ui`/`window-controls-overlay`
+ *  so installs created while those modes were declared still count. */
+export function isInstalledApp(): boolean {
+  if (typeof window === "undefined") return false;
+  if (
+    (window.navigator as unknown as { standalone?: boolean }).standalone ===
+    true
+  ) {
+    return true;
+  }
+  try {
+    const installedModes = [
+      "(display-mode: standalone)",
+      "(display-mode: minimal-ui)",
+      "(display-mode: window-controls-overlay)",
+    ];
+    if (installedModes.some((query) => window.matchMedia?.(query)?.matches)) {
+      return true;
+    }
+  } catch {
+    // Very old browsers without display-mode support.
+  }
+  // Android Trusted Web Activity wrapper.
+  try {
+    if (document.referrer.startsWith("android-app://")) return true;
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 /** "app" when running as an installed PWA (standalone display mode),
  *  otherwise "browser" (3-hour idle session). */
 export function detectSessionClientKind(): "app" | "browser" {
   if (typeof window === "undefined") return "browser";
-  const standalone =
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    (window.navigator as unknown as { standalone?: boolean }).standalone ===
-      true;
-  return standalone ? "app" : "browser";
+  return isInstalledApp() ? "app" : "browser";
 }
 
 /** Remember why a previous session ended so the sign-in page can explain

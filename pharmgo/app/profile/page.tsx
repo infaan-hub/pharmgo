@@ -26,6 +26,7 @@ import {
   IMAGE_ACCEPT,
 } from "@/lib/image-upload";
 import type { Pharmacy } from "@/types/api";
+import { isInstalledApp } from "@/lib/auth/client";
 
 export default function ProfilePage() {
   const { user, refreshUser, logout } = useAuth();
@@ -53,9 +54,7 @@ export default function ProfilePage() {
   // Shows whether the device launched us as an installed app (standalone)
   // or as a browser page - handy when testing "Add to Home Screen".
   React.useEffect(() => {
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
+    const standalone = isInstalledApp();
     const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
     setAppMode(`${standalone ? "installed" : "browser"}${ios ? " · iOS" : ""}`);
   }, []);

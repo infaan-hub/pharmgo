@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { XIcon } from "@/components/ui/icons";
+import { isInstalledApp } from "@/lib/auth/client";
 
 /**
  * iOS in-app browsers (WhatsApp/Instagram/Chrome) cannot install PWAs —
@@ -13,9 +14,7 @@ export function IosInstallGuard() {
   React.useEffect(() => {
     const ua = navigator.userAgent;
     const isIos = /iPhone|iPad|iPod/i.test(ua);
-    const isStandalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
+    const isStandalone = isInstalledApp();
     const inAppBrowser = /CriOS|FxiOS|Instagram|FBAN|FBAV|WhatsApp/i.test(ua);
     if (isIos && !isStandalone && inAppBrowser) setVisible(true);
   }, []);

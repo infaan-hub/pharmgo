@@ -9,7 +9,7 @@ import {
   onboardingStorageKey,
   type OnboardingPharmacy,
 } from "@/components/onboarding/pharmacy-onboarding";
-import { rememberLoginPharmacy } from "@/lib/auth/client";
+import { rememberLoginPharmacy, isInstalledApp } from "@/lib/auth/client";
 
 export function PharmacyLoginClient({
   pharmacyId,
@@ -28,9 +28,7 @@ export function PharmacyLoginClient({
   }, [pharmacy, pharmacyId]);
 
   React.useEffect(() => {
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
+    const standalone = isInstalledApp();
     let seen = false;
     try {
       seen = Boolean(window.localStorage.getItem(onboardingStorageKey(pharmacyId)));

@@ -6,6 +6,7 @@ import type { AuthUser } from "@/lib/api";
 import {
   AUTH_CHANGE_EVENT,
   clearAccessToken,
+  detectSessionClientKind,
   getAccessToken,
   markSessionEnded,
   rememberedLoginPharmacy,
@@ -14,22 +15,28 @@ import {
 import {
   adminCanonicalRedirect,
   canAccessPath,
+  defaultHomeForRole,
   dispenserCanonicalRedirect,
   isAdminRole,
   isDispenserRole,
   isManagerOnlyRole,
+  isPharmacyLoginPath,
   isPublicPath,
   loginPathForPath,
   loginPathForRole,
   managerCanonicalRedirect,
 } from "@/lib/auth/roles";
+import { getSessionEndedDetail } from "@/lib/auth/session-ended";
 import {
   ApiError,
   fetchMe,
+  isSessionEndingError,
   logoutRequest,
-  refreshAccessToken,
+  refreshSession,
 } from "@/lib/api";
 import { AppLoading } from "@/components/ui/app-loading";
+import { BrandLogo } from "@/components/ui/brand-logo";
+import { Button } from "@/components/ui/button";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -57,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [hydrateFailed, setHydrateFailed] = React.useState(false);
   // One-off post-logout redirect (e.g. background subscription expiry →
   // the staff member's own pharmacy login, not the root picker).
   const loginRedirectRef = React.useRef<string | null>(null);
@@ -64,35 +72,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const hydrate = React.useCallback(async () => {
     const hadToken = Boolean(getAccessToken());
+    setLoading(true);
+    setHydrateFailed(false);
     try {
-      const existingToken = getAccessToken();
-      if (!existingToken) {
-        const refreshed = await refreshAccessToken();
-        if (!refreshed?.access) {
+      const installedApp = detectSessionClientKind() === "app";
+
+      if (installedApp) {
+        // Installed apps always rotate once on launch so the server marks
+        // the session as a long-lived sliding app session — even if the
+        // cookie was first issued to a browser tab.
+        const outcome = await refreshSession();
+        if (outcome.status === "ok") {
+          if (outcome.user) {
+            setUser(outcome.user);
+            return;
+          }
+          const { user: me } = await fetchMe();
+          setUser(me);
+          return;
+        }
+        if (outcome.status === "expired") {
+          if (hadToken) markSessionEnded(outcome.detail);
           setUser(null);
           return;
         }
-        if (refreshed.user) {
-          setUser(refreshed.user);
+        // Temporary failure: fall back to an existing access token below.
+        if (!getAccessToken()) {
+          setHydrateFailed(true);
+          return;
+        }
+      }
+
+      const existingToken = getAccessToken();
+      if (!existingToken) {
+        const outcome = await refreshSession();
+        if (outcome.status === "ok") {
+          if (outcome.user) {
+            setUser(outcome.user);
+            return;
+          }
+        } else if (outcome.status === "expired") {
+          if (hadToken) markSessionEnded(outcome.detail);
+          setUser(null);
+          return;
+        } else {
+          setHydrateFailed(true);
           return;
         }
       }
       const { user: me } = await fetchMe();
       setUser(me);
     } catch (err) {
-      if (hadToken) {
-        const detailText = err instanceof ApiError ? err.message : "";
-        const detail =
-          detailText.toLowerCase().includes("subscription") ||
-          detailText.toLowerCase().includes("locked") ||
-          detailText.toLowerCase().includes("disabled") ||
-          detailText.toLowerCase().includes("role has changed")
-            ? detailText
-            : undefined;
-        markSessionEnded(detail);
+      if (isSessionEndingError(err)) {
+        if (hadToken) {
+          markSessionEnded(
+            getSessionEndedDetail(err instanceof ApiError ? err.message : ""),
+          );
+        }
+        clearAccessToken();
+        setUser(null);
+      } else {
+        // Network/5xx hiccup: never treat it as a sign-out. Keep the
+        // cookie and stored token; the user can retry or come back online.
+        setHydrateFailed(true);
       }
-      clearAccessToken();
-      setUser(null);
     } finally {
       setLoading(false);
     }
@@ -101,6 +144,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     void hydrate();
   }, [hydrate]);
+
+  // Automatic retry when connectivity returns while the startup check failed.
+  React.useEffect(() => {
+    if (!hydrateFailed) return;
+    const retry = () => void hydrate();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [hydrateFailed, hydrate]);
 
   // Keep other tabs/components in sync when the token changes.
   React.useEffect(() => {
@@ -122,14 +173,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { user: me } = await fetchMe();
         setUser(me);
       } catch (err) {
-        const detailText = err instanceof ApiError ? err.message : "";
-        const detail =
-          detailText.toLowerCase().includes("subscription") ||
-          detailText.toLowerCase().includes("locked") ||
-          detailText.toLowerCase().includes("disabled")
-            ? detailText
-            : undefined;
-        markSessionEnded(detail);
+        // Only a definitive rejection ends the session. Offline/5xx/429
+        // errors keep the current user and retry on the next check.
+        if (!isSessionEndingError(err)) return;
+        markSessionEnded(
+          getSessionEndedDetail(err instanceof ApiError ? err.message : ""),
+        );
         loginRedirectRef.current = loginPathForRole(
           user.role,
           user.pharmacy_id ?? undefined,
@@ -190,23 +239,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Routing guard (client-side; APIs enforce server-side).
   React.useEffect(() => {
-    if (loading) return;
+    if (loading || hydrateFailed) return;
 
     if (isPublicPath(pathname)) {
-      // Signed-in staff on a public entry page go to their portal home,
-      // except the picker which stays reachable for store switching.
-      if (user && pathname !== "/" && !pathname.startsWith("/login/")) {
-        const home =
-          pathname === "/admin-admin/login"
-            ? "/admin"
-            : loginPathForRole(user.role, user.pharmacy_id ?? undefined);
+      // Signed-in staff opening a sign-in page go to their portal home.
+      // The picker (/stores) and landing (/) stay reachable.
+      if (user && (pathname === "/admin-admin/login" || isPharmacyLoginPath(pathname))) {
+        const home = defaultHomeForRole(user.role);
         if (home && home !== pathname) router.replace(home);
       }
       return;
     }
 
     if (!user) {
-      router.replace(loginPathForPath(pathname));
+      const fallback = loginRedirectRef.current ?? loginPathForPath(pathname);
+      loginRedirectRef.current = null;
+      router.replace(fallback);
       return;
     }
 
@@ -223,7 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!canAccessPath(role, pathname)) {
       router.replace("/unauthorized");
     }
-  }, [loading, pathname, router, user]);
+  }, [loading, hydrateFailed, pathname, router, user]);
 
   const value = React.useMemo<AuthContextValue>(
     () => ({
@@ -239,6 +287,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return <AppLoading />;
+  }
+
+  if (hydrateFailed && !user) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-canvas px-4">
+        <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-6 text-center shadow-card">
+          <div className="flex justify-center">
+            <BrandLogo size={48} />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold text-foreground">
+              Can&apos;t reach PharmGo
+            </p>
+            <p className="text-xs leading-relaxed text-muted">
+              Your session is still saved on this device. Check your
+              connection and try again.
+            </p>
+          </div>
+          <Button className="w-full" onClick={() => void hydrate()}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

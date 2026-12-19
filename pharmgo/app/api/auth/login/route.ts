@@ -5,7 +5,10 @@ import { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { routeError } from "@/lib/route-error";
 import { loginUser, AuthError } from "@/services/auth.service";
-import { setRefreshCookie } from "@/lib/session-cookie";
+import {
+  isSecureRequest,
+  setRefreshCookie,
+} from "@/lib/session-cookie";
 import { extractClientIp } from "@/lib/rate-limit";
 import { detectSessionClientKindServer } from "@/lib/session-kind";
 
@@ -45,7 +48,11 @@ export async function POST(request: NextRequest) {
           : detectSessionClientKindServer(request.headers),
     });
 
-    await setRefreshCookie(result.refresh, result.refreshMaxAgeSeconds);
+    await setRefreshCookie(
+      result.refresh,
+      result.refreshMaxAgeSeconds,
+      isSecureRequest(request),
+    );
     return json({ access: result.access, user: result.user });
   } catch (err) {
     if (err instanceof AuthError) {

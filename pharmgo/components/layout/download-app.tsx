@@ -4,6 +4,7 @@ import * as React from "react";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
 import { DownloadIcon, XIcon, CheckIcon } from "@/components/ui/icons";
+import { isInstalledApp } from "@/lib/auth/client";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -22,10 +23,7 @@ export function DownloadAppButton({ rail = false }: { rail?: boolean }) {
   const [isIos, setIsIos] = React.useState(false);
 
   React.useEffect(() => {
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-    setInstalled(standalone);
+    setInstalled(isInstalledApp());
     setIsIos(/iPhone|iPad|iPod/i.test(navigator.userAgent));
     const onPrompt = (event: Event) => {
       event.preventDefault();

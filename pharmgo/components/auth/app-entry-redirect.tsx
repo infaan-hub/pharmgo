@@ -8,7 +8,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
-  detectSessionClientKind,
+  isInstalledApp,
   rememberedLoginPharmacy,
 } from "@/lib/auth/client";
 
@@ -18,7 +18,7 @@ export function AppEntryRedirect() {
 
   React.useEffect(() => {
     if (loading || user) return;
-    if (detectSessionClientKind() !== "app") return;
+    if (!isInstalledApp()) return;
     const pharmacyId = rememberedLoginPharmacy();
     if (pharmacyId) router.replace(`/login/${pharmacyId}`);
   }, [loading, router, user]);

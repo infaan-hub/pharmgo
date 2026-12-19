@@ -8,6 +8,7 @@ import { authenticate } from "@/lib/auth/request";
 import {
   clearRefreshCookie,
   getRefreshCookie,
+  isSecureRequest,
 } from "@/lib/session-cookie";
 
 export async function POST(request: NextRequest) {
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
       // No valid access token: still revoke the presented refresh token.
       await logoutUser(0n, refreshToken).catch(() => undefined);
     }
-    await clearRefreshCookie();
+    await clearRefreshCookie(isSecureRequest(request));
     return json({ detail: "Successfully logged out." });
   } catch (err) {
     return routeError(err);

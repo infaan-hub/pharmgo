@@ -61,47 +61,150 @@ function errorMessageFromBody(body: unknown, fallback: string): string {
 }
 
 // Single-flight refresh promise so concurrent 401s share one refresh call.
-let refreshInFlight: Promise<{ access: string; user?: AuthUser } | null> | null =
-  null;
+export type RefreshOutcome =
+  | { status: "ok"; access: string; user?: AuthUser }
+  | { status: "expired"; detail?: string }
+  | { status: "unavailable"; message?: string };
 
-export async function refreshAccessToken(): Promise<{
-  access: string;
-  user?: AuthUser;
-} | null> {
-  if (typeof window === "undefined") return null;
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function postRefreshRequest(): Promise<Response> {
+  return fetch(`/api/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ clientKind: detectSessionClientKind() }),
+    cache: "no-store",
+  });
+}
+
+async function readErrorDetail(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as {
+      detail?: unknown;
+      message?: unknown;
+    };
+    if (typeof body.detail === "string" && body.detail.trim()) {
+      return body.detail;
+    }
+    if (typeof body.message === "string" && body.message.trim()) {
+      return body.message;
+    }
+  } catch {
+    // Non-JSON error body.
+  }
+  return undefined;
+}
+
+/**
+ * Rotate the HttpOnly refresh cookie. Distinguishes a definitive end of the
+ * session (401/403, or no session at all) from a temporary failure (offline,
+ * 5xx, 429) so callers never sign a user out over a network hiccup.
+ *
+ * Also retries once or twice after a 401 so a context sharing cookies with
+ * another tab/PWA window picks up the freshly rotated cookie instead of
+ * treating the race as a logout.
+ */
+export function refreshSession(): Promise<RefreshOutcome> {
+  if (typeof window === "undefined") {
+    return Promise.resolve({ status: "expired" });
+  }
   if (refreshInFlight) return refreshInFlight;
 
-  refreshInFlight = (async () => {
+  refreshInFlight = (async (): Promise<RefreshOutcome> => {
+    const transientDelays = [400, 900, 1600];
+    const rotationDelays = [150, 350];
+    let rotationRetries = 0;
+    let transientRetries = 0;
+
     try {
-      const res = await fetch(`/api/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ clientKind: detectSessionClientKind() }),
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        clearAccessToken();
-        return null;
+      for (;;) {
+        let res: Response;
+        try {
+          res = await postRefreshRequest();
+        } catch {
+          if (transientRetries < transientDelays.length) {
+            await wait(transientDelays[transientRetries] ?? 400);
+            transientRetries += 1;
+            continue;
+          }
+          return {
+            status: "unavailable",
+            message:
+              "Could not reach the server. Check your connection and try again.",
+          };
+        }
+
+        if (res.ok) {
+          const data = (await res.json().catch(() => null)) as {
+            access?: string | null;
+            user?: AuthUser;
+          } | null;
+          if (!data?.access) {
+            clearAccessToken();
+            return { status: "expired" };
+          }
+          setAccessToken(data.access);
+          return { status: "ok", access: data.access, user: data.user };
+        }
+
+        const detail = await readErrorDetail(res);
+
+        if (res.status === 401) {
+          // Rotation race with another tab/window sharing the cookie jar:
+          // wait briefly and retry with the newer cookie.
+          if (rotationRetries < rotationDelays.length) {
+            await wait(rotationDelays[rotationRetries] ?? 150);
+            rotationRetries += 1;
+            continue;
+          }
+          clearAccessToken();
+          return { status: "expired", detail };
+        }
+
+        if (res.status === 403) {
+          clearAccessToken();
+          return { status: "expired", detail };
+        }
+
+        const transientStatus =
+          res.status >= 500 || res.status === 408 || res.status === 429;
+        if (transientStatus && transientRetries < transientDelays.length) {
+          await wait(transientDelays[transientRetries] ?? 400);
+          transientRetries += 1;
+          continue;
+        }
+        return {
+          status: "unavailable",
+          message: detail || `Server error (${res.status}).`,
+        };
       }
-      const data = (await res.json()) as { access?: string; user?: AuthUser };
-      if (!data.access) {
-        clearAccessToken();
-        return null;
-      }
-      setAccessToken(data.access);
-      return { access: data.access, user: data.user };
     } catch {
-      return null;
+      return { status: "unavailable" };
     } finally {
       refreshInFlight = null;
     }
   })();
 
   return refreshInFlight;
+}
+
+export async function refreshAccessToken(): Promise<{
+  access: string;
+  user?: AuthUser;
+} | null> {
+  const outcome = await refreshSession();
+  if (outcome.status === "ok") {
+    return { access: outcome.access, user: outcome.user };
+  }
+  return null;
 }
 
 interface RequestConfig extends RequestInit {
@@ -211,9 +314,21 @@ async function request<T>(path: string, init: RequestConfig = {}): Promise<T> {
       err instanceof ApiError &&
       err.status === 401
     ) {
-      const refreshed = await refreshAccessToken();
-      if (refreshed?.access) {
+      const outcome = await refreshSession();
+      if (outcome.status === "ok") {
         return request<T>(path, { ...init, _retried: true });
+      }
+      if (outcome.status === "unavailable") {
+        // A temporary network/server failure is not a sign-out; surface it
+        // as retryable and keep the local credentials in place.
+        throw new ApiError(
+          outcome.message ||
+            "Could not reach the server. Check your connection and try again.",
+          503,
+        );
+      }
+      if (outcome.detail) {
+        throw new ApiError(outcome.detail, 401, err.body);
       }
     }
     throw err;
@@ -289,6 +404,12 @@ export function errorMessageWithStatus(err: unknown): string {
 
 export function isUnauthorized(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401;
+}
+
+/** True only for definitive authentication/authorization rejections —
+ *  never for network failures, 429s or 5xx errors. */
+export function isSessionEndingError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 401 || err.status === 403);
 }
 
 // ---------------------------------------------------------------------------
