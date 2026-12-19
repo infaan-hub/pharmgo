@@ -70,6 +70,8 @@ model User {
   prescriptions     Prescription[]
 
   @@index([pharmacyId, role])
+  @@index([pharmacyId, role, isActive], map: "pharmgo_user_pharmacy_role_active_idx")
+  @@index([role, isActive], map: "pharmgo_user_role_active_idx")
   @@map("pharmgo_user")
 }
 
@@ -115,6 +117,7 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, revokedAt], map: "pharmgo_refresh_token_user_revoked_idx")
   @@index([expiresAt])
   @@map("pharmgo_refresh_token")
 }
@@ -137,6 +140,7 @@ model Category {
   medicines Medicine[]
 
   @@index([pharmacyId])
+  @@index([pharmacyId, name], map: "pharmgo_category_pharmacy_name_idx")
   @@map("pharmgo_category")
 }
 
@@ -182,6 +186,12 @@ model Medicine {
   prescriptions Prescription[]
 
   @@index([pharmacyId, isActive])
+  @@index([pharmacyId, isActive, name], map: "pharmgo_medicine_pharmacy_active_name_idx")
+  @@index([pharmacyId, isActive, quantity], map: "pharmgo_medicine_pharmacy_active_qty_idx")
+  @@index([pharmacyId, isActive, expiryDate], map: "pharmgo_medicine_pharmacy_active_expiry_idx")
+  @@index([isActive, name], map: "pharmgo_medicine_active_name_idx")
+  @@index([isActive, quantity], map: "pharmgo_medicine_active_qty_idx")
+  @@index([isActive, expiryDate], map: "pharmgo_medicine_active_expiry_idx")
   @@index([categoryId])
   @@map("pharmgo_medicine")
 }
@@ -211,7 +221,11 @@ model MedicineBarcode {
 
   @@index([medicineId])
   @@index([medicineId, soldAt])
+  @@index([medicineId, soldAt, isPrimary, quantityMultiplier, expiryDate], map: "pharmgo_medicinebarcode_med_sold_primary_qty_exp_idx")
+  @@index([medicineId, batchNo, soldAt, expiryDate], map: "pharmgo_medicinebarcode_med_batch_sold_exp_idx")
+  @@index([soldAt, isPrimary, quantityMultiplier, expiryDate], map: "pharmgo_medicinebarcode_sold_primary_qty_exp_idx")
   @@index([saleId])
+  @@index([saleId, createdAt], map: "pharmgo_medicinebarcode_sale_created_idx")
   @@index([expiryDate])
   @@map("pharmgo_medicinebarcode")
 }
@@ -250,6 +264,9 @@ model Sale {
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
+  @@index([createdAt, id], map: "pharmgo_sale_created_at_id_idx")
+  @@index([paymentConfirmed, createdAt], map: "pharmgo_sale_payment_confirmed_created_idx")
+  @@index([prescriptionId], map: "pharmgo_sale_prescription_id_idx")
   @@map("pharmgo_sale")
 }
 
@@ -269,6 +286,8 @@ model SaleItem {
 
   @@index([saleId])
   @@index([medicineId])
+  @@index([medicineId, saleId], map: "pharmgo_saleitem_medicine_sale_idx")
+  @@index([medicineId, createdAt], map: "pharmgo_saleitem_medicine_created_idx")
   @@map("pharmgo_saleitem")
 }
 
@@ -292,6 +311,9 @@ model StockMovement {
   @@index([date])
   @@index([performedById, date])
   @@index([movementType, date])
+  @@index([reference], map: "pharmgo_stockmovement_reference_idx")
+  @@index([saleItemId], map: "pharmgo_stockmovement_sale_item_id_idx")
+  @@index([medicineId, movementType], map: "pharmgo_stockmovement_medicine_type_idx")
   @@map("pharmgo_stockmovement")
 }
 
@@ -322,6 +344,10 @@ model Prescription {
 
   @@index([userId])
   @@index([pharmacyId])
+  @@index([userId, createdAt], map: "pharmgo_prescription_user_created_idx")
+  @@index([pharmacyId, createdAt], map: "pharmgo_prescription_pharmacy_created_idx")
+  @@index([status, createdAt], map: "pharmgo_prescription_status_created_idx")
+  @@index([pharmacyId, status, createdAt], map: "pharmgo_prescription_pharmacy_status_created_idx")
   @@map("pharmgo_prescription")
 }
 
@@ -343,6 +369,7 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+  @@index([actorId, createdAt], map: "pharmgo_auditlog_actor_created_idx")
   @@map("pharmgo_auditlog")
 }
 
@@ -369,6 +396,8 @@ model Notification {
   pharmacy  Pharmacy? @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
 
   @@index([recipientId, isRead, createdAt])
+  @@index([recipientId, createdAt], map: "pharmgo_notification_recipient_created_idx")
+  @@index([createdAt], map: "pharmgo_notification_created_at_idx")
   @@map("pharmgo_notification")
 }
 
